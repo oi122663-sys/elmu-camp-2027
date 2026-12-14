@@ -73,7 +73,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);ba
 <div>
 <div style="color:#c9c2e6;font-size:14px;font-weight:500">엘뮤 뮤직 아카데미 · 선생님 공유용</div>
 <h1 style="margin-top:10px">2027 겨울 작곡 캠프 준비</h1>
-<div class="meta">지금 할 일은 <b style="color:#fff">2027 프로그램 정하기</b> · 내용은 구글 시트에서 고치면 여기에 반영돼요</div>
+<div class="meta">지금 할 일은 <b style="color:#fff">2027 프로그램 정하기</b> · 의견과 확정은 이 사이트에서 바로 남겨요</div>
 </div>
 <div class="dday">
 <div><b id="dd">D-21</b><span>1월 캠프 개강까지</span></div>
@@ -100,6 +100,30 @@ button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);ba
 </div>
 <h2 style="margin-top:clamp(28px,4vw,44px)">지금 이야기할 것</h2>
 <ul class="now-list" id="open-list"><li class="sub">불러오는 중…</li></ul>
+<style>
+.wbox{background:var(--card);border:2px solid var(--acc);border-radius:18px;padding:clamp(18px,3vw,28px);margin-top:clamp(28px,4vw,44px)}
+.wbox h2{font-size:clamp(22px,2.6vw,28px)}
+.wgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:10px;margin-top:16px}
+.wgrid textarea{grid-column:1/-1;min-height:96px;resize:vertical}
+.wbox input,.wbox select,.wbox textarea{font:inherit;font-size:16px;color:inherit;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--bg);width:100%;min-height:44px}
+.wrow{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:12px}
+.wmsg{font-size:14px;color:var(--sub)}.wmsg.ok{color:var(--ok);font-weight:700}.wmsg.err{color:var(--hot);font-weight:700}
+.wbtn{background:var(--acc);border:0;color:var(--bg);font-weight:700;border-radius:10px;padding:10px 20px;min-height:46px;font-size:16px}
+.wbtn:disabled{opacity:.5;cursor:not-allowed}
+@media(max-width:600px){.wgrid{grid-template-columns:1fr}}
+</style>
+<div class="wbox" id="write">
+<h2>의견 남기기</h2>
+<p class="sub" style="margin:6px 0 0">여기에 쓰면 바로 저장되고 아래 ‘선생님 의견’에 보여요. 이름은 한 번만 적으면 기억해요.</p>
+<form id="note-form" autocomplete="off">
+<div class="wgrid">
+<input id="n-name" placeholder="이름 (예: 원장님)" aria-label="이름" maxlength="30">
+<select id="n-item" aria-label="어떤 항목에 대한 의견인지"><option value="">전체 · 일반 의견</option></select>
+<textarea id="n-text" placeholder="의견을 적어 주세요" aria-label="의견" maxlength="500"></textarea>
+</div>
+<div class="wrow"><button class="wbtn" type="submit" id="n-send">의견 남기기</button><span class="wmsg" id="n-msg"></span></div>
+</form>
+</div>
 </div></section>
 
 <style>
@@ -126,14 +150,26 @@ button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);ba
 .filters button[aria-pressed=true]{background:var(--acc);color:var(--bg);border-color:var(--acc);font-weight:700}
 .dot{width:10px;height:10px;border-radius:50%;flex:none;display:inline-block}
 .empty{border:1px dashed var(--line);border-radius:16px;padding:22px;color:var(--sub);text-align:center;margin-top:20px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;flex-wrap:wrap}
+.seg button{border:0;border-radius:0;min-height:36px;padding:6px 12px;font-size:14px;background:transparent}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed=true].t-ok{background:var(--okbg);color:var(--ok);font-weight:700}
+.seg button[aria-pressed=true].t-hot{background:var(--hotbg);color:var(--hot);font-weight:700}
+.seg button[aria-pressed=true].t-off{background:var(--soft);font-weight:700}
+.mo button{font-size:13px;padding:2px 12px;border-radius:999px;min-height:32px;color:var(--sub)}
+.mo button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--bg);font-weight:700}
+.like{border-radius:999px;min-height:34px;padding:4px 14px;font-size:14px}.like[aria-pressed=true]{background:var(--okbg);color:var(--ok);border-color:transparent;font-weight:700}
+.inotes{list-style:none;margin:2px 0 0;padding:0;font-size:14px}.inotes li{padding:6px 0;border-top:1px solid var(--line)}.inotes b{font-size:13px}
+.wr-off .seg button,.wr-off .mo button,.wr-off .like{pointer-events:none;opacity:.7}
+.busy{opacity:.55;pointer-events:none}
 </style>
 <section id="decisions" class="band alt"><div class="wrap">
-<div class="shead"><div><h2>결정</h2><p>정해진 것과 아직 정해야 할 것이에요. 상태는 구글 시트의 ‘결정’ 탭에서 바꿔요.</p></div><a class="btn sheet-link" href="#" hidden>시트에서 고치기</a></div>
+<div class="shead"><div><h2>결정</h2><p>정해진 것과 아직 정해야 할 것이에요. 버튼을 눌러 상태를 바꾸면 바로 저장돼요.</p></div></div>
 <div id="board"><div class="empty">불러오는 중…</div></div>
 </div></section>
 
 <section id="programs" class="band"><div class="wrap">
-<div class="shead"><div><h2>2027 프로그램 정하기</h2><p>지난 두 해의 프로그램과 새 제안을 후보로 올려 두었어요. 넣을 달, 상태, 동의는 구글 시트의 ‘프로그램’ 탭에서 고쳐요.</p></div><a class="btn sheet-link" href="#" hidden>시트에서 고치기</a></div>
+<div class="shead"><div><h2>2027 프로그램 정하기</h2><p>지난 두 해의 프로그램과 새 제안을 후보로 올려 두었어요. 상태, 넣을 달, 동의를 눌러서 바로 정할 수 있어요.</p></div></div>
 <div class="monthbox">
 <div class="mon"><h3>1월 캠프에 확정된 것</h3><div class="chips" id="m1"></div></div>
 <div class="mon"><h3>2월 캠프에 확정된 것</h3><div class="chips" id="m2"></div></div>
@@ -151,7 +187,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);ba
 @media(max-width:600px){.feed li{grid-template-columns:1fr;gap:2px}}
 </style>
 <section id="opinions" class="band alt"><div class="wrap">
-<div class="shead"><div><h2>선생님 의견</h2><p>구글 시트의 ‘의견’ 탭에 적은 의견이 최근 것부터 보여요.</p></div><a class="btn sheet-link" href="#" hidden>의견 남기기</a></div>
+<div class="shead"><div><h2>선생님 의견</h2><p>‘의견 남기기’에 쓴 의견이 최근 것부터 보여요.</p></div></div>
 <ul class="feed" id="feed"><li class="sub">불러오는 중…</li></ul>
 </div></section>
 
@@ -220,14 +256,16 @@ button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);ba
 
 <script>
 {
-const CONFIG = { sheetId: '', tabs: { items: '결정', programs: '프로그램', notes: '의견' } };
+const CONFIG = { scriptUrl: '' };
 const SNAPSHOT = {"items":[["캠프 기간 1월 4주 + 2월 4주","1.4–1.29, 2.1–2.26 · 설 연휴 2.8–2.9 휴강 · 수업일 38일","확정","",""],["달력 디자인은 ‘깔끔 7 · 주차별 표’","흰 바탕 주차별 표, 일정 종류는 세 가지 차분한 색","확정","",""],["캘린더는 학생·학부모·선생님 3종","대상마다 파랑·초록·보라 · A4 가로 인쇄용과 카톡용 세로","확정","",""],["캠프 북 3권 · A4 인쇄·제본","학생용은 캠프 안내 · 달력 · 하루 기록 · 과목별 복습 문제. 지금은 견본 21쪽까지","확정","",""],["작업 원칙","확실하지 않은 정보는 빈칸으로 두고, 결과물은 늘 디자인해서 공유","확정","",""],["2027 프로그램 구성","정기반과 특강을 무엇으로 몇 번 넣을지 · ‘프로그램’ 탭에서 정해요","논의 중","",""],["날짜별 일정 내용","원장님이 정리하면 캘린더 3종과 캠프 북에 나눠 채워요","논의 중","",""],["시간 · 장소 · 수강료 · 규칙","캘린더와 캠프 북에 빈칸으로 남아 있어요","논의 중","",""],["학년 표기 방식","‘예비 고3’처럼 새 학년으로 쓸지","논의 중","",""],["2026년 2월에 8명이 빠진 이유","1월 27명 → 2월 19명. 이유를 알면 2월 프로그램에 반영할 수 있어요","논의 중","",""],["캠프 북 나머지 쪽과 청음 음원","견본 확정 뒤 2주차 이후 복습 문제와 청음 음원 만들기","논의 중","",""]],"programs":[["그룹 청음 · 매일","매일 기본","O","O","매일 · 그룹당 1시간","","후보","","네 번 모두","수준별 3~4그룹 (중급 · 고급 · 서울대반)"],["피아노 연습 · 매일","매일 기본","O","O","매일 · 하루 5타임 (2026 기준)","","후보","","네 번 모두",""],["서울대반 청음","매일 기본","O","O","매일 1시간","","후보","","세 번 · 2025년 2월부터",""],["저녁 화성 정기반","화성·작곡","O","O","주 2회 · 월·금 6:00–8:00","임창민","후보","","2026년","2026년 1월 코랄, 2월 코랄화성·낭만화성"],["입시화성 특강","화성·작곡","","O","2회 · 2:00–4:00","박건욱","후보","","2025년 2월",""],["작곡 특강","화성·작곡","","O","2회 · 2:00–4:00","김종훈","후보","","2025년 2월",""],["대위 · 음형 특강","화성·작곡","O","","주 2회 (화 음형 · 목 대위)","김형준 · 김종훈","후보","","2025년 1월",""],["사보 특강","이론·분석·사보","O","O","달마다 1회","","후보","","2026년",""],["음악 분석","이론·분석·사보","","O","주 1회 · 목 10:30–12:30 (2그룹)","","후보","","2026년 2월",""],["음악 이론 특강","이론·분석·사보","O","","1회","강가영","후보","","2026년 1월",""],["시벨리우스 특강","이론·분석·사보","","O","1회","","후보","","2026년 2월",""],["악기론 특강","교양","O","O","달마다 1회 · 2:30–4:00","","후보","","세 번","바이올린 · 오보에 · 비올라"],["음악사 특강","교양","O","","1월 1회","","후보","","두 번","진윤수(2025), 전민재(2026)"],["장르특강 (영화음악)","교양","","O","1회","","후보","","2025년 2월",""],["피아노 전곡연주 발표회","발표·입시","O","","마지막 날","","후보","","2025년 1월",""],["피아노 마스터클래스","발표·입시","","O","1회","","후보","","2025년 2월",""],["입시설명회 · 멘토링","발표·입시","","O","마지막 날","","후보","","2025년 2월",""],["개인 과제 카톡방 제출","평가·관리","O","O","매일 · 화·금","","후보","","2026년","음형 사보 · 코랄 · 샬랑 · 낭만화성 · 기초 이론"],["첫날 진단 테스트","평가·관리","O","","첫날 1회","","후보","","새 제안 · 정리 문서","캠프 전후 실력 비교용"],["마지막 주 모의 실기","평가·관리","","O","마지막 주 1회","","후보","","새 제안 · 정리 문서","외부 강사 평가"],["주간 학부모 리포트","평가·관리","O","O","주 1회","","후보","","새 제안 · 정리 문서","캠프 북 학부모용 9쪽 양식"]],"notes":[]};
 const H = { items: ['항목', '설명', '상태', '담당', '메모'], programs: ['프로그램', '종류', '1월', '2월', '횟수·시간', '담당', '상태', '동의한 선생님', '출처', '메모'], notes: ['날짜', '이름', '항목', '의견'] };
 const CATS = [['매일 기본', '#4a3f78'], ['화성·작곡', '#6b5bb5'], ['이론·분석·사보', '#2e8a74'], ['교양', '#c9663f'], ['발표·입시', '#b98516'], ['평가·관리', '#3d6cc0']];
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const tagOf = s => s === '확정' ? 't-ok' : (s === '제외' || s === '보류') ? 't-off' : 't-hot';
-let D = null, pfilter = 'all';
+const live = !!CONFIG.scriptUrl;
+let D = null, pfilter = 'all', busy = false;
+const store = { get: k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
 
 { const n = new Date(), t = new Date(n.getFullYear(), n.getMonth(), n.getDate());
   const left = Math.round((new Date(2027, 0, 4) - t) / 864e5);
@@ -235,25 +273,39 @@ let D = null, pfilter = 'all';
   $('#now').style.left = Math.max(0, Math.min(100, (t - new Date(2026, 11, 14)) / 864e5 / 77 * 100)).toFixed(1) + '%'; }
 
 const toObjs = (rows, keys) => rows.map(r => Object.fromEntries(keys.map((k, i) => [k, String(r[i] ?? '').trim()])));
-function fromSnapshot() { return { items: toObjs(SNAPSHOT.items, H.items), programs: toObjs(SNAPSHOT.programs, H.programs), notes: toObjs(SNAPSHOT.notes, H.notes) }; }
+const fromSnapshot = () => ({ items: toObjs(SNAPSHOT.items, H.items), programs: toObjs(SNAPSHOT.programs, H.programs), notes: toObjs(SNAPSHOT.notes, H.notes) });
 
-function gviz(tab) {
+function api(params) {
   return new Promise((ok, no) => {
-    const cb = 'cb' + Math.random().toString(36).slice(2), s = document.createElement('script');
-    const timer = setTimeout(() => { cleanup(); no(new Error('timeout')); }, 15000);
-    function cleanup() { clearTimeout(timer); delete window[cb]; s.remove(); }
-    window[cb] = r => {
-      cleanup();
-      if (!r || r.status === 'error' || !r.table) return no(new Error('sheet'));
-      const labels = r.table.cols.map(c => String(c.label || '').trim());
-      ok(r.table.rows.map(row => Object.fromEntries(labels.map((l, i) => { const c = row.c && row.c[i]; return [l, c ? String(c.f ?? c.v ?? '').trim() : '']; }))));
-    };
-    s.onerror = () => { cleanup(); no(new Error('load')); };
-    s.src = `https://docs.google.com/spreadsheets/d/${CONFIG.sheetId}/gviz/tq?tqx=out:json;responseHandler:${cb}&headers=1&sheet=${encodeURIComponent(tab)}`;
-    document.head.appendChild(s);
+    const cb = 'cb' + Math.random().toString(36).slice(2), sc = document.createElement('script');
+    const timer = setTimeout(() => { done(); no(new Error('응답이 늦어요')); }, 20000);
+    function done() { clearTimeout(timer); delete window[cb]; sc.remove(); }
+    window[cb] = r => { done(); r && r.ok ? ok(r) : no(new Error((r && r.error) || '저장하지 못했어요')); };
+    sc.onerror = () => { done(); no(new Error('연결하지 못했어요')); };
+    sc.src = CONFIG.scriptUrl + '?' + new URLSearchParams({ ...params, callback: cb }).toString();
+    document.head.appendChild(sc);
   });
 }
+function take(r) {
+  const d = r.data || {};
+  D = { items: d['결정'] || [], programs: d['프로그램'] || [], notes: d['의견'] || [] };
+  setSrc(`구글 시트 · ${r.at || ''} 불러옴`);
+  render();
+}
+async function act(params, el) {
+  if (!live || busy) return false;
+  busy = true; if (el) el.classList.add('busy');
+  try { take(await api(params)); return true; }
+  catch (e) { msg(e.message || '저장하지 못했어요', 'err'); return false; }
+  finally { busy = false; if (el) el.classList.remove('busy'); }
+}
+function msg(t, k) { const m = $('#n-msg'); m.textContent = t; m.className = 'wmsg' + (k ? ' ' + k : ''); }
 
+function notesOf(key) { return D.notes.filter(n => n['의견'] && n['항목'] === key); }
+function noteList(key) {
+  const ns = notesOf(key); if (!ns.length) return '';
+  return `<ul class="inotes">${ns.slice(-3).map(n => `<li><b>${esc(n['이름'] || '선생님')}</b> ${esc(n['의견'])}</li>`).join('')}</ul>`;
+}
 function render() {
   const items = D.items.filter(i => i['항목']), progs = D.programs.filter(p => p['프로그램']), notes = D.notes.filter(n => n['의견']);
   const st = i => i['상태'] || '논의 중', pst = p => p['상태'] || '후보';
@@ -261,57 +313,86 @@ function render() {
   [...document.querySelectorAll('#stats .stat b')].forEach((b, k) => b.textContent = v[k]);
   document.querySelector('#stats .stat:nth-child(3) span').textContent = `확정된 2027 프로그램 · 후보 ${progs.filter(p => pst(p) === '후보').length}개`;
   const open = items.filter(i => st(i) === '논의 중');
-  $('#open-list').innerHTML = open.length ? open.map(i => `<li><b>${esc(i['항목'])}</b><small>${esc(i['설명'])}</small></li>`).join('') : '<li class="sub">논의 중인 항목이 없어요.</li>';
+  $('#open-list').innerHTML = open.length ? open.map(i => `<li><b>${esc(i['항목'])}</b><small>${esc(i['설명'])}${notesOf(i['항목']).length ? ` · 의견 ${notesOf(i['항목']).length}개` : ''}</small></li>`).join('') : '<li class="sub">논의 중인 항목이 없어요.</li>';
+
+  const sel = $('#n-item'), cur = sel.value;
+  sel.innerHTML = '<option value="">전체 · 일반 의견</option>' + `<optgroup label="결정">${items.map(i => `<option>${esc(i['항목'])}</option>`).join('')}</optgroup><optgroup label="2027 프로그램">${progs.map(p => `<option>${esc(p['프로그램'])}</option>`).join('')}</optgroup>`;
+  sel.value = cur;
 
   $('#board').innerHTML = items.length ? ['논의 중', '보류', '확정'].map(s => {
     const g = items.filter(i => st(i) === s); if (!g.length) return '';
-    return `<div class="group"><h3>${s} <span class="cnt">${g.length}</span></h3><div class="cards">${g.map(i => `<article class="it"><span class="tag ${tagOf(s)}">${s}</span><h4>${esc(i['항목'])}</h4>${i['설명'] ? `<p>${esc(i['설명'])}</p>` : ''}${i['담당'] || i['메모'] ? `<dl class="kv">${i['담당'] ? `<dt>담당</dt><dd>${esc(i['담당'])}</dd>` : ''}${i['메모'] ? `<dt>메모</dt><dd>${esc(i['메모'])}</dd>` : ''}</dl>` : ''}</article>`).join('')}</div></div>`;
+    return `<div class="group"><h3>${s} <span class="cnt">${g.length}</span></h3><div class="cards">${g.map(i => {
+      const seg = ['논의 중', '확정', '보류'].map(x => `<button type="button" class="${tagOf(x)}" aria-pressed="${st(i) === x}" data-act="status" data-tab="items" data-key="${esc(i['항목'])}" data-v="${x}">${x}</button>`).join('');
+      return `<article class="it">${live ? `<div class="seg" role="group" aria-label="상태">${seg}</div>` : `<span class="tag ${tagOf(s)}">${s}</span>`}<h4>${esc(i['항목'])}</h4>${i['설명'] ? `<p>${esc(i['설명'])}</p>` : ''}${i['담당'] || i['메모'] ? `<dl class="kv">${i['담당'] ? `<dt>담당</dt><dd>${esc(i['담당'])}</dd>` : ''}${i['메모'] ? `<dt>메모</dt><dd>${esc(i['메모'])}</dd>` : ''}</dl>` : ''}${noteList(i['항목'])}<a class="lnk" href="#write" data-pick="${esc(i['항목'])}">이 항목에 의견 쓰기</a></article>`;
+    }).join('')}</div></div>`;
   }).join('') : '<div class="empty">시트에 항목이 없어요.</div>';
 
   for (const [m, id] of [['1월', '#m1'], ['2월', '#m2']]) {
     const on = progs.filter(p => pst(p) === '확정' && /^o$/i.test(p[m]));
     $(id).innerHTML = on.length ? on.map(p => `<span class="chip">${esc(p['프로그램'])}</span>`).join('') : '<span class="sub" style="font-size:14px">아직 없어요</span>';
   }
+  const me = store.get('elmu-name');
   const shown = progs.filter(p => pfilter === 'all' || pst(p) === pfilter);
   const known = CATS.map(c => c[0]);
   const groups = [...CATS, ...[...new Set(shown.map(p => p['종류']).filter(c => c && !known.includes(c)))].map(c => [c, '#888']), ['', '#888']];
   $('#progs').innerHTML = shown.length ? groups.map(([c, col]) => {
-    const g = shown.filter(p => (p['종류'] || '') === c && (c || !known.includes(p['종류'])) ); if (!g.length) return '';
+    const g = shown.filter(p => (p['종류'] || '') === c && (c || !known.includes(p['종류']))); if (!g.length) return '';
     return `<div class="group"><h3><span class="dot" style="background:${col}"></span>${esc(c || '종류 미정')} <span class="cnt">${g.length}</span></h3><div class="cards">${g.map(p => {
-      const s = pst(p), likes = (p['동의한 선생님'] || '').split(/[,，、·]/).map(x => x.trim()).filter(Boolean);
-      return `<article class="it${s === '제외' ? ' out' : ''}"><div class="row"><span class="tag ${tagOf(s)}">${esc(s)}</span><span class="sub" style="font-size:13px">${esc(p['출처'])}</span></div>
-<h4>${esc(p['프로그램'])}</h4><div class="mo">${['1월', '2월'].map(m => `<span class="${/^o$/i.test(p[m]) ? 'on' : ''}">${m}</span>`).join('')}</div>
+      const s = pst(p), key = esc(p['프로그램']), likes = (p['동의한 선생님'] || '').split(/[,，、]/).map(x => x.trim()).filter(Boolean);
+      const seg = ['후보', '확정', '제외'].map(x => `<button type="button" class="${tagOf(x)}" aria-pressed="${s === x}" data-act="status" data-tab="programs" data-key="${key}" data-v="${x}">${x}</button>`).join('');
+      const months = ['1월', '2월'].map(m => live ? `<button type="button" aria-pressed="${/^o$/i.test(p[m])}" data-act="month" data-key="${key}" data-v="${m}">${m}</button>` : `<span class="${/^o$/i.test(p[m]) ? 'on' : ''}">${m}</span>`).join('');
+      return `<article class="it${s === '제외' ? ' out' : ''}"><div class="row">${live ? `<div class="seg" role="group" aria-label="상태">${seg}</div>` : `<span class="tag ${tagOf(s)}">${esc(s)}</span>`}<span class="sub" style="font-size:13px">${esc(p['출처'])}</span></div>
+<h4>${esc(p['프로그램'])}</h4><div class="mo" role="group" aria-label="넣을 달">${months}</div>
 <dl class="kv"><dt>횟수·시간</dt><dd>${esc(p['횟수·시간'] || '정해지지 않음')}</dd><dt>담당</dt><dd>${esc(p['담당'] || '정해지지 않음')}</dd>${p['메모'] ? `<dt>메모</dt><dd>${esc(p['메모'])}</dd>` : ''}</dl>
-<div class="likes">동의 <b>${likes.length}</b>${likes.length ? ' · ' + esc(likes.join(', ')) : ''}</div></article>`;
+<div class="row">${live ? `<button type="button" class="like" aria-pressed="${!!me && likes.includes(me)}" data-act="like" data-key="${key}">동의 ${likes.length}</button>` : `<span class="likes">동의 <b>${likes.length}</b></span>`}<span class="sub" style="font-size:13px">${esc(likes.join(', '))}</span></div>
+${noteList(p['프로그램'])}<a class="lnk" href="#write" data-pick="${key}">이 프로그램에 의견 쓰기</a></article>`;
     }).join('')}</div></div>`;
   }).join('') : '<div class="empty">이 상태의 프로그램이 없어요.</div>';
 
   const ns = notes.slice().reverse();
-  $('#feed').innerHTML = ns.length ? ns.map(n => `<li><time>${esc(n['날짜'])}</time><div><b>${esc(n['이름'] || '선생님')}</b>${n['항목'] ? ` · ${esc(n['항목'])}` : ''}<small>${esc(n['의견'])}</small></div></li>`).join('') : '<li class="sub">아직 의견이 없어요. 구글 시트의 ‘의견’ 탭에 적으면 여기에 보여요.</li>';
+  $('#feed').innerHTML = ns.length ? ns.map(n => `<li><time>${esc(n['날짜'])}</time><div><b>${esc(n['이름'] || '선생님')}</b>${n['항목'] ? ` · ${esc(n['항목'])}` : ''}<small>${esc(n['의견'])}</small></div></li>`).join('') : '<li class="sub">아직 의견이 없어요. 위의 ‘의견 남기기’에 적어 주세요.</li>';
 }
 
-$('#pfilter').addEventListener('click', e => {
-  const b = e.target.closest('button'); if (!b) return;
-  pfilter = b.dataset.f; for (const x of document.querySelectorAll('#pfilter button')) x.setAttribute('aria-pressed', x === b);
-  if (D) render();
-});
-
-async function load() {
-  if (!CONFIG.sheetId) { D = fromSnapshot(); setSrc('구글 시트 연결 전 · 12월 14일 내용'); render(); return; }
-  try {
-    const [items, programs, notes] = await Promise.all([gviz(CONFIG.tabs.items), gviz(CONFIG.tabs.programs), gviz(CONFIG.tabs.notes)]);
-    D = { items, programs, notes };
-    const t = new Date(); setSrc(`구글 시트 · ${t.getHours()}:${String(t.getMinutes()).padStart(2, '0')} 불러옴`);
-  } catch (e) {
-    if (!D) D = fromSnapshot();
-    setSrc('시트를 불러오지 못해 저장본을 보여요');
+document.addEventListener('click', async e => {
+  const f = e.target.closest('#pfilter button');
+  if (f) { pfilter = f.dataset.f; for (const x of document.querySelectorAll('#pfilter button')) x.setAttribute('aria-pressed', x === f); if (D) render(); return; }
+  const pick = e.target.closest('[data-pick]');
+  if (pick) { $('#n-item').value = pick.dataset.pick; setTimeout(() => $('#n-text').focus(), 300); return; }
+  const b = e.target.closest('[data-act]'); if (!b || !live) return;
+  const card = b.closest('.it'), key = b.dataset.key;
+  if (b.dataset.act === 'status') { if (b.getAttribute('aria-pressed') !== 'true') await act({ action: 'status', tab: b.dataset.tab, key, value: b.dataset.v }, card); }
+  if (b.dataset.act === 'month') await act({ action: 'month', key, month: b.dataset.v }, card);
+  if (b.dataset.act === 'like') {
+    const name = $('#n-name').value.trim() || store.get('elmu-name');
+    if (!name) { location.hash = 'write'; $('#n-name').focus(); msg('동의를 누르려면 먼저 이름을 적어 주세요.', 'err'); return; }
+    store.set('elmu-name', name); await act({ action: 'like', key, name }, card);
   }
-  render();
-}
+});
+$('#note-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const name = $('#n-name').value.trim(), text = $('#n-text').value.trim();
+  if (!name) { msg('이름을 적어 주세요.', 'err'); $('#n-name').focus(); return; }
+  if (!text) { msg('의견을 적어 주세요.', 'err'); $('#n-text').focus(); return; }
+  if (!live) { msg('아직 구글 시트와 연결 전이라 저장되지 않아요. 연결하면 바로 쓸 수 있어요.', 'err'); return; }
+  store.set('elmu-name', name);
+  $('#n-send').disabled = true; msg('저장하는 중…');
+  const okd = await act({ action: 'note', name, item: $('#n-item').value, text }, null);
+  $('#n-send').disabled = false;
+  if (okd) { $('#n-text').value = ''; msg('남겼어요. 아래 ‘선생님 의견’에 보여요.', 'ok'); }
+});
+for (const id of ['#n-name', '#n-text']) $(id).addEventListener('input', () => msg(''));
+$('#n-name').value = store.get('elmu-name');
+if (!live) { document.body.classList.add('wr-off'); msg('지금은 구글 시트 연결 전이라 저장되지 않아요.'); }
+
 function setSrc(t) { $('#src').textContent = t; $('#src2').textContent = t; }
-if (CONFIG.sheetId) for (const a of document.querySelectorAll('.sheet-link')) { a.href = `https://docs.google.com/spreadsheets/d/${CONFIG.sheetId}/edit`; a.hidden = false; a.target = '_blank'; a.rel = 'noopener'; }
+async function load() {
+  if (!live) { D = fromSnapshot(); setSrc('구글 시트 연결 전 · 12월 14일 내용'); render(); return; }
+  if (busy || document.activeElement === $('#n-text') && $('#n-text').value) return;
+  try { take(await api({ action: 'read' })); }
+  catch (e) { if (!D) { D = fromSnapshot(); render(); } setSrc('시트를 불러오지 못해 저장본을 보여요'); }
+}
 load();
-setInterval(load, 180000);
+setInterval(load, 120000);
 }
 </script>
 </body>
