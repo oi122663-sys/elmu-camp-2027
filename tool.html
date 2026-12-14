@@ -1,0 +1,925 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>시간표 만들기 · 엘뮤 2027 겨울 캠프</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Outfit:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light;--bg:#ffffff;--ink:#1f2328;--sub:#5f6470;--line:#e3e5ea;--soft:#f6f5fa;--card:#ffffff;--deep:#2a2148;--acc:#5b4b8a;--hot:#c2410c;--hotbg:#fdece4;--ok:#22704f;--okbg:#e5f3ec;--blue:#3d6cc0;--amber:#b5651d}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:76px}
+body{margin:0;background:var(--soft);color:var(--ink);font:16px/1.6 'Noto Sans KR',system-ui,sans-serif;word-break:keep-all}
+h1,h2,h3{margin:0;line-height:1.2;letter-spacing:-0.02em}
+a{color:inherit}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 14px;min-height:40px}
+button:hover{border-color:var(--acc)}
+button:disabled{opacity:.5;cursor:not-allowed}
+.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+.pri:hover{background:#4a3d73}
+.big{min-height:54px;padding:12px 26px;font-size:18px;border-radius:12px}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+input,select,textarea{border:1px solid var(--line);border-radius:8px;background:#fff;padding:6px 9px;min-height:38px;font-size:15px}
+input[type=checkbox]{min-height:auto;width:18px;height:18px;accent-color:var(--acc);vertical-align:middle}
+input[type=number]{width:72px}
+.num{font-family:'Outfit',sans-serif}
+.sub{color:var(--sub)}
+[hidden]{display:none!important}
+.nav{background:var(--deep);color:#fff;padding-inline:max(5vw,16px);position:sticky;top:0;z-index:5}
+.nav .wrap{display:flex;align-items:center;gap:18px;min-height:60px;flex-wrap:wrap}
+.brand{font-weight:700;font-size:15px;white-space:nowrap}
+.links{display:flex;gap:2px;flex:1;overflow-x:auto}
+.links a{color:#d6d0f0;text-decoration:none;padding:10px 12px;border-radius:10px;font-size:15px;white-space:nowrap}
+.links a:hover{background:#3d3366;color:#fff}
+.state{font-size:13px;color:#c9c2e6;white-space:nowrap}
+.wrap{max-width:1240px;margin:0 auto}
+.band{padding:clamp(24px,4vw,44px) max(5vw,16px)}
+.hero{background:var(--deep);color:#fff;padding-bottom:clamp(28px,4vw,48px)}
+.hero h1{font-size:clamp(32px,4.6vw,48px)}
+.hero p{color:#c9c2e6;margin:12px 0 0;max-width:62ch}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:26px}
+.steps a{display:flex;gap:14px;align-items:center;background:#3a3060;border-radius:14px;padding:14px 18px;text-decoration:none}
+.steps b{font-family:'Outfit',sans-serif;font-size:26px;color:#e9e4fb;line-height:1}
+.steps span{font-size:15px;color:#e9e4fb}.steps small{display:block;color:#c9c2e6;font-size:13px}
+@media(max-width:760px){.steps{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:clamp(18px,2.6vw,28px);margin-top:18px}
+.sec-h{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+.sec-h .no{font-family:'Outfit',sans-serif;font-weight:600;color:var(--acc);font-size:15px;letter-spacing:.08em}
+.sec-h h2{font-size:clamp(22px,2.6vw,28px)}
+.lead{color:var(--sub);margin:8px 0 0;max-width:72ch}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.drop{margin-top:16px;border:2px dashed #cfc8e6;border-radius:16px;padding:22px;display:flex;gap:16px;align-items:center;flex-wrap:wrap;background:#fbfaff}
+.drop.on{border-color:var(--acc);background:#f1eff8}
+.drop b{font-size:17px}
+.tbl{width:100%;border-collapse:separate;border-spacing:0;font-size:14.5px}
+.tbl th{text-align:left;font-weight:700;color:var(--sub);font-size:13px;padding:8px 8px;border-bottom:1px solid var(--line);white-space:nowrap;background:#fafafc;position:sticky;top:0}
+.tbl td{padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+.tbl input[type=text]{width:100%}
+.tbl .x{border:0;background:transparent;color:var(--sub);min-height:32px;padding:4px 8px}
+.tbl .x:hover{color:var(--hot)}
+.scroll{overflow:auto;max-height:520px;border:1px solid var(--line);border-radius:12px;margin-top:14px}
+.days label{display:inline-flex;align-items:center;gap:3px;margin-right:6px;font-size:14px;white-space:nowrap}
+details.set{background:var(--card);border:1px solid var(--line);border-radius:14px;margin-top:12px}
+details.set>summary{cursor:pointer;list-style:none;padding:16px 20px;display:flex;align-items:center;gap:12px;font-weight:700;font-size:17px}
+details.set>summary::-webkit-details-marker{display:none}
+details.set>summary::after{content:'펼치기';margin-left:auto;font-size:13px;color:var(--acc);font-weight:500}
+details.set[open]>summary::after{content:'접기'}
+details.set>summary small{font-weight:400;color:var(--sub);font-size:14px}
+details.set .in{padding:0 20px 20px}
+.hint{font-size:13.5px;color:var(--sub);margin:6px 0 0}
+.warnbox{background:var(--hotbg);color:#7c2d12;border-radius:12px;padding:12px 16px;font-size:14.5px;margin-top:12px}
+.okbox{background:var(--okbg);color:#14532d;border-radius:12px;padding:12px 16px;font-size:14.5px;margin-top:12px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:18px}
+.stat{border:1px solid var(--line);border-radius:14px;padding:14px 18px;background:#fff}
+.stat b{font-family:'Outfit',sans-serif;font-size:34px;font-weight:500;line-height:1;display:block}
+.stat span{font-size:14px;color:var(--sub)}
+@media(max-width:760px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-top:22px;border-bottom:1px solid var(--line)}
+.tabs button{border:0;border-bottom:3px solid transparent;border-radius:0;background:transparent;font-weight:700;color:var(--sub);padding:10px 14px}
+.tabs button[aria-selected=true]{color:var(--acc);border-bottom-color:var(--acc)}
+.master{display:grid;grid-template-columns:92px repeat(5,minmax(0,1fr));gap:6px;margin-top:16px;font-size:13.5px}
+.master .h{font-weight:700;text-align:center;color:var(--sub);padding:4px 0}
+.master .t{font-family:'Outfit',sans-serif;color:var(--sub);font-size:13px;padding-top:6px}
+.master .c{border:1px solid var(--line);border-radius:10px;padding:6px 8px;display:flex;flex-direction:column;gap:4px;background:#fff;min-height:54px}
+.chip{display:block;border-radius:7px;padding:4px 8px;font-weight:700;font-size:12.5px;line-height:1.35}
+.chip small{display:block;font-weight:400;color:var(--sub);font-size:12px}
+.k-e{background:#f1eff8;border-left:3px solid var(--acc)}
+.k-p{background:#eef3fb;border-left:3px solid var(--blue)}
+.k-v{background:#fbf3ea;border-left:3px solid var(--amber)}
+.sup{font-size:12.5px;color:var(--sub);text-align:center}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:14px;margin-top:16px}
+.scard{border:1px solid var(--line);border-radius:14px;padding:14px 16px;background:#fff}
+.scard h3{font-size:18px}.scard .meta{font-size:13.5px;color:var(--sub)}
+.scard .short{color:var(--hot);font-size:13px;font-weight:700}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--sub);margin-top:12px}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--deep);color:#fff;padding:12px 20px;border-radius:12px;font-size:15px;z-index:20;box-shadow:0 8px 24px rgba(0,0,0,.18)}
+#print-area{display:none}
+@media print{
+  @page{size:A4 landscape;margin:9mm}
+  body{background:#fff}
+  body>*:not(#print-area){display:none!important}
+  #print-area{display:block}
+  .pp{page-break-after:always;font-size:10.5pt}
+  .pp:last-child{page-break-after:auto}
+  .pp h1{font-size:18pt;margin-bottom:2mm}
+  .pp .pm{color:#5f6470;font-size:9.5pt;margin-bottom:4mm}
+  .pp table{width:100%;border-collapse:collapse;table-layout:fixed}
+  .pp th,.pp td{border:0.3mm solid #cfd3da;padding:1.6mm 2mm;vertical-align:top;font-size:9pt;line-height:1.35}
+  .pp th{background:#f1eff8;font-size:9.5pt}
+  .pp .tcol{width:20mm;font-family:'Outfit',sans-serif}
+  .pp .chip{font-size:8.6pt;padding:1mm 1.6mm;margin-bottom:1mm;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .pp .names{font-size:8.4pt;color:#1f2328}
+}
+</style>
+</head>
+<body>
+<nav class="nav" aria-label="메뉴"><div class="wrap">
+<span class="brand">엘뮤 · 시간표 만들기</span>
+<div class="links"><a href="./">← 준비 사이트</a><a href="#s1">1 명단</a><a href="#s2">2 설정</a><a href="#s3">3 시간표</a></div>
+<span class="state" id="state">설정 불러오는 중…</span>
+</div></nav>
+
+<header class="band hero"><div class="wrap">
+<h1>시간표 만들기</h1>
+<p>엑셀 명단을 올리고 조건을 적은 뒤 버튼을 누르면, 청음 그룹 시간·특강 날짜·감독 요일·학생별 피아노 타임을 겹치지 않게 정해 줘요. 마음에 안 들면 조건을 바꿔 다시 누르면 돼요.</p>
+<div class="steps">
+<a href="#s1"><b>1</b><span>엑셀 명단 올리기<small>이름 · 학년 · 청음 수준 · 안 되는 시간</small></span></a>
+<a href="#s2"><b>2</b><span>조건 적기<small>기간 · 연습실 · 선생님 · 특강 · 학년 규칙</small></span></a>
+<a href="#s3"><b>3</b><span>시간표 만들기<small>인쇄 · 카톡 이미지 · 사이트에 올리기</small></span></a>
+</div>
+</div></header>
+
+<main class="band" style="padding-top:8px"><div class="wrap">
+
+<section id="s1" class="card">
+<div class="sec-h"><span class="no">STEP 1</span><h2>엑셀 명단 올리기</h2></div>
+<p class="lead">지금 쓰는 명단 파일을 그대로 올려도 돼요. 칸 이름을 보고 알아서 맞추고, 틀린 칸은 아래에서 고를 수 있어요. 명단은 이 컴퓨터에만 남고 사이트에는 올라가지 않아요.</p>
+<label class="drop" id="drop">
+<input type="file" id="file" accept=".xlsx,.xls,.csv" hidden>
+<svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#5b4b8a" stroke-width="1.6" aria-hidden="true"><path d="M12 16V4m0 0-4 4m4-4 4 4M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+<span><b>엑셀 파일을 여기로 끌어오거나 눌러서 고르기</b><br><span class="sub" style="font-size:14px">.xlsx · .xls · .csv</span></span>
+<span style="margin-left:auto" class="row"><button type="button" id="tpl">빈 명단 양식 받기</button></span>
+</label>
+<div id="mapbox" hidden>
+<div class="row" style="margin-top:16px"><b>읽은 파일:</b> <span id="fname" class="sub"></span><label class="row" id="sheetpick-l">시트 <select id="sheetpick"></select></label></div>
+<p class="hint">각 항목이 명단의 어느 칸인지 확인해 주세요. 없는 항목은 ‘없음’으로 두면 돼요.</p>
+<div class="row" id="maprow" style="margin-top:8px"></div>
+<div class="row" style="margin-top:14px"><button type="button" class="pri" id="useMap">이 명단 쓰기</button><span class="sub" id="mapinfo" style="font-size:14px"></span></div>
+</div>
+<div style="margin-top:22px" class="row"><h3 style="font-size:19px">학생 명단</h3><span class="sub" id="rcount"></span><span style="margin-left:auto" class="row"><button type="button" id="addStu">학생 추가</button><button type="button" id="clearStu">명단 비우기</button></span></div>
+<p class="hint">‘안 되는 시간’은 이렇게 적어요: <b>월 오후</b>, <b>수 14:00-16:00</b>, <b>화목 오전</b>, <b>1/13 종일</b>. 여러 개는 쉼표로 이어 써요. 피아노 타임 수를 비워 두면 학년 규칙을 따라요.</p>
+<div class="scroll"><table class="tbl" id="roster"></table></div>
+</section>
+
+<section id="s2" class="card">
+<div class="sec-h"><span class="no">STEP 2</span><h2>조건 적기</h2></div>
+<p class="lead">한 번 적어 두면 다음에도 그대로 남아요. ‘조건 저장’을 누르면 원장님 화면에도 같은 조건이 보여요. 선생님 칸은 작년 선생님으로 채워 둔 예시라 실제 가능한 요일로 고쳐 주세요.</p>
+<div id="settings"></div>
+<div class="row" style="margin-top:16px"><button type="button" class="pri" id="saveCfg">조건 저장 (원장님과 공유)</button><button type="button" id="resetCfg">처음 예시로 되돌리기</button><span class="sub" id="cfgInfo" style="font-size:14px"></span></div>
+</section>
+
+<section id="s3" class="card">
+<div class="sec-h"><span class="no">STEP 3</span><h2>시간표 만들기</h2></div>
+<p class="lead">버튼을 누르면 몇 초 안에 만들어져요. 다시 누르면 지금 조건으로 다시 짜요.</p>
+<div class="row" style="margin-top:16px"><button type="button" class="pri big" id="run">시간표 만들기</button><span class="sub" id="runInfo"></span></div>
+<div id="out" hidden>
+<div class="stats" id="stats"></div>
+<div id="issues"></div>
+<div class="row" style="margin-top:16px">
+<button type="button" id="print">인쇄용 전체 시간표</button>
+<button type="button" id="zip">학생 이미지 모두 받기</button>
+<button type="button" class="pri" id="publish">사이트에 올리기 (내 시간표 찾기)</button>
+<span class="sub" id="pubInfo" style="font-size:14px"></span>
+</div>
+<div class="tabs" role="tablist" id="tabs">
+<button role="tab" aria-selected="true" data-t="master">전체 시간표</button>
+<button role="tab" aria-selected="false" data-t="students">학생별</button>
+<button role="tab" aria-selected="false" data-t="piano">피아노 타임</button>
+<button role="tab" aria-selected="false" data-t="teachers">선생님·감독</button>
+<button role="tab" aria-selected="false" data-t="specials">특강 일정</button>
+</div>
+<div id="view"></div>
+</div>
+</section>
+
+</div></main>
+
+<div id="print-area"></div>
+<div class="toast" id="toast" hidden></div>
+
+<script src="lib/xlsx.full.min.js"></script>
+<script src="lib/jszip.min.js"></script>
+<script src="tt.js"></script>
+<script>
+'use strict';
+const CONFIG = { scriptUrl: 'https://script.google.com/macros/s/AKfycbwqj7bigiiDZiHZFPHU-y6auf8iA6__tobku2qa16cBLJ2dVegI1LcIrt9qLpU2WPIFTA/exec' };
+const $ = s => document.querySelector(s);
+const esc = TT.esc;
+const DAYS = TT.DAYS;
+const ROLES = ['청음', '청음감독', '피아노감독', '특강'];
+const PERIODS = ['오전', '오후', '저녁', '아무때'];
+
+// ---------- 기본 예시 ----------
+const DEFAULT = () => ({
+  camp: { start: '2027-01-04', end: '2027-01-29', holidays: '', label: '1월 캠프' },
+  slots: [
+    { start: '09:30', end: '10:30', piano: true, ear: true },
+    { start: '10:30', end: '11:30', piano: true, ear: true },
+    { start: '11:30', end: '12:30', piano: true, ear: true },
+    { start: '13:00', end: '14:00', piano: false, ear: true },
+    { start: '14:00', end: '15:00', piano: true, ear: true },
+    { start: '15:00', end: '16:00', piano: true, ear: true },
+  ],
+  rooms: { piano: 10, ear: 2 },
+  teachers: [
+    { name: '강가영', roles: ['청음', '청음감독'], days: [1, 1, 1, 1, 1], am: 1, pm: 1, eve: 0 },
+    { name: '여서윤', roles: ['청음', '청음감독'], days: [1, 1, 1, 1, 1], am: 1, pm: 1, eve: 0 },
+    { name: '양혜민', roles: ['청음', '청음감독'], days: [1, 1, 1, 1, 1], am: 1, pm: 1, eve: 0 },
+    { name: '이재윤', roles: ['청음'], days: [1, 1, 1, 1, 1], am: 0, pm: 1, eve: 0 },
+    { name: '김진우', roles: ['피아노감독'], days: [1, 1, 1, 1, 1], am: 1, pm: 1, eve: 0 },
+    { name: '김리산', roles: ['피아노감독'], days: [1, 1, 1, 1, 1], am: 1, pm: 1, eve: 0 },
+    { name: '임창민', roles: ['특강'], days: [1, 0, 0, 0, 1], am: 0, pm: 0, eve: 1 },
+    { name: '박채혁', roles: ['특강'], days: [0, 1, 0, 0, 0], am: 1, pm: 1, eve: 0 },
+  ],
+  groups: [
+    { name: '기초', keys: '기초, 초급, 개별', slot: '', teacher: '' },
+    { name: '중급', keys: '중급, 1권', slot: '', teacher: '' },
+    { name: '고급', keys: '고급', slot: '', teacher: '' },
+    { name: '서울대', keys: '서울대', slot: '', teacher: '이재윤' },
+  ],
+  specials: [
+    { name: '저녁 화성 정기반', teacher: '임창민', mode: 'weekly', weekdays: '월, 금', count: 1, hours: 2, period: '저녁', start: '18:00', target: '저녁반', dates: '' },
+    { name: '사보 특강', teacher: '박채혁', mode: 'count', weekdays: '화', count: 1, hours: 2, period: '오후', start: '', target: '전체', dates: '' },
+    { name: '악기론 특강', teacher: '', mode: 'count', weekdays: '수', count: 1, hours: 1.5, period: '오후', start: '14:30', target: '전체', dates: '' },
+    { name: '음악사 특강', teacher: '', mode: 'count', weekdays: '수', count: 1, hours: 1.5, period: '오후', start: '14:30', target: '전체', dates: '' },
+  ],
+  rules: [
+    { grade: '고3', slots: 3, period: '오전', consec: true },
+    { grade: '고2', slots: 2, period: '오전', consec: true },
+    { grade: '고1', slots: 2, period: '아무때', consec: false },
+    { grade: '그 밖', slots: 2, period: '오후', consec: false },
+  ],
+  savedAt: '',
+});
+
+let S = load() || DEFAULT();
+let R = loadRoster();
+let RES = null, VIEW = 'master';
+function load() { try { const v = JSON.parse(localStorage.getItem('elmu-tt-cfg')); return v && v.slots ? v : null; } catch (e) { return null; } }
+function loadRoster() { try { return JSON.parse(localStorage.getItem('elmu-tt-roster')) || []; } catch (e) { return []; } }
+let saveT = null;
+function persist() { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem('elmu-tt-cfg', JSON.stringify(S)); localStorage.setItem('elmu-tt-roster', JSON.stringify(R)); } catch (e) {} }, 250); }
+function toast(t) { const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(el._t); el._t = setTimeout(() => el.hidden = true, 3200); }
+
+// ---------- 시간 도우미 ----------
+const toMin = s => { const m = String(s || '').trim().match(/^(\d{1,2})(?::(\d{2}))?$/); return m ? +m[1] * 60 + +(m[2] || 0) : NaN; };
+const fmt = n => { const h = Math.floor(n / 60), mm = n % 60; return (h > 12 ? h - 12 : h) + ':' + String(mm).padStart(2, '0'); };
+const range = (a, b) => fmt(a) + '–' + fmt(b);
+const periodOf = a => a < 12 * 60 + 30 ? '오전' : a < 17 * 60 ? '오후' : '저녁';
+const PER = { 오전: [570, 750], 오후: [780, 960], 저녁: [1080, 1200], 아무때: [0, 1440] };
+const overlap = (a1, b1, a2, b2) => a1 < b2 && a2 < b1;
+const wdOf = s => [...String(s || '')].map(ch => DAYS.indexOf(ch)).filter(i => i >= 0);
+function slotList() {
+  return S.slots.map((s, i) => ({ id: 's' + i, a: toMin(s.start), b: toMin(s.end), piano: !!s.piano, ear: !!s.ear }))
+    .filter(s => s.a < s.b).sort((x, y) => x.a - y.a);
+}
+function campDays() {
+  const out = [], y0 = (S.camp.start || '2027').slice(0, 4);
+  const hol = new Set(parseDates(S.camp.holidays, y0));
+  let d = new Date(S.camp.start + 'T00:00:00'), end = new Date(S.camp.end + 'T00:00:00');
+  if (isNaN(d) || isNaN(end)) return out;
+  const first = new Date(d); first.setDate(first.getDate() - ((first.getDay() + 6) % 7));
+  for (let k = 0; d <= end && k < 120; k++, d.setDate(d.getDate() + 1)) {
+    const wd = (d.getDay() + 6) % 7;
+    if (wd > 4) continue;
+    const iso = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    if (hol.has(iso)) continue;
+    out.push({ iso, wd, label: `${d.getMonth() + 1}/${d.getDate()}(${DAYS[wd]})`, week: Math.floor((d - first) / 864e5 / 7) });
+  }
+  return out;
+}
+function parseDates(text, year) {
+  return [...String(text || '').matchAll(/(\d{1,2})\s*[\/.]\s*(\d{1,2})/g)].map(m => `${year}-${String(m[1]).padStart(2, '0')}-${String(m[2]).padStart(2, '0')}`);
+}
+// '월 오후, 수 14:00-16:00, 1/13 종일' → [{wds:[0], date:null, a, b}]
+function parseUnavail(text) {
+  const y0 = (S.camp.start || '2027').slice(0, 4), out = [];
+  for (const raw of String(text || '').split(/[,;\n]+/)) {
+    const tok = raw.trim(); if (!tok) continue;
+    const dates = parseDates(tok, y0);
+    const rest = tok.replace(/(\d{1,2})\s*[\/.]\s*(\d{1,2})/g, ' ');
+    let wds = /매일|평일/.test(rest) ? [0, 1, 2, 3, 4] : [...rest.matchAll(/(?<!\d)([월화수목금])(?:요일)?/g)].map(m => DAYS.indexOf(m[1]));
+    let a = 0, b = 1440;
+    const tm = rest.match(/(\d{1,2})(?::(\d{2}))?\s*시?\s*[-~–]\s*(\d{1,2})(?::(\d{2}))?/);
+    if (tm) {
+      let h1 = +tm[1], h2 = +tm[3];
+      if (h1 < 9) h1 += 12; if (h2 <= 9 || h2 < h1) h2 += 12;
+      a = h1 * 60 + +(tm[2] || 0); b = h2 * 60 + +(tm[4] || 0);
+    } else if (/오전/.test(rest)) [a, b] = PER.오전;
+    else if (/오후/.test(rest)) [a, b] = PER.오후;
+    else if (/저녁/.test(rest)) [a, b] = PER.저녁;
+    if (dates.length) dates.forEach(dt => out.push({ wds: null, date: dt, a, b }));
+    else out.push({ wds: wds.length ? wds : [0, 1, 2, 3, 4], date: null, a, b });
+  }
+  return out;
+}
+
+// ---------- 명단 ----------
+const FIELDS = [
+  ['name', '이름', ['이름', '성명', '학생명', '학생']],
+  ['grade', '학년', ['학년']],
+  ['snu', '서울대반', ['서울대']],
+  ['evening', '저녁 화성반', ['저녁', '화성', '코랄', '정기']],
+  ['slots', '피아노 타임 수', ['피아노', '연습', '타임']],
+  ['unavail', '안 되는 시간', ['안되는', '안 되는', '불가', '제외', '레슨', '보충', '못']],
+  ['memo', '메모', ['메모', '비고', '특이']],
+  ['group', '청음 수준', ['청음', '그룹', '수준', '레벨', '반']],
+];
+let WB = null, MAP = {};
+const truthy = v => /^(o|y|yes|ㅇ|v|✓|✔|1|true|예|네|있음|희망|참여|참가|○|●|◯|신청)$/i.test(String(v ?? '').trim()) || /서울대|저녁|화성|코랄/.test(String(v ?? ''));
+function matchGroup(v) {
+  const t = String(v ?? '').replace(/\s/g, ''); if (!t) return '';
+  let best = '', len = 0;
+  for (const g of S.groups) {
+    for (const k of [g.name, ...String(g.keys || '').split(',')].map(x => x.replace(/\s/g, '')).filter(Boolean)) {
+      if (t.includes(k) && k.length > len) { best = g.name; len = k.length; }
+    }
+  }
+  return best;
+}
+async function readFile(file) {
+  const buf = await file.arrayBuffer();
+  WB = XLSX.read(buf, { type: 'array', cellDates: false });
+  $('#fname').textContent = file.name;
+  $('#sheetpick').innerHTML = WB.SheetNames.map(n => `<option>${esc(n)}</option>`).join('');
+  $('#sheetpick-l').hidden = WB.SheetNames.length < 2;
+  // 이름 칸이 있는 시트를 먼저 고름
+  const pick = WB.SheetNames.find(n => sheetRows(n).slice(0, 15).some(r => r.some(c => /이름|성명/.test(String(c))))) || WB.SheetNames[0];
+  $('#sheetpick').value = pick;
+  buildMap();
+  $('#mapbox').hidden = false;
+}
+function sheetRows(name) { return XLSX.utils.sheet_to_json(WB.Sheets[name], { header: 1, defval: '', raw: false }); }
+function headerIndex(rows) { const i = rows.slice(0, 15).findIndex(r => r.some(c => /이름|성명/.test(String(c)))); return i < 0 ? 0 : i; }
+function buildMap() {
+  const rows = sheetRows($('#sheetpick').value), hi = headerIndex(rows), head = (rows[hi] || []).map(c => String(c).trim());
+  MAP = {}; const used = new Set();
+  for (const [key, , kws] of FIELDS) {
+    const j = head.findIndex((h, i) => !used.has(i) && h && kws.some(k => h.replace(/\s/g, '').includes(k.replace(/\s/g, ''))));
+    MAP[key] = j; if (j >= 0) used.add(j);
+  }
+  const opts = ['<option value="-1">없음</option>', ...head.map((h, i) => `<option value="${i}">${esc(h || `(${i + 1}번째 칸)`)}</option>`)].join('');
+  $('#maprow').innerHTML = FIELDS.map(([key, label]) => `<label class="row" style="gap:6px;font-size:14px">${label}<select data-map="${key}">${opts}</select></label>`).join('');
+  for (const [key] of FIELDS) $(`[data-map="${key}"]`).value = String(MAP[key]);
+  const n = rows.slice(hi + 1).filter(r => String(r[MAP.name] ?? '').trim()).length;
+  $('#mapinfo').textContent = MAP.name < 0 ? '이름 칸을 골라 주세요.' : `학생 ${n}명이 보여요.`;
+}
+function useMap() {
+  for (const [key] of FIELDS) MAP[key] = +$(`[data-map="${key}"]`).value;
+  if (MAP.name < 0) { toast('이름 칸을 골라 주세요.'); return; }
+  const rows = sheetRows($('#sheetpick').value), hi = headerIndex(rows), out = [];
+  const snuG = S.groups.find(g => /서울대/.test(g.name + g.keys));
+  for (const r of rows.slice(hi + 1)) {
+    const get = k => MAP[k] >= 0 ? String(r[MAP[k]] ?? '').trim() : '';
+    const name = get('name'); if (!name || /^(예시|합계|계)$/.test(name)) continue;
+    let group = matchGroup(get('group')), group2 = '';
+    if (snuG && get('snu') && truthy(get('snu'))) { if (!group) group = snuG.name; else if (group !== snuG.name) group2 = snuG.name; }
+    const sl = parseInt(get('slots'), 10);
+    out.push({ name, grade: get('grade').replace(/\s/g, ''), group, group2, evening: !!get('evening') && truthy(get('evening')), slots: isNaN(sl) ? '' : sl, unavail: get('unavail'), memo: get('memo'), raw: get('group') });
+  }
+  R = out; persist(); renderRoster();
+  const miss = R.filter(s => !s.group).length;
+  toast(`학생 ${R.length}명을 불러왔어요${miss ? ` · 청음 그룹을 못 찾은 학생 ${miss}명` : ''}.`);
+  $('#roster').scrollIntoView({ block: 'nearest' });
+}
+function templateXlsx() {
+  const rows = [
+    ['엘뮤 겨울 캠프 학생 명단 양식 — 노란 칸을 채워 주세요. 2번째 줄은 예시라 지우고 쓰면 돼요.'],
+    ['이름', '학년', '청음 수준', '서울대반', '저녁 화성반', '피아노 타임 수', '안 되는 시간', '메모'],
+    ['예시 학생', '고2', '고급', 'O', 'O', '', '수 오후, 1/13 종일', '피아노 타임 수를 비우면 학년 규칙을 따라요'],
+  ];
+  const ws = XLSX.utils.aoa_to_sheet(rows);
+  ws['!cols'] = [{ wch: 12 }, { wch: 8 }, { wch: 12 }, { wch: 10 }, { wch: 12 }, { wch: 14 }, { wch: 26 }, { wch: 30 }];
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '명단');
+  XLSX.writeFile(wb, '엘뮤 캠프 명단 양식.xlsx');
+}
+function renderRoster() {
+  const gopts = sel => ['<option value="">없음</option>', ...S.groups.map(g => `<option${g.name === sel ? ' selected' : ''}>${esc(g.name)}</option>`)].join('');
+  $('#rcount').textContent = R.length ? `${R.length}명` : '';
+  $('#roster').innerHTML = `<thead><tr><th>이름</th><th>학년</th><th>청음</th><th>겸반</th><th>저녁반</th><th>피아노 타임</th><th>안 되는 시간</th><th>메모</th><th></th></tr></thead><tbody>` +
+    (R.length ? R.map((s, i) => `<tr>
+<td><input type="text" data-r="${i}.name" value="${esc(s.name)}" aria-label="이름" style="min-width:90px"></td>
+<td><input type="text" data-r="${i}.grade" value="${esc(s.grade)}" aria-label="학년" style="width:64px"></td>
+<td><select data-r="${i}.group" aria-label="청음 그룹">${gopts(s.group)}</select>${!s.group && s.raw ? `<div class="hint" style="margin:2px 0 0">명단: ${esc(s.raw)}</div>` : ''}</td>
+<td><select data-r="${i}.group2" aria-label="겸반">${gopts(s.group2)}</select></td>
+<td style="text-align:center"><input type="checkbox" data-r="${i}.evening"${s.evening ? ' checked' : ''} aria-label="저녁반"></td>
+<td><input type="number" min="0" max="5" data-r="${i}.slots" value="${esc(s.slots)}" placeholder="${ruleFor(s).slots}" aria-label="피아노 타임 수"></td>
+<td><input type="text" data-r="${i}.unavail" value="${esc(s.unavail)}" placeholder="예: 수 오후" aria-label="안 되는 시간" style="min-width:150px"></td>
+<td><input type="text" data-r="${i}.memo" value="${esc(s.memo)}" aria-label="메모" style="min-width:120px"></td>
+<td><button type="button" class="x" data-del="${i}" aria-label="${esc(s.name)} 지우기">지우기</button></td></tr>`).join('')
+      : `<tr><td colspan="9" class="sub" style="padding:22px;text-align:center">아직 명단이 없어요. 위에서 엑셀 파일을 올리거나 ‘학생 추가’를 눌러 주세요.</td></tr>`) + '</tbody>';
+}
+
+// ---------- 설정 화면 ----------
+function ruleFor(s) {
+  const g = String(s.grade || '').replace(/\s/g, '');
+  return S.rules.find(r => String(r.grade).split(/[,\s]+/).filter(Boolean).some(t => t !== '그밖' && t !== '그 밖' && g && (g === t || g.includes(t)))) || S.rules[S.rules.length - 1] || { slots: 2, period: '아무때', consec: false };
+}
+const chk = (k, v, label) => `<label><input type="checkbox" data-k="${k}"${v ? ' checked' : ''}> ${label}</label>`;
+const txt = (k, v, ph = '', w = '') => `<input type="text" data-k="${k}" value="${esc(v)}" placeholder="${esc(ph)}"${w ? ` style="width:${w}"` : ''}>`;
+const sel = (k, v, opts) => `<select data-k="${k}">${opts.map(o => { const [val, lab] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(val)}"${String(val) === String(v) ? ' selected' : ''}>${esc(lab)}</option>`; }).join('')}</select>`;
+function renderSettings() {
+  const open = new Set([...document.querySelectorAll('details.set[open]')].map(d => d.dataset.id));
+  const slotOpts = [['', '자동'], ...slotList().filter(s => s.ear).map(s => [s.id, range(s.a, s.b)])];
+  const tOpts = [['', '자동'], ...S.teachers.filter(t => t.roles.includes('청음')).map(t => [t.name, t.name])];
+  const days = campDays();
+  const box = (id, title, note, body) => `<details class="set" data-id="${id}"${open.has(id) ? ' open' : ''}><summary>${title} <small>${note}</small></summary><div class="in">${body}</div></details>`;
+  let h = '';
+  h += box('camp', '캠프 기간', `${S.camp.label || ''} · 수업일 ${days.length}일`, `
+<div class="row"><button type="button" data-preset="1">2027 1월 캠프</button><button type="button" data-preset="2">2027 2월 캠프</button></div>
+<div class="row" style="margin-top:12px"><label class="row">이름 ${txt('camp.label', S.camp.label, '1월 캠프', '140px')}</label>
+<label class="row">시작 <input type="date" data-k="camp.start" value="${esc(S.camp.start)}"></label>
+<label class="row">끝 <input type="date" data-k="camp.end" value="${esc(S.camp.end)}"></label>
+<label class="row">쉬는 날 ${txt('camp.holidays', S.camp.holidays, '예: 2/8, 2/9', '180px')}</label></div>
+<p class="hint">주말은 빼고 계산해요. 수업일: ${days.length ? esc(days[0].label) + ' ~ ' + esc(days[days.length - 1].label) : '날짜를 확인해 주세요'}</p>`);
+  h += box('slots', '하루 시간과 방', `${S.slots.length}타임 · 연습실 ${S.rooms.piano || '?'}개 · 청음 교실 ${S.rooms.ear || '?'}개`, `
+<div class="row"><label class="row">연습실 수 (타임당 피아노 최대 인원) <input type="number" min="1" data-k="rooms.piano" value="${esc(S.rooms.piano)}"></label>
+<label class="row">동시에 쓸 수 있는 청음 교실 <input type="number" min="1" data-k="rooms.ear" value="${esc(S.rooms.ear)}"></label></div>
+<p class="hint">연습실 수는 작년 배정(타임당 8~12명)을 보고 10으로 넣어 둔 값이라 실제 수로 고쳐 주세요.</p>
+<table class="tbl" style="margin-top:10px"><thead><tr><th>시작</th><th>끝</th><th>피아노 연습</th><th>청음 수업 가능</th><th></th></tr></thead><tbody>
+${S.slots.map((s, i) => `<tr><td><input type="time" data-k="slots.${i}.start" value="${esc(s.start)}"></td><td><input type="time" data-k="slots.${i}.end" value="${esc(s.end)}"></td>
+<td>${chk(`slots.${i}.piano`, s.piano, '')}</td><td>${chk(`slots.${i}.ear`, s.ear, '')}</td><td><button type="button" class="x" data-rm="slots.${i}">지우기</button></td></tr>`).join('')}
+</tbody></table><div class="row" style="margin-top:8px"><button type="button" data-add="slots">시간 추가</button></div>`);
+  h += box('teachers', '선생님', `${S.teachers.length}명`, `
+<div class="scroll" style="max-height:none"><table class="tbl"><thead><tr><th>이름</th><th>맡는 일</th><th>가능 요일</th><th>가능 시간</th><th></th></tr></thead><tbody>
+${S.teachers.map((t, i) => `<tr><td>${txt(`teachers.${i}.name`, t.name, '이름', '96px')}</td>
+<td class="days">${ROLES.map(r => `<label><input type="checkbox" data-role="${i}" value="${r}"${t.roles.includes(r) ? ' checked' : ''}> ${r}</label>`).join('')}</td>
+<td class="days">${DAYS.map((d, j) => chk(`teachers.${i}.days.${j}`, t.days[j], d)).join('')}</td>
+<td class="days">${chk(`teachers.${i}.am`, t.am, '오전')}${chk(`teachers.${i}.pm`, t.pm, '오후')}${chk(`teachers.${i}.eve`, t.eve, '저녁')}</td>
+<td><button type="button" class="x" data-rm="teachers.${i}">지우기</button></td></tr>`).join('')}
+</tbody></table></div><div class="row" style="margin-top:8px"><button type="button" data-add="teachers">선생님 추가</button></div>
+<p class="hint">‘청음’은 그룹 청음을 가르칠 수 있는 선생님, ‘청음감독’·‘피아노감독’은 그날 감독을 맡을 수 있는 선생님이에요.</p>`);
+  h += box('groups', '청음 그룹', S.groups.map(g => g.name).join(' · '), `
+<table class="tbl"><thead><tr><th>그룹 이름</th><th>명단에 이렇게 적혀 있으면 이 그룹</th><th>시간</th><th>선생님</th><th></th></tr></thead><tbody>
+${S.groups.map((g, i) => `<tr><td>${txt(`groups.${i}.name`, g.name, '', '110px')}</td><td>${txt(`groups.${i}.keys`, g.keys, '예: 중급, 1권')}</td>
+<td>${sel(`groups.${i}.slot`, g.slot, slotOpts)}</td><td>${sel(`groups.${i}.teacher`, g.teacher, tOpts)}</td><td><button type="button" class="x" data-rm="groups.${i}">지우기</button></td></tr>`).join('')}
+</tbody></table><div class="row" style="margin-top:8px"><button type="button" data-add="groups">그룹 추가</button></div>
+<p class="hint">그룹마다 매일 같은 시간에 해요. ‘자동’이면 선생님·교실·학생 사정을 보고 가장 덜 겹치는 시간을 골라요.</p>`);
+  h += box('specials', '특강·정기반', `${S.specials.length}개`, `
+<div class="scroll" style="max-height:none"><table class="tbl"><thead><tr><th>이름</th><th>강사</th><th>방식</th><th>요일</th><th>횟수</th><th>길이(시간)</th><th>시간대</th><th>시작</th><th>대상</th><th>가능 날짜</th><th></th></tr></thead><tbody>
+${S.specials.map((p, i) => `<tr><td>${txt(`specials.${i}.name`, p.name, '', '130px')}</td><td>${txt(`specials.${i}.teacher`, p.teacher, '', '80px')}</td>
+<td>${sel(`specials.${i}.mode`, p.mode, [['count', '횟수만큼'], ['weekly', '매주 반복']])}</td>
+<td>${txt(`specials.${i}.weekdays`, p.weekdays, '예: 월, 금', '84px')}</td>
+<td><input type="number" min="1" max="20" data-k="specials.${i}.count" value="${esc(p.count)}"${p.mode === 'weekly' ? ' disabled' : ''}></td>
+<td><input type="number" min="0.5" max="4" step="0.5" data-k="specials.${i}.hours" value="${esc(p.hours)}"></td>
+<td>${sel(`specials.${i}.period`, p.period, PERIODS)}</td><td><input type="time" data-k="specials.${i}.start" value="${esc(p.start)}"></td>
+<td>${txt(`specials.${i}.target`, p.target, '전체 / 저녁반 / 그룹', '96px')}</td><td>${txt(`specials.${i}.dates`, p.dates, '예: 1/13, 1/20', '110px')}</td>
+<td><button type="button" class="x" data-rm="specials.${i}">지우기</button></td></tr>`).join('')}
+</tbody></table></div><div class="row" style="margin-top:8px"><button type="button" data-add="specials">특강 추가</button></div>
+<p class="hint">‘횟수만큼’은 강사가 되는 날 중에서 주마다 고르게 날짜를 골라요. 요일을 적으면 그 요일을 먼저 찾아요. 시작을 비우면 시간대 안에서 골라요. 대상은 ‘전체’, ‘저녁반’, 또는 그룹 이름(쉼표로 여러 개)을 적어요.</p>`);
+  h += box('rules', '학년별 피아노 규칙', S.rules.map(r => `${r.grade} ${r.slots}타임`).join(' · '), `
+<table class="tbl"><thead><tr><th>학년</th><th>하루 피아노 타임</th><th>먼저 줄 시간대</th><th>연달아</th><th></th></tr></thead><tbody>
+${S.rules.map((r, i) => `<tr><td>${txt(`rules.${i}.grade`, r.grade, '예: 고3', '96px')}</td><td><input type="number" min="0" max="5" data-k="rules.${i}.slots" value="${esc(r.slots)}"></td>
+<td>${sel(`rules.${i}.period`, r.period, ['오전', '오후', '아무때'])}</td><td>${chk(`rules.${i}.consec`, r.consec, '')}</td><td><button type="button" class="x" data-rm="rules.${i}">지우기</button></td></tr>`).join('')}
+</tbody></table><div class="row" style="margin-top:8px"><button type="button" data-add="rules">규칙 추가</button></div>
+<p class="hint">위에서부터 먼저 자리를 잡아요. 마지막 줄은 위에 없는 학년에 쓰여요. 2026년엔 고3·고2가 오전, 저학년이 오후 위주였어요.</p>`);
+  $('#settings').innerHTML = h;
+}
+function setPath(obj, path, val) {
+  const ks = path.split('.'); let o = obj;
+  for (let i = 0; i < ks.length - 1; i++) o = o[isNaN(ks[i]) ? ks[i] : +ks[i]];
+  const last = ks[ks.length - 1]; o[isNaN(last) ? last : +last] = val;
+}
+function getPath(obj, path) { return path.split('.').reduce((o, k) => o == null ? o : o[isNaN(k) ? k : +k], obj); }
+const NEW = {
+  slots: () => ({ start: '16:00', end: '17:00', piano: false, ear: false }),
+  teachers: () => ({ name: '', roles: [], days: [1, 1, 1, 1, 1], am: 1, pm: 1, eve: 0 }),
+  groups: () => ({ name: '새 그룹', keys: '', slot: '', teacher: '' }),
+  specials: () => ({ name: '', teacher: '', mode: 'count', weekdays: '', count: 1, hours: 1.5, period: '오후', start: '', target: '전체', dates: '' }),
+  rules: () => ({ grade: '', slots: 2, period: '아무때', consec: false }),
+};
+function dirty() { $('#cfgInfo').textContent = '바뀐 조건은 이 컴퓨터에 저장됐어요. 원장님과 같이 보려면 ‘조건 저장’을 눌러 주세요.'; persist(); }
+
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.dataset.k) {
+    const cur = getPath(S, t.dataset.k);
+    let v = t.type === 'checkbox' ? (typeof cur === 'number' ? (t.checked ? 1 : 0) : t.checked) : t.type === 'number' ? (t.value === '' ? '' : +t.value) : t.value;
+    setPath(S, t.dataset.k, v); dirty();
+    if (/^(slots|groups\.\d+\.name|teachers\.\d+\.name|specials\.\d+\.mode|camp)/.test(t.dataset.k)) renderSettings();
+    if (/^groups/.test(t.dataset.k)) renderRoster();
+  } else if (t.dataset.role !== undefined) {
+    const tch = S.teachers[+t.dataset.role]; tch.roles = tch.roles.filter(r => r !== t.value); if (t.checked) tch.roles.push(t.value); dirty(); renderSettings();
+  } else if (t.dataset.r) {
+    const [i, k] = t.dataset.r.split('.');
+    R[+i][k] = t.type === 'checkbox' ? t.checked : t.type === 'number' ? (t.value === '' ? '' : +t.value) : t.value.trim();
+    persist(); if (k === 'grade') renderRoster();
+  } else if (t.id === 'sheetpick') buildMap();
+  else if (t.id === 'file' && t.files[0]) readFile(t.files[0]).catch(err => toast('파일을 읽지 못했어요: ' + err.message));
+});
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.add) { e.preventDefault(); S[b.dataset.add].push(NEW[b.dataset.add]()); dirty(); renderSettings(); }
+  else if (b.dataset.rm) { e.preventDefault(); const [k, i] = b.dataset.rm.split('.'); S[k].splice(+i, 1); dirty(); renderSettings(); renderRoster(); }
+  else if (b.dataset.del !== undefined) { R.splice(+b.dataset.del, 1); persist(); renderRoster(); }
+  else if (b.dataset.preset) {
+    if (b.dataset.preset === '1') Object.assign(S.camp, { start: '2027-01-04', end: '2027-01-29', holidays: '', label: '1월 캠프' });
+    else Object.assign(S.camp, { start: '2027-02-01', end: '2027-02-26', holidays: '2/8, 2/9', label: '2월 캠프' });
+    dirty(); renderSettings();
+  } else if (b.dataset.t) { VIEW = b.dataset.t; for (const x of document.querySelectorAll('#tabs button')) x.setAttribute('aria-selected', x === b); renderView(); }
+  else if (b.dataset.png !== undefined) { const st = RES && RES.cards[+b.dataset.png]; if (st) TT.download(st); }
+});
+$('#tpl').addEventListener('click', e => { e.preventDefault(); templateXlsx(); });
+$('#useMap').addEventListener('click', useMap);
+$('#addStu').addEventListener('click', () => { R.push({ name: '', grade: '', group: '', group2: '', evening: false, slots: '', unavail: '', memo: '' }); persist(); renderRoster(); });
+$('#clearStu').addEventListener('click', () => { if (!R.length) return; R = []; persist(); renderRoster(); toast('명단을 비웠어요.'); });
+$('#resetCfg').addEventListener('click', () => { const keep = S.savedAt; S = DEFAULT(); S.savedAt = keep; dirty(); renderSettings(); renderRoster(); toast('처음 예시로 되돌렸어요. 저장하기 전까지 원장님 화면은 그대로예요.'); });
+const drop = $('#drop');
+['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('on'); }));
+['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('on'); }));
+drop.addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) readFile(f).catch(err => toast('파일을 읽지 못했어요: ' + err.message)); });
+
+// ---------- 시간표 짜기 ----------
+function solve() {
+  const issues = [];
+  const slots = slotList(), earSlots = slots.filter(s => s.ear), pianoSlots = slots.filter(s => s.piano);
+  const days = campDays();
+  const cap = +S.rooms.piano || 999, earRooms = +S.rooms.ear || 1;
+  const groups = S.groups.filter(g => g.name);
+  const studs = R.filter(s => s.name).map((s, i) => {
+    const rule = ruleFor(s);
+    return { ...s, i, rule, ri: S.rules.indexOf(rule), need: s.slots === '' || s.slots == null ? +rule.slots || 0 : +s.slots, un: parseUnavail(s.unavail), grps: [s.group, s.group2].filter(Boolean) };
+  });
+  if (!studs.length) issues.push('명단에 학생이 없어요.');
+  if (!days.length) issues.push('캠프 기간을 확인해 주세요.');
+  const blockedW = (st, wd, a, b) => st.un.some(u => !u.date && u.wds.includes(wd) && overlap(a, b, u.a, u.b));
+  const blockedD = (st, day, a, b) => st.un.some(u => (u.date ? u.date === day.iso : u.wds.includes(day.wd)) && overlap(a, b, u.a, u.b));
+  const tAvail = (t, wd, a) => !!t.days[wd] && !!(periodOf(a) === '오전' ? t.am : periodOf(a) === '오후' ? t.pm : t.eve);
+  const earT = S.teachers.filter(t => t.name && t.roles.includes('청음'));
+  const members = g => studs.filter(s => s.grps.includes(g.name));
+  const noG = studs.filter(s => !s.grps.length).map(s => s.name);
+  if (noG.length) issues.push(`청음 그룹이 정해지지 않은 학생 ${noG.length}명: ${noG.join(', ')} — 명단 표에서 그룹을 골라 주세요.`);
+
+  // 1) 청음 그룹 시간
+  const cand = groups.map(g => g.slot ? earSlots.filter(s => s.id === g.slot) : earSlots);
+  const shared = groups.map((g, i) => groups.map((h, j) => i !== j && members(g).some(s => s.grps.includes(h.name))));
+  let best = null;
+  const pick = new Array(groups.length);
+  const evalPick = () => {
+    let cost = 0;
+    const at = {}; groups.forEach((g, i) => (at[pick[i].id] = at[pick[i].id] || []).push(i));
+    for (let wd = 0; wd < 5; wd++) for (const sid in at) {
+      const s = slots.find(x => x.id === sid), gi = at[sid];
+      const pool = earT.filter(t => tAvail(t, wd, s.a));
+      if (pool.length < gi.length) cost += 40 * (gi.length - pool.length);
+      gi.forEach(i => { const ft = groups[i].teacher; if (ft) { const t = earT.find(x => x.name === ft); if (!t || !tAvail(t, wd, s.a)) cost += 6; } });
+    }
+    groups.forEach((g, i) => {
+      const s = pick[i];
+      if (periodOf(s.a) === '오전') cost += 1.5;
+      if (s.piano) cost += 0.5;
+      for (const st of members(g)) for (let wd = 0; wd < 5; wd++) if (blockedW(st, wd, s.a, s.b)) cost += 8;
+    });
+    for (const sid in at) if (at[sid].length > 1) cost += 1;
+    cost += pianoPlan(pick).short * 25;
+    return cost;
+  };
+  const rec = i => {
+    if (i === groups.length) { const c = evalPick(); if (!best || c < best.c) best = { c, p: pick.slice() }; return; }
+    for (const s of cand[i]) {
+      const same = pick.slice(0, i).map((p, j) => p.id === s.id ? j : -1).filter(j => j >= 0);
+      if (same.length + 1 > earRooms) continue;
+      if (same.some(j => shared[i][j])) continue;
+      pick[i] = s; rec(i + 1);
+    }
+  };
+  function pianoPlan(gp) {
+    // 학생별 요일마다 피아노 타임 고르기 (욕심쟁이 + 맞바꾸기)
+    const gslot = {}; groups.forEach((g, i) => gslot[g.name] = gp[i]);
+    const plan = {}; let short = 0; const loads = [];
+    const byId = {}; slots.forEach(x => byId[x.id] = x);
+    const order = studs.slice().sort((x, y) => x.ri - y.ri || x.need - y.need);
+    for (let wd = 0; wd < 5; wd++) {
+      const load = {}; pianoSlots.forEach(s => load[s.id] = 0);
+      const allowed = {};
+      for (const st of studs) allowed[st.i] = pianoSlots.filter(s => !st.grps.some(g => gslot[g] && overlap(gslot[g].a, gslot[g].b, s.a, s.b)) && !blockedW(st, wd, s.a, s.b));
+      const chosen = {}; studs.forEach(st => chosen[st.i] = []);
+      const sorted = order.slice().sort((x, y) => x.ri - y.ri || allowed[x.i].length - allowed[y.i].length);
+      const prevOf = st => wd ? ((plan[st.i] || [])[wd - 1] || []) : [];
+      const maxNeed = Math.max(0, ...studs.map(st => st.need));
+      // 한 바퀴에 한 타임씩: 모두 1타임을 받은 뒤에 2타임째를 줘요 (연습실이 모자랄 때 고르게)
+      for (let round = 0; round < maxNeed; round++) {
+        for (const st of sorted) {
+          const mine = chosen[st.i];
+          if (mine.length >= st.need) continue;
+          let bestS = null, bestC = Infinity;
+          for (const s of allowed[st.i]) {
+            if (mine.includes(s.id) || load[s.id] >= cap) continue;
+            let c = 0; const p = periodOf(s.a);
+            if (st.rule.period === '오전' && p !== '오전') c += 2;
+            if (st.rule.period === '오후' && p !== '오후') c += 2;
+            if (wd && !prevOf(st).includes(s.id)) c += 2.5;
+            c += load[s.id] / cap * 1.5;
+            if (st.rule.consec && mine.length && !mine.some(id => byId[id].b === s.a || s.b === byId[id].a)) c += 3;
+            if (c < bestC) { bestC = c; bestS = s; }
+          }
+          if (bestS) { mine.push(bestS.id); load[bestS.id]++; }
+        }
+      }
+      // 모자란 학생: 다른 학생을 빈 타임으로 옮겨 자리 만들기
+      for (const st of sorted) {
+        let miss = Math.min(st.need, allowed[st.i].length) - chosen[st.i].length;
+        for (const s of allowed[st.i]) {
+          if (miss <= 0) break;
+          if (chosen[st.i].includes(s.id)) continue;
+          if (load[s.id] < cap) { chosen[st.i].push(s.id); load[s.id]++; miss--; continue; }
+          const mover = studs.find(o => o.i !== st.i && chosen[o.i].includes(s.id) && allowed[o.i].some(t => t.id !== s.id && load[t.id] < cap && !chosen[o.i].includes(t.id)));
+          if (mover) {
+            const t = allowed[mover.i].find(t => t.id !== s.id && load[t.id] < cap && !chosen[mover.i].includes(t.id));
+            chosen[mover.i] = chosen[mover.i].map(x => x === s.id ? t.id : x); load[t.id]++;
+            chosen[st.i].push(s.id); miss--;
+          }
+        }
+      }
+      // 고르게: 2타임 이상 많이 받은 학생의 자리를 모자란 학생에게
+      for (let guard = 0, moved = true; moved && guard < 200; guard++) {
+        moved = false;
+        for (const st of sorted) {
+          if (chosen[st.i].length >= Math.min(st.need, allowed[st.i].length)) continue;
+          for (const s of allowed[st.i]) {
+            if (chosen[st.i].includes(s.id)) continue;
+            const donor = studs.find(o => o.i !== st.i && chosen[o.i].includes(s.id) && chosen[o.i].length >= chosen[st.i].length + 2);
+            if (donor) { chosen[donor.i] = chosen[donor.i].filter(x => x !== s.id); chosen[st.i].push(s.id); moved = true; break; }
+          }
+        }
+      }
+      for (const st of studs) {
+        chosen[st.i].sort((a, b) => byId[a].a - byId[b].a);
+        (plan[st.i] = plan[st.i] || [])[wd] = chosen[st.i];
+        short += Math.max(0, st.need - chosen[st.i].length);
+      }
+      loads[wd] = load;
+    }
+    return { plan, short, loads };
+  }
+  if (groups.length && earSlots.length) rec(0);
+  if (groups.length && !best) { issues.push('청음 그룹을 넣을 시간이 모자라요. 청음 교실 수나 청음 가능 시간을 늘려 주세요.'); }
+  const gp = best ? best.p : [];
+  const gslot = {}; groups.forEach((g, i) => gslot[g.name] = gp[i]);
+
+  // 2) 그룹별 요일 선생님
+  const gTeach = {}; const tLoad = {};
+  for (let wd = 0; wd < 5; wd++) {
+    const busy = {};
+    groups.forEach(g => {
+      const s = gslot[g.name]; if (!s) return;
+      const free = earT.filter(t => tAvail(t, wd, s.a) && !(busy[s.id] || []).includes(t.name));
+      let t = free.find(x => x.name === g.teacher) || free.find(x => wd && gTeach[g.name][wd - 1] === x.name);
+      if (!t) t = free.slice().sort((a, b) => (tLoad[a.name] || 0) - (tLoad[b.name] || 0))[0];
+      (gTeach[g.name] = gTeach[g.name] || [])[wd] = t ? t.name : '';
+      if (t) { (busy[s.id] = busy[s.id] || []).push(t.name); tLoad[t.name] = (tLoad[t.name] || 0) + 1; }
+      else issues.push(`${DAYS[wd]}요일 ${g.name} 청음을 맡을 선생님이 없어요.`);
+      if (g.teacher && t && t.name !== g.teacher) issues.push(`${DAYS[wd]}요일 ${g.name}: ${g.teacher} 선생님이 안 되는 요일이라 ${t.name} 선생님으로 넣었어요.`);
+    });
+  }
+  // 3) 감독
+  const sup = { 청음감독: [], 피아노감독: [] }; const sLoad = {};
+  for (let wd = 0; wd < 5; wd++) {
+    const today = [];
+    for (const role of ['청음감독', '피아노감독']) {
+      const pool = S.teachers.filter(t => t.name && t.roles.includes(role) && t.days[wd] && (role === '피아노감독' ? t.am : t.pm));
+      const t = pool.slice().sort((a, b) => (today.includes(a.name) - today.includes(b.name)) || ((sLoad[a.name] || 0) - (sLoad[b.name] || 0)))[0];
+      sup[role][wd] = t ? t.name : '';
+      if (t) { today.push(t.name); sLoad[t.name] = (sLoad[t.name] || 0) + 1; } else issues.push(`${DAYS[wd]}요일 ${role}을 맡을 선생님이 없어요.`);
+    }
+  }
+  // 4) 특강
+  const occ = [];
+  const targetOf = p => {
+    const t = String(p.target || '전체').trim();
+    if (!t || /전체|모두/.test(t)) return studs;
+    if (/저녁/.test(t)) return studs.filter(s => s.evening);
+    const names = t.split(/[,\s]+/).filter(Boolean);
+    return studs.filter(s => s.grps.some(g => names.includes(g)));
+  };
+  const weeks = [...new Set(days.map(d => d.week))];
+  const sp = S.specials.filter(p => p.name).map((p, k) => ({ ...p, k, tgt: targetOf(p), wds: wdOf(p.weekdays), dur: Math.round((+p.hours || 1) * 60), tch: S.teachers.find(t => t.name && t.name === String(p.teacher).trim()) }));
+  for (const p of sp.filter(p => p.mode === 'weekly')) {
+    const a = toMin(p.start) || (p.period === '저녁' ? 1080 : p.period === '오전' ? 630 : 840);
+    if (!p.wds.length) issues.push(`${p.name}: 매주 반복할 요일을 적어 주세요.`);
+    for (const d of days.filter(d => p.wds.includes(d.wd))) occ.push({ p, date: d, a, b: a + p.dur });
+    p.wds.forEach(wd => { if (p.tch && !tAvail(p.tch, wd, a)) issues.push(`${p.name}: ${p.tch.name} 선생님이 ${DAYS[wd]}요일 ${periodOf(a)}에 안 되는 걸로 적혀 있어요.`); });
+  }
+  const countSp = sp.filter(p => p.mode !== 'weekly');
+  const allowedDates = p => { const ds = parseDates(p.dates, (S.camp.start || '2027').slice(0, 4)); return ds.length ? days.filter(d => ds.includes(d.iso)) : days; };
+  countSp.sort((x, y) => allowedDates(x).length - allowedDates(y).length);
+  for (const p of countSp) {
+    const n = Math.max(1, +p.count || 1), mine = [];
+    const starts = toMin(p.start) ? [toMin(p.start)] : [...new Set([...slots.map(s => s.a), ...slots.map(s => s.a + 30)])].filter(a => { const [lo, hi] = PER[p.period] || PER.아무때; return a >= lo && a + p.dur <= hi && a >= 570; }).sort((x, y) => x - y);
+    for (let q = 0; q < n; q++) {
+      let bestO = null;
+      const ideal = weeks[Math.min(weeks.length - 1, Math.floor((q + 0.5) * weeks.length / n))];
+      for (const d of allowedDates(p)) for (const a of starts) {
+        const b = a + p.dur;
+        if (p.tch && !tAvail(p.tch, d.wd, a)) continue;
+        if (occ.some(o => o.date.iso === d.iso && overlap(a, b, o.a, o.b))) continue;
+        if (mine.some(o => o.date.iso === d.iso)) continue;
+        let c = 0;
+        if (occ.some(o => o.date.iso === d.iso && o.p.mode !== 'weekly')) c += 6;
+        if (p.wds.length && !p.wds.includes(d.wd)) c += 15;
+        if (mine.some(o => o.date.week === d.week)) c += 8;
+        c += Math.abs(d.week - ideal) * 1.5;
+        for (const st of p.tgt) { if (st.grps.some(g => gslot[g] && overlap(gslot[g].a, gslot[g].b, a, b))) c += 0.4; if (blockedD(st, d, a, b)) c += 1.5; }
+        c += d.week * 0.01 + a / 100000;
+        if (!bestO || c < bestO.c) bestO = { c, d, a, b };
+      }
+      if (bestO) { const o = { p, date: bestO.d, a: bestO.a, b: bestO.b }; occ.push(o); mine.push(o); }
+      else { issues.push(`${p.name}: 조건에 맞는 날짜를 찾지 못했어요${p.tch ? ` (${p.tch.name} 선생님 가능 요일·시간 확인)` : ''}.`); break; }
+    }
+  }
+  occ.sort((x, y) => x.date.iso.localeCompare(y.date.iso) || x.a - y.a);
+  // 5) 피아노
+  const pp = pianoPlan(gp);
+  const demand = studs.reduce((t, st) => t + st.need, 0), seats = pianoSlots.length * cap;
+  if (cap !== 999 && demand > seats) issues.unshift(`연습실이 모자라요: 하루에 필요한 피아노 자리는 ${demand}개인데, 연습실 ${cap}개 × ${pianoSlots.length}타임 = ${seats}개예요. 연습실 수를 늘리거나 학년 규칙의 타임 수를 줄여 주세요.`);
+  const shortList = [];
+  for (const st of studs) {
+    const got = pp.plan[st.i] || [];
+    const lacks = [0, 1, 2, 3, 4].filter(wd => (got[wd] || []).length < st.need);
+    if (st.need && lacks.length) shortList.push(`${st.name}(${st.need}→${Math.min(...lacks.map(w => (got[w] || []).length))}${lacks.length < 5 ? ', ' + lacks.map(w => DAYS[w]).join('') : ''})`);
+  }
+  if (shortList.length) issues.push(`피아노 타임을 다 못 받은 학생 ${shortList.length}명 (필요→받은 타임): ${shortList.join(', ')}`);
+  for (const st of studs) for (const g of st.grps) { const s = gslot[g]; if (s) for (let wd = 0; wd < 5; wd++) if (blockedW(st, wd, s.a, s.b)) issues.push(`${st.name}: ${DAYS[wd]}요일 청음(${g}) 시간이 ‘안 되는 시간’과 겹쳐요.`); }
+  // 6) 학생 카드 데이터
+  const label = `${S.camp.label || '캠프'} · ${days.length ? days[0].label.replace(/\(.\)/, '') + '–' + days[days.length - 1].label.replace(/\(.\)/, '') : ''}`;
+  const cards = studs.map(st => {
+    const weekly = occ.filter(o => o.p.mode === 'weekly' && o.p.tgt.includes(st));
+    const rowsT = [...slots.map(s => ({ a: s.a, b: s.b, id: s.id, piano: s.piano })), ...uniq(weekly.map(o => o.a + '-' + o.b)).map(k => { const [a, b] = k.split('-').map(Number); return { a, b, id: 'w' + k }; })].sort((x, y) => x.a - y.a);
+    const rows = rowsT.map(r => ({
+      t: range(r.a, r.b),
+      cells: [0, 1, 2, 3, 4].map(wd => {
+        const g = st.grps.find(g => gslot[g] && gslot[g].id === r.id);
+        if (g) return { k: 'e', l: '청음 ' + g };
+        if (((pp.plan[st.i] || [])[wd] || []).includes(r.id)) return { k: 'p', l: '피아노' };
+        const w = weekly.find(o => o.date.wd === wd && overlap(o.a, o.b, r.a, r.b));
+        if (w) return { k: 'v', l: w.p.name };
+        return { k: '', l: '' };
+      }),
+    })).filter(r => r.cells.some(c => c.k) || rowsT.find(x => x.id && slots.find(s => s.id === x.id && s.piano) && range(x.a, x.b) === r.t));
+    const spl = occ.filter(o => o.p.mode !== 'weekly' && o.p.tgt.includes(st)).map(o => ({ d: o.date.label, t: range(o.a, o.b), l: o.p.name }));
+    return { n: st.name, g: st.grade, grp: st.grps.join(' + '), camp: label, rows, sp: spl, need: st.need, short: [0, 1, 2, 3, 4].some(wd => ((pp.plan[st.i] || [])[wd] || []).length < st.need) };
+  });
+  return { issues: uniq(issues), slots, pianoSlots, days, gslot, gTeach, sup, occ, pp, studs, groups, cards, label, cap };
+}
+function* combos(arr, k, start = 0, cur = []) {
+  if (cur.length === k) { yield cur.slice(); return; }
+  for (let i = start; i < arr.length; i++) { cur.push(arr[i]); yield* combos(arr, k, i + 1, cur); cur.pop(); }
+}
+function uniq(a) { return [...new Set(a)]; }
+
+// ---------- 결과 보기 ----------
+function renderStats() {
+  const r = RES, full = r.cards.filter(c => !c.short).length;
+  $('#stats').innerHTML = [
+    [r.studs.length, '학생'],
+    [`${full}<span style="font-size:20px;color:var(--sub)">/${r.studs.length}</span>`, '피아노 타임을 다 받은 학생'],
+    [r.occ.filter(o => o.p.mode !== 'weekly').length, '날짜를 정한 특강'],
+    [r.issues.length, '확인할 것'],
+  ].map(([n, l]) => `<div class="stat"><b>${n}</b><span>${l}</span></div>`).join('');
+  $('#issues').innerHTML = r.issues.length
+    ? `<div class="warnbox"><b>확인할 것 ${r.issues.length}개</b><ul style="margin:6px 0 0;padding-left:20px">${r.issues.slice(0, 40).map(x => `<li>${esc(x)}</li>`).join('')}${r.issues.length > 40 ? `<li>외 ${r.issues.length - 40}개</li>` : ''}</ul></div>`
+    : `<div class="okbox"><b>겹치는 곳 없이 다 들어갔어요.</b></div>`;
+}
+function masterCells(r, wd, slot) {
+  let h = '';
+  r.groups.forEach(g => { const s = r.gslot[g.name]; if (s && s.id === slot.id) h += `<span class="chip k-e">청음 ${esc(g.name)}<small>${esc((r.gTeach[g.name] || [])[wd] || '선생님 미정')} · ${r.studs.filter(st => st.grps.includes(g.name)).length}명</small></span>`; });
+  if (slot.piano) { const n = r.studs.filter(st => ((r.pp.plan[st.i] || [])[wd] || []).includes(slot.id)).length; if (n) h += `<span class="chip k-p">피아노<small>${n}명 / 연습실 ${r.cap === 999 ? '?' : r.cap}</small></span>`; }
+  return h;
+}
+function weeklyRows(r) {
+  const extra = uniq(r.occ.filter(o => o.p.mode === 'weekly').map(o => o.a + '-' + o.b)).map(k => { const [a, b] = k.split('-').map(Number); return { id: 'w' + k, a, b, piano: false, weekly: true }; });
+  return [...r.slots, ...extra].sort((x, y) => x.a - y.a);
+}
+function weeklyCell(r, wd, row) {
+  if (!row.weekly) return masterCells(r, wd, row);
+  const names = uniq(r.occ.filter(o => o.p.mode === 'weekly' && o.date.wd === wd && o.a === row.a).map(o => o.p.name + '|' + (o.p.teacher || '') + '|' + o.p.tgt.length));
+  return names.map(x => { const [n, t, c] = x.split('|'); return `<span class="chip k-v">${esc(n)}<small>${esc(t)} · ${c}명</small></span>`; }).join('');
+}
+function renderView() {
+  const r = RES, v = $('#view');
+  if (!r) return;
+  if (VIEW === 'master') {
+    let h = `<div class="master"><span></span>${DAYS.map(d => `<span class="h">${d}</span>`).join('')}`;
+    h += `<span class="t">감독</span>${DAYS.map((d, wd) => `<span class="sup">청음 ${esc(r.sup.청음감독[wd] || '—')}<br>피아노 ${esc(r.sup.피아노감독[wd] || '—')}</span>`).join('')}`;
+    for (const row of weeklyRows(r)) h += `<span class="t">${range(row.a, row.b)}</span>` + DAYS.map((d, wd) => `<div class="c">${weeklyCell(r, wd, row)}</div>`).join('');
+    h += `</div><div class="legend"><span><i style="background:var(--acc)"></i>그룹 청음</span><span><i style="background:var(--blue)"></i>피아노 연습</span><span><i style="background:var(--amber)"></i>매주 반복 특강</span></div>`;
+    h += `<p class="hint">날짜가 정해진 특강은 ‘특강 일정’ 탭에서 볼 수 있어요.</p>`;
+    v.innerHTML = h;
+  } else if (VIEW === 'students') {
+    v.innerHTML = `<div class="cards">${r.cards.map((c, i) => `<div class="scard"><div class="row" style="justify-content:space-between"><div><h3>${esc(c.n)}</h3><div class="meta">${esc([c.g, c.grp ? '청음 ' + c.grp : '청음 없음', `피아노 하루 ${c.need}타임`].filter(Boolean).join(' · '))}</div>${c.short ? '<div class="short">피아노 타임이 모자라요</div>' : ''}</div><button type="button" data-png="${i}">이미지 저장</button></div><div style="margin-top:10px">${TT.weekHTML(c)}</div></div>`).join('')}</div>`;
+  } else if (VIEW === 'piano') {
+    let h = `<div class="scroll" style="max-height:none"><table class="tbl"><thead><tr><th>시간</th>${DAYS.map(d => `<th>${d}</th>`).join('')}</tr></thead><tbody>`;
+    for (const s of r.pianoSlots) {
+      h += `<tr><td class="num">${range(s.a, s.b)}</td>` + DAYS.map((d, wd) => { const ns = r.studs.filter(st => ((r.pp.plan[st.i] || [])[wd] || []).includes(s.id)); return `<td style="vertical-align:top"><b class="num">${ns.length}</b><span class="sub">/${r.cap === 999 ? '?' : r.cap}</span><div style="font-size:13px;margin-top:4px">${ns.map(x => esc(x.name)).join(', ')}</div></td>`; }).join('') + '</tr>';
+    }
+    v.innerHTML = h + '</tbody></table></div>';
+  } else if (VIEW === 'teachers') {
+    const rows = {};
+    const add = (n, wd, t) => { if (!n) return; (rows[n] = rows[n] || [[], [], [], [], []])[wd].push(t); };
+    r.groups.forEach(g => { const s = r.gslot[g.name]; if (s) for (let wd = 0; wd < 5; wd++) add((r.gTeach[g.name] || [])[wd], wd, `청음 ${g.name} ${range(s.a, s.b)}`); });
+    for (let wd = 0; wd < 5; wd++) { add(r.sup.청음감독[wd], wd, '청음 감독'); add(r.sup.피아노감독[wd], wd, '피아노 감독'); }
+    uniq(r.occ.filter(o => o.p.mode === 'weekly').map(o => o.p.teacher + '|' + o.date.wd + '|' + o.p.name + ' ' + range(o.a, o.b))).forEach(x => { const [n, wd, t] = x.split('|'); add(n, +wd, t); });
+    let h = `<div class="scroll" style="max-height:none"><table class="tbl"><thead><tr><th>선생님</th>${DAYS.map(d => `<th>${d}</th>`).join('')}</tr></thead><tbody>`;
+    for (const n of Object.keys(rows)) h += `<tr><td><b>${esc(n)}</b></td>${rows[n].map(l => `<td style="font-size:13.5px">${l.map(esc).join('<br>') || '<span class="sub">—</span>'}</td>`).join('')}</tr>`;
+    const once = r.occ.filter(o => o.p.mode !== 'weekly' && o.p.teacher);
+    v.innerHTML = h + '</tbody></table></div>' + (once.length ? `<p class="hint">날짜가 정해진 특강 강사: ${once.map(o => esc(`${o.p.teacher} ${o.date.label} ${o.p.name}`)).join(' · ')}</p>` : '');
+  } else if (VIEW === 'specials') {
+    const list = r.occ.filter(o => o.p.mode !== 'weekly');
+    const weekly = uniq(r.occ.filter(o => o.p.mode === 'weekly').map(o => `${o.p.name} · 매주 ${o.p.weekdays} ${range(o.a, o.b)} · ${o.p.teacher || ''} · ${o.p.tgt.length}명`));
+    v.innerHTML = `<div class="scroll" style="max-height:none"><table class="tbl"><thead><tr><th>날짜</th><th>시간</th><th>특강</th><th>강사</th><th>대상</th><th>그 시간 청음과 겹치는 학생</th></tr></thead><tbody>${list.map(o => { const clash = o.p.tgt.filter(st => st.grps.some(g => r.gslot[g] && overlap(r.gslot[g].a, r.gslot[g].b, o.a, o.b))).length; return `<tr><td><b>${esc(o.date.label)}</b></td><td class="num">${range(o.a, o.b)}</td><td>${esc(o.p.name)}</td><td>${esc(o.p.teacher || '—')}</td><td>${esc(o.p.target || '전체')} · ${o.p.tgt.length}명</td><td>${clash ? clash + '명' : '<span class="sub">없음</span>'}</td></tr>`; }).join('') || '<tr><td colspan="6" class="sub">날짜를 정할 특강이 없어요.</td></tr>'}</tbody></table></div>${weekly.length ? `<p class="hint">매주 반복: ${weekly.map(esc).join(' / ')}</p>` : ''}`;
+  }
+}
+function buildPrint() {
+  const r = RES; if (!r) return;
+  const rows = weeklyRows(r);
+  let h = `<div class="pp"><h1>엘뮤 2027 겨울 작곡 캠프 · 주간 시간표</h1><div class="pm">${esc(r.label)} · 학생 ${r.studs.length}명 · 연습실 ${r.cap === 999 ? '?' : r.cap}개</div><table><thead><tr><th class="tcol">시간</th>${DAYS.map(d => `<th>${d}</th>`).join('')}</tr></thead><tbody>`;
+  h += `<tr><td class="tcol">감독</td>${DAYS.map((d, wd) => `<td>청음 ${esc(r.sup.청음감독[wd] || '—')}<br>피아노 ${esc(r.sup.피아노감독[wd] || '—')}</td>`).join('')}</tr>`;
+  for (const row of rows) h += `<tr><td class="tcol">${range(row.a, row.b)}</td>${DAYS.map((d, wd) => `<td>${weeklyCell(r, wd, row)}</td>`).join('')}</tr>`;
+  h += `</tbody></table></div>`;
+  h += `<div class="pp"><h1>피아노 연습 타임 배정</h1><div class="pm">${esc(r.label)} · 칸마다 배정 인원 / 연습실 수</div><table><thead><tr><th class="tcol">시간</th>${DAYS.map(d => `<th>${d}</th>`).join('')}</tr></thead><tbody>`;
+  for (const s of r.pianoSlots) h += `<tr><td class="tcol">${range(s.a, s.b)}</td>${DAYS.map((d, wd) => { const ns = r.studs.filter(st => ((r.pp.plan[st.i] || [])[wd] || []).includes(s.id)); return `<td><b>${ns.length}명</b><div class="names">${ns.map(x => esc(x.name)).join(', ')}</div></td>`; }).join('')}</tr>`;
+  h += `</tbody></table></div>`;
+  const list = r.occ.filter(o => o.p.mode !== 'weekly');
+  h += `<div class="pp"><h1>특강 일정</h1><div class="pm">${esc(r.label)}</div><table><thead><tr><th>날짜</th><th>시간</th><th>특강</th><th>강사</th><th>대상</th></tr></thead><tbody>${list.map(o => `<tr><td>${esc(o.date.label)}</td><td>${range(o.a, o.b)}</td><td>${esc(o.p.name)}</td><td>${esc(o.p.teacher || '—')}</td><td>${esc(o.p.target || '전체')} · ${o.p.tgt.length}명</td></tr>`).join('') || '<tr><td colspan="5">없음</td></tr>'}</tbody></table>`;
+  h += `<h1 style="margin-top:6mm;font-size:14pt">청음 그룹</h1><table><thead><tr><th>그룹</th><th>시간</th>${DAYS.map(d => `<th>${d} 선생님</th>`).join('')}<th>학생</th></tr></thead><tbody>${r.groups.map(g => { const s = r.gslot[g.name]; return `<tr><td><b>${esc(g.name)}</b></td><td>${s ? range(s.a, s.b) : '—'}</td>${DAYS.map((d, wd) => `<td>${esc((r.gTeach[g.name] || [])[wd] || '—')}</td>`).join('')}<td class="names">${r.studs.filter(st => st.grps.includes(g.name)).map(st => esc(st.name)).join(', ')}</td></tr>`; }).join('')}</tbody></table></div>`;
+  $('#print-area').innerHTML = h;
+}
+
+$('#run').addEventListener('click', () => {
+  if (!R.filter(s => s.name).length) { toast('먼저 명단을 올려 주세요.'); $('#s1').scrollIntoView(); return; }
+  const t0 = performance.now();
+  $('#run').disabled = true; $('#runInfo').textContent = '짜는 중…';
+  setTimeout(() => {
+    try {
+      RES = solve();
+      $('#out').hidden = false; renderStats(); renderView(); buildPrint();
+      $('#runInfo').textContent = `${((performance.now() - t0) / 1000).toFixed(1)}초 걸렸어요.`;
+      $('#pubInfo').textContent = '';
+      $('#out').scrollIntoView({ block: 'start' });
+    } catch (err) { console.error(err); $('#runInfo').textContent = '문제가 생겼어요: ' + err.message; }
+    $('#run').disabled = false;
+  }, 30);
+});
+$('#print').addEventListener('click', () => { buildPrint(); window.print(); });
+$('#zip').addEventListener('click', async () => {
+  if (!RES) return;
+  const b = $('#zip'); b.disabled = true;
+  try {
+    const zip = new JSZip();
+    for (let i = 0; i < RES.cards.length; i++) {
+      b.textContent = `만드는 중… ${i + 1}/${RES.cards.length}`;
+      const cv = await TT.drawCard(RES.cards[i]);
+      zip.file(`${RES.cards[i].n} 시간표.png`, await TT.toBlob(cv));
+    }
+    const blob = await zip.generateAsync({ type: 'blob' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `엘뮤 ${S.camp.label || '캠프'} 학생 시간표.zip`; document.body.appendChild(a); a.click(); a.remove();
+  } catch (err) { toast('이미지를 만들지 못했어요: ' + err.message); }
+  b.disabled = false; b.textContent = '학생 이미지 모두 받기';
+});
+
+// ---------- 구글 시트 연결 ----------
+function jsonp(params) {
+  return new Promise((ok, no) => {
+    const cb = 'cb' + Math.random().toString(36).slice(2), sc = document.createElement('script');
+    const timer = setTimeout(() => { done(); no(new Error('응답이 늦어요')); }, 20000);
+    function done() { clearTimeout(timer); delete window[cb]; sc.remove(); }
+    window[cb] = r => { done(); r && r.ok ? ok(r) : no(new Error((r && r.error) || '실패')); };
+    sc.onerror = () => { done(); no(new Error('연결하지 못했어요')); };
+    sc.src = CONFIG.scriptUrl + '?' + new URLSearchParams({ ...params, callback: cb });
+    document.head.appendChild(sc);
+  });
+}
+async function post(params) {
+  await fetch(CONFIG.scriptUrl, { method: 'POST', mode: 'no-cors', body: new URLSearchParams(params) });
+}
+$('#saveCfg').addEventListener('click', async () => {
+  const b = $('#saveCfg'); b.disabled = true; $('#cfgInfo').textContent = '저장하는 중…';
+  try {
+    S.savedAt = new Date().toISOString();
+    await post({ action: 'saveConfig', data: JSON.stringify(S) });
+    const r = await jsonp({ action: 'config' });
+    const got = r.config ? JSON.parse(r.config) : null;
+    if (!got || got.savedAt !== S.savedAt) throw new Error('저장을 확인하지 못했어요');
+    persist(); $('#cfgInfo').textContent = `저장했어요 · ${r.at}. 원장님 화면에도 이 조건이 보여요.`; $('#state').textContent = `조건 저장됨 · ${r.at}`;
+  } catch (err) { $('#cfgInfo').textContent = '저장하지 못했어요: ' + err.message; }
+  b.disabled = false;
+});
+$('#publish').addEventListener('click', async () => {
+  if (!RES) return;
+  const b = $('#publish'); b.disabled = true; $('#pubInfo').textContent = '올리는 중…';
+  try {
+    const stamp = new Date().toISOString();
+    const data = RES.cards.map(c => ({ n: c.n, g: c.g, grp: c.grp, camp: c.camp, rows: c.rows, sp: c.sp }));
+    await post({ action: 'saveSchedule', stamp, camp: RES.label, data: JSON.stringify(data) });
+    const r = await jsonp({ action: 'scheduleInfo' });
+    if (r.stamp !== stamp) throw new Error('올라간 것을 확인하지 못했어요');
+    $('#pubInfo').innerHTML = `올렸어요 · 학생 ${r.count}명. <a href="./#mine">준비 사이트의 ‘내 시간표’</a>에서 이름으로 찾을 수 있어요.`;
+  } catch (err) { $('#pubInfo').textContent = '올리지 못했어요: ' + err.message; }
+  b.disabled = false;
+});
+(async () => {
+  renderSettings(); renderRoster();
+  try {
+    const r = await jsonp({ action: 'config' });
+    const got = r.config ? JSON.parse(r.config) : null;
+    if (got && got.slots && (!S.savedAt || got.savedAt > S.savedAt)) { S = Object.assign(DEFAULT(), got); persist(); renderSettings(); renderRoster(); }
+    $('#state').textContent = got ? `조건 저장됨 · ${new Date(got.savedAt).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}` : '저장된 조건 없음 · 예시로 시작';
+  } catch (e) { $('#state').textContent = '구글 시트 연결 안 됨 · 이 컴퓨터에만 저장'; }
+})();
+</script>
+</body>
+</html>

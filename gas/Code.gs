@@ -1,6 +1,7 @@
 // 엘뮤 2027 겨울 작곡 캠프 준비 사이트 · 구글 시트 연결 코드
 // 이 코드를 붙여넣고 '웹 앱'으로 배포하면, 사이트에서 쓴 의견과 체크가 이 시트에 저장돼요.
 // 처음 실행될 때 '결정', '프로그램', '의견' 탭을 알아서 만들어요.
+// 시간표 만들기 페이지가 쓰는 '설정', '시간표' 탭도 필요할 때 만들어요. 학생 이름이 든 시간표는 이름으로 찾을 때만 한 명씩 돌려줘요.
 
 const TZ = 'Asia/Seoul';
 const TABS = {
@@ -16,6 +17,9 @@ function doGet(e) {
   try {
     ensure_();
     const a = p.action || 'read';
+    if (a === 'config') return out_(p, configRes_());
+    if (a === 'scheduleInfo') return out_(p, scheduleInfo_());
+    if (a === 'mine') return out_(p, mine_(p.name));
     if (a !== 'read') {
       const lock = LockService.getScriptLock();
       lock.waitLock(10000);
@@ -30,11 +34,75 @@ function doGet(e) {
   } catch (err) {
     res = { ok: false, error: String(err) };
   }
+  return out_(p, res);
+}
+
+function out_(p, res) {
   const s = JSON.stringify(res), cb = p.callback;
   if (cb && /^[A-Za-z0-9_]+$/.test(cb)) {
     return ContentService.createTextOutput(cb + '(' + s + ')').setMimeType(ContentService.MimeType.JAVASCRIPT);
   }
   return ContentService.createTextOutput(s).setMimeType(ContentService.MimeType.JSON);
+}
+
+// 시간표 만들기 페이지에서 보내는 저장 (조건, 학생 시간표)
+function doPost(e) {
+  const p = (e && e.parameter) || {};
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    if (p.action === 'saveConfig') {
+      const data = String(p.data || '');
+      JSON.parse(data);
+      if (data.length > 45000) throw new Error('조건이 너무 길어요');
+      const sh = sheetOrNew_('설정');
+      sh.getRange(1, 1, 1, 3).setValues([['조건', data, Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm')]]);
+    } else if (p.action === 'saveSchedule') {
+      const list = JSON.parse(String(p.data || '[]'));
+      const sh = sheetOrNew_('시간표');
+      sh.clear();
+      const rows = [['이름', '학년', '청음', '시간표 데이터']].concat(list.map(function (c) {
+        return [safe_(clip_(c.n, 40)), safe_(clip_(c.g, 20)), safe_(clip_(c.grp, 40)), JSON.stringify(c).slice(0, 45000)];
+      }));
+      sh.getRange(1, 1, rows.length, 4).setValues(rows);
+      sh.getRange(1, 1, 1, 4).setFontWeight('bold').setBackground('#5b4b8a').setFontColor('#ffffff');
+      sh.setFrozenRows(1);
+      const meta = sheetOrNew_('설정');
+      meta.getRange(2, 1, 1, 4).setValues([['시간표', clip_(p.stamp, 40), clip_(p.camp, 80), list.length]]);
+    }
+    return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService.createTextOutput(JSON.stringify({ ok: false, error: String(err) })).setMimeType(ContentService.MimeType.JSON);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function configRes_() {
+  const sh = sheet_('설정');
+  if (!sh) return { ok: true, config: '', at: '' };
+  const v = sh.getRange(1, 1, 1, 3).getDisplayValues()[0];
+  return { ok: true, config: v[0] === '조건' ? v[1] : '', at: v[2] };
+}
+function scheduleInfo_() {
+  const sh = sheet_('설정');
+  if (!sh || sh.getLastRow() < 2) return { ok: true, stamp: '', camp: '', count: 0 };
+  const v = sh.getRange(2, 1, 1, 4).getDisplayValues()[0];
+  return { ok: true, stamp: v[1], camp: v[2], count: +v[3] || 0 };
+}
+function mine_(name) {
+  const key = String(name || '').replace(/\s/g, '');
+  if (!key) return { ok: true, found: false };
+  const sh = sheet_('시간표');
+  if (!sh || sh.getLastRow() < 2) return { ok: true, found: false, empty: true };
+  const v = sh.getRange(2, 1, sh.getLastRow() - 1, 4).getValues();
+  for (let i = 0; i < v.length; i++) {
+    if (String(v[i][0]).replace(/^'/, '').replace(/\s/g, '') === key) return { ok: true, found: true, data: JSON.parse(v[i][3]) };
+  }
+  return { ok: true, found: false };
+}
+function sheetOrNew_(name) {
+  return sheet_(name) || SpreadsheetApp.getActiveSpreadsheet().insertSheet(name);
 }
 
 // 처음 한 번: 탭이 없으면 만들고 지금까지의 내용을 채워요.
@@ -50,7 +118,7 @@ function ensure_() {
     sh.autoResizeColumns(1, h.length);
   });
   ss.getSheets().forEach(function (sh) {
-    if (!TABS[sh.getName()] && sh.getLastRow() === 0 && ss.getSheets().length > 3) ss.deleteSheet(sh);
+    if (/^(시트\d+|Sheet\d+)$/.test(sh.getName()) && sh.getLastRow() === 0 && ss.getSheets().length > 3) ss.deleteSheet(sh);
   });
 }
 

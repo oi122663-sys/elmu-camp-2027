@@ -41,7 +41,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);ba
 </style>
 <nav class="nav" aria-label="사이트 메뉴"><div class="wrap">
 <span class="brand">엘뮤 · 2027 겨울 캠프 준비</span>
-<div class="links"><a href="#overview">개요</a><a href="#decisions">결정</a><a href="#programs">2027 프로그램</a><a href="#opinions">의견</a><a href="#history">지난 두 해</a><a href="#works">작업물</a></div>
+<div class="links"><a href="#overview">개요</a><a href="#decisions">결정</a><a href="#programs">2027 프로그램</a><a href="#opinions">의견</a><a href="#mine">내 시간표</a><a href="#history">지난 두 해</a><a href="#works">작업물</a><a href="tool.html">시간표 만들기</a></div>
 <span class="src" id="src">불러오는 중…</span>
 </div></nav>
 
@@ -189,6 +189,29 @@ button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);ba
 <section id="opinions" class="band alt"><div class="wrap">
 <div class="shead"><div><h2>선생님 의견</h2><p>‘의견 남기기’에 쓴 의견이 최근 것부터 보여요.</p></div></div>
 <ul class="feed" id="feed"><li class="sub">불러오는 중…</li></ul>
+</div></section>
+
+<style>
+.mine{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:22px;margin-top:22px;align-items:start}
+@media(max-width:900px){.mine{grid-template-columns:1fr}}
+.mbox{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:clamp(18px,2.6vw,26px)}
+.mform{display:flex;gap:10px;flex-wrap:wrap}
+.mform input{flex:1;min-width:180px;font:inherit;font-size:16px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:46px;background:var(--bg);color:var(--ink)}
+.mres{margin-top:18px}
+.mres h3{font-size:22px}.mres .meta{color:var(--sub);font-size:14.5px;margin:4px 0 14px}
+.toolcard{display:flex;flex-direction:column;gap:10px;background:var(--deep);color:#fff;border-radius:18px;padding:22px 24px;text-decoration:none}
+.toolcard b{font-size:20px}.toolcard span{color:#c9c2e6;font-size:14.5px;line-height:1.6}.toolcard em{font-style:normal;color:#e9e4fb;font-weight:700;margin-top:4px}
+.toolcard:hover{background:#3a3060}
+</style>
+<section id="mine" class="band"><div class="wrap">
+<div class="shead"><div><h2>내 시간표 찾기</h2><p id="mine-info">캠프 시간표가 올라오면 이름으로 찾을 수 있어요.</p></div></div>
+<div class="mine">
+<div class="mbox">
+<form class="mform" id="mine-form" autocomplete="off"><input id="mine-name" placeholder="학생 이름" aria-label="학생 이름" maxlength="30"><button class="btn" type="submit" style="border:0">찾기</button></form>
+<div class="mres" id="mine-res" aria-live="polite"></div>
+</div>
+<a class="toolcard" href="tool.html"><b>시간표 만들기</b><span>엑셀 명단을 올리고 조건을 적으면 청음 그룹 시간, 특강 날짜, 감독 요일, 학생별 피아노 타임을 자동으로 정해요. 인쇄용 시간표와 카톡 이미지도 한 번에 받을 수 있어요.</span><em>열기 →</em></a>
+</div>
 </div></section>
 
 <style>
@@ -412,6 +435,42 @@ async function load() {
 }
 load();
 setInterval(load, 120000);
+}
+</script>
+
+<script src="tt.js"></script>
+<script>
+{
+const URL0 = 'https://script.google.com/macros/s/AKfycbwqj7bigiiDZiHZFPHU-y6auf8iA6__tobku2qa16cBLJ2dVegI1LcIrt9qLpU2WPIFTA/exec';
+const $ = s => document.querySelector(s), esc = TT.esc;
+function jsonp(params) {
+  return new Promise((ok, no) => {
+    const cb = 'm' + Math.random().toString(36).slice(2), sc = document.createElement('script');
+    const timer = setTimeout(() => { done(); no(new Error('응답이 늦어요')); }, 20000);
+    function done() { clearTimeout(timer); delete window[cb]; sc.remove(); }
+    window[cb] = r => { done(); r && r.ok ? ok(r) : no(new Error((r && r.error) || '실패')); };
+    sc.onerror = () => { done(); no(new Error('연결하지 못했어요')); };
+    sc.src = URL0 + '?' + new URLSearchParams({ ...params, callback: cb });
+    document.head.appendChild(sc);
+  });
+}
+let CUR = null;
+jsonp({ action: 'scheduleInfo' }).then(r => {
+  $('#mine-info').textContent = r.count ? `지금 올라온 시간표: ${r.camp} · 학생 ${r.count}명. 이름을 정확히 적어 주세요.` : '아직 올라온 시간표가 없어요. ‘시간표 만들기’에서 만든 뒤 올리면 여기서 찾을 수 있어요.';
+}).catch(() => {});
+$('#mine-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const name = $('#mine-name').value.trim(), out = $('#mine-res');
+  if (!name) { $('#mine-name').focus(); return; }
+  out.innerHTML = '<p class="sub">찾는 중…</p>';
+  try {
+    const r = await jsonp({ action: 'mine', name });
+    if (!r.found) { out.innerHTML = `<p class="sub">${r.empty ? '아직 올라온 시간표가 없어요.' : `‘${esc(name)}’ 이름의 시간표가 없어요. 명단에 적힌 이름 그대로 적어 주세요.`}</p>`; return; }
+    CUR = r.data;
+    out.innerHTML = `<div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-start"><div><h3>${esc(CUR.n)}</h3><div class="meta">${esc([CUR.g, CUR.grp ? '청음 ' + CUR.grp : '', CUR.camp].filter(Boolean).join(' · '))}</div></div><button type="button" id="mine-png">이미지로 저장</button></div>${TT.weekHTML(CUR)}`;
+    $('#mine-png').addEventListener('click', () => TT.download(CUR));
+  } catch (err) { out.innerHTML = `<p class="sub">불러오지 못했어요: ${esc(err.message)}</p>`; }
+});
 }
 </script>
 </body>
