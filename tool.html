@@ -508,7 +508,7 @@ document.addEventListener('click', e => {
   else if (b.dataset.del !== undefined) { R.splice(+b.dataset.del, 1); persist(); renderRoster(); }
   else if (b.dataset.preset) {
     if (b.dataset.preset === '1') Object.assign(S.camp, { start: '2027-01-04', end: '2027-01-29', holidays: '', label: '1월 캠프' });
-    else Object.assign(S.camp, { start: '2027-02-01', end: '2027-02-26', holidays: '2/8, 2/9', label: '2월 캠프' });
+    else Object.assign(S.camp, { start: '2027-02-15', end: '2027-02-26', holidays: '', label: '2월 캠프' });
     dirty(); renderSettings();
   } else if (b.dataset.t) { VIEW = b.dataset.t; for (const x of document.querySelectorAll('#tabs button')) x.setAttribute('aria-selected', x === b); renderView(); }
   else if (b.dataset.png !== undefined) { const st = RES && RES.cards[+b.dataset.png]; if (st) TT.download(st); }
