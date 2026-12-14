@@ -1,7 +1,7 @@
 // 엘뮤 2027 겨울 작곡 캠프 준비 사이트 · 구글 시트 연결 코드
 // 이 코드를 붙여넣고 '웹 앱'으로 배포하면, 사이트에서 쓴 의견과 체크가 이 시트에 저장돼요.
 // 처음 실행될 때 '결정', '프로그램', '의견' 탭을 알아서 만들어요.
-// 시간표 만들기 페이지가 쓰는 '설정', '시간표' 탭도 필요할 때 만들어요. 학생 이름이 든 시간표는 이름으로 찾을 때만 한 명씩 돌려줘요.
+// 시간표 만들기 페이지가 쓰는 '설정', '시간표' 탭과 사이트 캘린더의 '캘린더' 탭도 필요할 때 만들어요. 학생 이름이 든 시간표는 이름으로 찾을 때만 한 명씩 돌려줘요.
 
 const TZ = 'Asia/Seoul';
 const TABS = {
@@ -20,6 +20,7 @@ function doGet(e) {
     if (a === 'config') return out_(p, configRes_());
     if (a === 'scheduleInfo') return out_(p, scheduleInfo_());
     if (a === 'mine') return out_(p, mine_(p.name));
+    if (a === 'cal') return out_(p, { ok: true, events: calList_(), at: Utilities.formatDate(new Date(), TZ, 'HH:mm') });
     if (a !== 'read') {
       const lock = LockService.getScriptLock();
       lock.waitLock(10000);
@@ -57,6 +58,14 @@ function doPost(e) {
       if (data.length > 45000) throw new Error('조건이 너무 길어요');
       const sh = sheetOrNew_('설정');
       sh.getRange(1, 1, 1, 3).setValues([['조건', data, Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm')]]);
+    } else if (p.action === 'calSave') {
+      calSave_(JSON.parse(String(p.data || '[]')), clip_(p.name, 30));
+    } else if (p.action === 'calDelete') {
+      calDelete_(JSON.parse(String(p.ids || '[]')));
+    } else if (p.action === 'itemEdit') {
+      itemEdit_(p.tab, p.key, JSON.parse(String(p.data || '{}')));
+    } else if (p.action === 'itemAdd') {
+      itemAdd_(p.tab, JSON.parse(String(p.data || '{}')));
     } else if (p.action === 'saveSchedule') {
       const list = JSON.parse(String(p.data || '[]'));
       const sh = sheetOrNew_('시간표');
@@ -156,6 +165,60 @@ function toggleLike_(p) {
   const i = list.indexOf(name);
   if (i >= 0) list.splice(i, 1); else list.push(name);
   c.setValue(safe_(list.join(', ')));
+}
+
+// ----- 캘린더 (사이트에서 날짜를 눌러 일정 넣기) -----
+const CAL = ['아이디', '날짜', '시작', '끝', '제목', '종류', '메모', '묶음', '쓴 사람', '고친 시각'];
+function calSheet_() {
+  let sh = sheet_('캘린더');
+  if (!sh) {
+    sh = SpreadsheetApp.getActiveSpreadsheet().insertSheet('캘린더');
+    sh.getRange(1, 1, 1, CAL.length).setValues([CAL]).setFontWeight('bold').setBackground('#5b4b8a').setFontColor('#ffffff');
+    sh.setFrozenRows(1);
+    sh.getRange(1, 1, 1000, CAL.length).setNumberFormat('@');
+  }
+  return sh;
+}
+function calList_() {
+  const sh = sheet_('캘린더');
+  if (!sh || sh.getLastRow() < 2) return [];
+  return sh.getRange(2, 1, sh.getLastRow() - 1, CAL.length).getDisplayValues().filter(function (r) { return r[0]; })
+    .map(function (r) { return { id: r[0], d: r[1], s: r[2], e: r[3], t: r[4], k: r[5], m: r[6], g: r[7], by: r[8], at: r[9] }; });
+}
+function calSave_(list, name) {
+  const sh = calSheet_(), now = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm');
+  const ids = sh.getLastRow() > 1 ? sh.getRange(2, 1, sh.getLastRow() - 1, 1).getDisplayValues().map(function (r) { return r[0]; }) : [];
+  const fresh = [];
+  list.slice(0, 400).forEach(function (ev) {
+    const id = clip_(ev.id, 40);
+    if (!id || !/^\d{4}-\d{2}-\d{2}$/.test(String(ev.d))) return;
+    const row = [id, ev.d, clip_(ev.s, 5), clip_(ev.e, 5), safe_(clip_(ev.t, 80)), clip_(ev.k, 12), safe_(clip_(ev.m, 300)), clip_(ev.g, 40), safe_(name || '선생님'), now];
+    const i = ids.indexOf(id);
+    if (i >= 0) sh.getRange(i + 2, 1, 1, CAL.length).setNumberFormat('@').setValues([row]);
+    else fresh.push(row);
+  });
+  if (fresh.length) sh.getRange(sh.getLastRow() + 1, 1, fresh.length, CAL.length).setNumberFormat('@').setValues(fresh);
+}
+function calDelete_(ids) {
+  const sh = sheet_('캘린더');
+  if (!sh || sh.getLastRow() < 2) return;
+  const v = sh.getRange(2, 1, sh.getLastRow() - 1, 1).getDisplayValues();
+  for (let i = v.length - 1; i >= 0; i--) if (ids.indexOf(v[i][0]) >= 0) sh.deleteRow(i + 2);
+}
+// ----- 결정·프로그램 항목 고치기 (사이트 업데이트용) -----
+function itemEdit_(tab, key, data) {
+  const name = tab === '프로그램' ? '프로그램' : '결정', keyCol = name === '프로그램' ? '프로그램' : '항목';
+  const sh = sheet_(name), v = sh.getDataRange().getDisplayValues(), h = v[0], kc = h.indexOf(keyCol);
+  for (let r = 1; r < v.length; r++) {
+    if (v[r][kc] !== key) continue;
+    Object.keys(data).forEach(function (col) { const c = h.indexOf(col); if (c >= 0) sh.getRange(r + 1, c + 1).setValue(safe_(clip_(data[col], 500))); });
+    return;
+  }
+  throw new Error('항목을 찾지 못했어요: ' + key);
+}
+function itemAdd_(tab, data) {
+  const name = tab === '프로그램' ? '프로그램' : '결정', h = TABS[name];
+  sheet_(name).appendRow(h.map(function (col) { return safe_(clip_(data[col] || '', 500)); }));
 }
 
 function sheet_(name) { return SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name); }

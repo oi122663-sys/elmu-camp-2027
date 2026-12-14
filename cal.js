@@ -1,0 +1,195 @@
+// 엘뮤 2027 캠프 캘린더: 날짜를 눌러 일정을 넣고 고치면 구글 시트 '캘린더' 탭에 저장돼요.
+(function () {
+  'use strict';
+  const URL0 = 'https://script.google.com/macros/s/AKfycbwqj7bigiiDZiHZFPHU-y6auf8iA6__tobku2qa16cBLJ2dVegI1LcIrt9qLpU2WPIFTA/exec';
+  const KINDS = {
+    '청음': ['#5B4B8A', '#F1EFF8'],
+    '피아노': ['#3D6CC0', '#EEF3FB'],
+    '특강': ['#B5651D', '#FBF3EA'],
+    '행사·시험': ['#2E8A74', '#E7F4EF'],
+    '쉬는 날·공지': ['#B4533A', '#FBEDE8'],
+    '기타': ['#6B7280', '#F1F2F4'],
+  };
+  const CAMP = [['2027-01-04', '2027-01-29'], ['2027-02-15', '2027-02-26']];
+  const HOLI = { '2027-01-01': '신정', '2027-02-06': '설 연휴', '2027-02-07': '설날', '2027-02-08': '설 연휴', '2027-02-09': '대체공휴일' };
+  const MONTHS = [[2027, 1, 'JANUARY', '1/4 – 1/29 · 4주'], [2027, 2, 'FEBRUARY', '2/15 – 2/26 · 2주']];
+  const WD = ['월', '화', '수', '목', '금', '토', '일'];
+  const $ = s => document.querySelector(s);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const pad = n => String(n).padStart(2, '0');
+  const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const fromIso = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+  const wdOf = s => (fromIso(s).getDay() + 6) % 7;
+  const isCamp = s => wdOf(s) < 5 && !HOLI[s] && CAMP.some(([a, b]) => s >= a && s <= b);
+  const short = t => { if (!t) return ''; const [h, m] = t.split(':').map(Number); return `${h > 12 ? h - 12 : h}:${pad(m || 0)}`; };
+  const store = { get: k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
+  const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  let EV = [], cur = null, editing = null, busy = false, live = true;
+
+  function campDays(filter) {
+    const out = [];
+    for (const [a, b] of CAMP) for (let d = fromIso(a); iso(d) <= b; d.setDate(d.getDate() + 1)) { const s = iso(d); if (isCamp(s) && (!filter || filter(s))) out.push(s); }
+    return out;
+  }
+  const dayEvents = s => EV.filter(e => e.d === s).sort((x, y) => (x.s || '') .localeCompare(y.s || '') || x.t.localeCompare(y.t));
+
+  function render() {
+    const legend = Object.entries(KINDS).map(([k, [c]]) => `<span><i style="background:${c}"></i>${k}</span>`).join('');
+    $('#cal-legend').innerHTML = `<span><i class="campi"></i>캠프 하는 날</span>${legend}`;
+    $('#cal-months').innerHTML = MONTHS.map(([y, m, en, note]) => {
+      const first = new Date(y, m - 1, 1), start = new Date(first); start.setDate(1 - ((first.getDay() + 6) % 7));
+      let cells = '';
+      for (let d = new Date(start); d.getMonth() === m - 1 || iso(d) < iso(first) || d.getDay() !== 1; d.setDate(d.getDate() + 1)) {
+        const s = iso(d), inm = d.getMonth() === m - 1, we = d.getDay() === 0 || d.getDay() === 6;
+        if (!inm) { cells += `<span class="cd out${we ? ' we' : ''}"></span>`; continue; }
+        const evs = dayEvents(s), camp = isCamp(s), hol = HOLI[s];
+        const chips = evs.slice(0, 3).map(e => { const [c, b] = KINDS[e.k] || KINDS['기타']; return `<span class="ce" style="--c:${c};--b:${b}">${e.s ? `<b>${short(e.s)}</b> ` : ''}${esc(e.t)}</span>`; }).join('') + (evs.length > 3 ? `<span class="more">+${evs.length - 3}</span>` : '');
+        cells += `<button type="button" class="cd${camp ? ' camp' : ''}${we ? ' we' : ''}${hol ? ' hol' : ''}" data-d="${s}" aria-label="${m}월 ${d.getDate()}일 ${WD[(d.getDay() + 6) % 7]}요일${hol ? ', ' + hol : ''}${camp ? ', 캠프' : ''}, 일정 ${evs.length}개"><span class="n">${d.getDate()}</span>${hol ? `<span class="ht">${hol}</span>` : ''}<span class="evs">${chips}</span></button>`;
+      }
+      return `<div class="cal-m"><div class="cal-mh"><div><span class="mn">${m}월</span><span class="en">${en}</span></div><span class="note">${note}</span></div>
+<div class="cal-g">${WD.map((w, i) => `<span class="wh${i > 4 ? ' we' : ''}">${w}</span>`).join('')}${cells}</div></div>`;
+    }).join('');
+  }
+
+  function openDay(s) {
+    cur = s; editing = null;
+    const d = fromIso(s), camp = isCamp(s), hol = HOLI[s];
+    $('#cal-dt').textContent = `${d.getMonth() + 1}월 ${d.getDate()}일 ${WD[wdOf(s)]}요일`;
+    $('#cal-badge').textContent = hol || (camp ? '캠프 하는 날' : '캠프 없는 날');
+    $('#cal-badge').className = 'badge' + (hol ? ' hol' : camp ? ' camp' : '');
+    fillList(); resetForm();
+    const dlg = $('#cal-dlg');
+    if (!dlg.open) dlg.showModal();
+    setTimeout(() => $('#cf-t').focus(), 50);
+  }
+  function fillList() {
+    const evs = dayEvents(cur);
+    $('#cal-list').innerHTML = evs.length ? evs.map(e => {
+      const [c, b] = KINDS[e.k] || KINDS['기타'];
+      const n = e.g ? EV.filter(x => x.g === e.g).length : 0;
+      return `<li style="--c:${c};--b:${b}"><div class="li-main"><span class="li-t">${e.s ? `<b>${short(e.s)}${e.e ? '–' + short(e.e) : ''}</b> ` : ''}${esc(e.t)}</span>
+<span class="li-m">${esc(e.k || '기타')}${n > 1 ? ` · 같은 묶음 ${n}개` : ''}${e.by ? ` · ${esc(e.by)}` : ''}</span>${e.m ? `<span class="li-memo">${esc(e.m)}</span>` : ''}</div>
+<div class="li-act"><button type="button" data-edit="${esc(e.id)}">고치기</button><button type="button" data-del="${esc(e.id)}">지우기</button>${n > 1 ? `<button type="button" data-delg="${esc(e.g)}">묶음 모두 지우기</button>` : ''}</div></li>`;
+    }).join('') : '<li class="empty">아직 일정이 없어요. 아래에서 넣어 주세요.</li>';
+  }
+  function resetForm() {
+    editing = null;
+    $('#cal-form').reset();
+    $('#cf-n').value = store.get('elmu-name');
+    $('#cf-k').value = '특강';
+    $('#cf-rep-row').hidden = false; $('#cf-all-row').hidden = true;
+    $('#cf-go').textContent = '일정 넣기'; $('#cf-cancel').hidden = true;
+    $('#cf-rep').innerHTML = [['one', '이 날만'], ['month', `${fromIso(cur).getMonth() + 1}월 캠프 날 매일`], ['all', '1·2월 캠프 날 매일'], ['week', `캠프 기간 매주 ${WD[wdOf(cur)]}요일`]].map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
+    msg('');
+  }
+  function startEdit(id) {
+    const e = EV.find(x => x.id === id); if (!e) return;
+    editing = e;
+    $('#cf-t').value = e.t; $('#cf-k').value = KINDS[e.k] ? e.k : '기타'; $('#cf-s').value = e.s || ''; $('#cf-e').value = e.e || ''; $('#cf-m').value = e.m || '';
+    const n = e.g ? EV.filter(x => x.g === e.g).length : 0;
+    $('#cf-rep-row').hidden = true; $('#cf-all-row').hidden = n < 2; $('#cf-all-n').textContent = n;
+    $('#cf-all').checked = false;
+    $('#cf-go').textContent = '고친 내용 저장'; $('#cf-cancel').hidden = false;
+    $('#cf-t').focus();
+  }
+  function msg(t, k) { const m = $('#cf-msg'); m.textContent = t; m.className = 'cf-msg' + (k ? ' ' + k : ''); }
+
+  function jsonp(params) {
+    return new Promise((ok, no) => {
+      const cb = 'c' + Math.random().toString(36).slice(2), sc = document.createElement('script');
+      const timer = setTimeout(() => { done(); no(new Error('응답이 늦어요')); }, 20000);
+      function done() { clearTimeout(timer); delete window[cb]; sc.remove(); }
+      window[cb] = r => { done(); r && r.ok ? ok(r) : no(new Error((r && r.error) || '실패')); };
+      sc.onerror = () => { done(); no(new Error('연결하지 못했어요')); };
+      sc.src = URL0 + '?' + new URLSearchParams({ ...params, callback: cb });
+      document.head.appendChild(sc);
+    });
+  }
+  const post = params => fetch(URL0, { method: 'POST', mode: 'no-cors', body: new URLSearchParams(params) });
+  async function load(quiet) {
+    try {
+      const r = await jsonp({ action: 'cal' });
+      if (!Array.isArray(r.events)) throw new Error('캘린더 연결 전이에요');
+      EV = r.events; live = true; render();
+      if ($('#cal-dlg').open && cur) fillList();
+      $('#cal-state').textContent = `구글 시트 · ${r.at} 불러옴 · 일정 ${EV.length}개`;
+      return true;
+    } catch (err) {
+      if (!quiet) { live = false; render(); $('#cal-state').textContent = '캘린더를 불러오지 못했어요: ' + err.message; }
+      return false;
+    }
+  }
+  async function sync(params, okText) {
+    busy = true; $('#cf-go').disabled = true; msg('저장하는 중…');
+    try {
+      await post(params);
+      let ok = false;
+      for (let i = 0; i < 3 && !ok; i++) { await new Promise(r => setTimeout(r, 700 + i * 700)); ok = await check(); }
+      if (!ok) throw new Error('저장을 확인하지 못했어요. 잠시 뒤 새로고침해 주세요.');
+      msg(okText, 'ok');
+    } catch (err) { msg(err.message, 'err'); }
+    busy = false; $('#cf-go').disabled = false;
+  }
+  let expect = null;
+  async function check() {
+    const r = await jsonp({ action: 'cal' }).catch(() => null);
+    if (!r || !Array.isArray(r.events)) return false;
+    const pass = expect ? expect(r.events) : true;
+    if (pass) { EV = r.events; render(); if ($('#cal-dlg').open) fillList(); $('#cal-state').textContent = `구글 시트 · ${r.at} 불러옴 · 일정 ${EV.length}개`; }
+    return pass;
+  }
+
+  document.addEventListener('click', e => {
+    const cell = e.target.closest('#cal-months button.cd');
+    if (cell) { openDay(cell.dataset.d); return; }
+    const ed = e.target.closest('[data-edit]'); if (ed) { startEdit(ed.dataset.edit); return; }
+    const dl = e.target.closest('[data-del]');
+    if (dl) {
+      const id = dl.dataset.del; EV = EV.filter(x => x.id !== id); render(); fillList(); if (editing && editing.id === id) resetForm();
+      expect = evs => !evs.some(x => x.id === id);
+      sync({ action: 'calDelete', ids: JSON.stringify([id]) }, '지웠어요.'); return;
+    }
+    const dg = e.target.closest('[data-delg]');
+    if (dg) {
+      const g = dg.dataset.delg, ids = EV.filter(x => x.g === g).map(x => x.id);
+      if (!window.confirm(`같은 묶음 일정 ${ids.length}개를 모두 지울까요?`)) return;
+      EV = EV.filter(x => x.g !== g); render(); fillList(); resetForm();
+      expect = evs => !evs.some(x => ids.includes(x.id));
+      sync({ action: 'calDelete', ids: JSON.stringify(ids) }, `${ids.length}개를 지웠어요.`); return;
+    }
+    if (e.target.closest('#cf-cancel')) { resetForm(); return; }
+    if (e.target.closest('#cal-x')) { $('#cal-dlg').close(); }
+  });
+  $('#cal-dlg').addEventListener('click', e => { if (e.target === $('#cal-dlg')) $('#cal-dlg').close(); });
+  $('#cal-form').addEventListener('submit', e => {
+    e.preventDefault();
+    if (busy) return;
+    const t = $('#cf-t').value.trim(), name = $('#cf-n').value.trim();
+    if (!t) { msg('제목을 적어 주세요.', 'err'); $('#cf-t').focus(); return; }
+    if (!live) { msg('구글 시트와 연결되지 않아 저장할 수 없어요.', 'err'); return; }
+    if (name) store.set('elmu-name', name);
+    const base = { t, k: $('#cf-k').value, s: $('#cf-s').value, e: $('#cf-e').value, m: $('#cf-m').value.trim() };
+    let list;
+    if (editing) {
+      const targets = $('#cf-all').checked && editing.g ? EV.filter(x => x.g === editing.g) : [editing];
+      list = targets.map(x => Object.assign(x, base));
+    } else {
+      const rep = $('#cf-rep').value, m0 = fromIso(cur).getMonth(), w0 = wdOf(cur);
+      const dates = rep === 'one' ? [cur] : rep === 'month' ? campDays(s => fromIso(s).getMonth() === m0) : rep === 'all' ? campDays() : campDays(s => wdOf(s) === w0);
+      if (rep !== 'one' && !dates.includes(cur) && !window.confirm('이 날은 캠프 날이 아니라서 빠져요. 계속할까요?')) return;
+      const g = dates.length > 1 ? newId() : '';
+      list = dates.map(d => Object.assign({ id: newId() + d.slice(5).replace('-', ''), d, g, by: name || '선생님' }, base));
+      EV = EV.concat(list);
+    }
+    render(); fillList();
+    const ids = list.map(x => x.id), sig = JSON.stringify(list.map(x => [x.id, x.t, x.k, x.s, x.e, x.m]));
+    expect = evs => { const got = evs.filter(x => ids.includes(x.id)); return got.length === ids.length && JSON.stringify(ids.map(id => { const x = got.find(y => y.id === id); return [x.id, x.t, x.k, x.s, x.e, x.m]; })) === sig; };
+    const text = editing ? (list.length > 1 ? `${list.length}개를 고쳤어요.` : '고쳤어요.') : (list.length > 1 ? `${list.length}일에 넣었어요.` : '넣었어요.');
+    resetForm();
+    sync({ action: 'calSave', name: name || '선생님', data: JSON.stringify(list) }, text);
+  });
+
+  render();
+  load();
+  setInterval(() => { if (!busy && !$('#cal-dlg').open) load(true); }, 120000);
+})();

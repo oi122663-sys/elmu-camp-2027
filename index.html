@@ -9,7 +9,7 @@
 <meta property="og:description" content="캠프 기간 · 결정 보드 · 2027 프로그램 · 의견 · 작업물">
 <meta property="og:image" content="img/f/cal-student.webp">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Outfit:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Noto+Serif+KR:wght@400;600&family=Outfit:wght@400;500;600&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:#ffffff;--ink:#1f2328;--sub:#5f6470;--line:#e3e5ea;--soft:#f6f5fa;--card:#ffffff;--deep:#2a2148;--acc:#5b4b8a;--hot:#e8663a;--ok:#22704f;--okbg:#e5f3ec;--hotbg:#fdece4}
 @media (prefers-color-scheme:dark){:root{--bg:#131118;--ink:#ecebf2;--sub:#a9a6b8;--line:#2c2936;--soft:#1c1924;--card:#1a1721;--acc:#b9acef;--ok:#6fd1a4;--okbg:#173a2b;--hotbg:#3e2118}}
@@ -41,7 +41,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);ba
 </style>
 <nav class="nav" aria-label="사이트 메뉴"><div class="wrap">
 <span class="brand">엘뮤 · 2027 겨울 캠프 준비</span>
-<div class="links"><a href="#overview">개요</a><a href="#decisions">결정</a><a href="#programs">2027 프로그램</a><a href="#opinions">의견</a><a href="#mine">내 시간표</a><a href="#history">지난 두 해</a><a href="#works">작업물</a><a href="tool.html">시간표 만들기</a></div>
+<div class="links"><a href="#overview">개요</a><a href="#calendar">캘린더</a><a href="#decisions">결정</a><a href="#programs">2027 프로그램</a><a href="#opinions">의견</a><a href="#mine">내 시간표</a><a href="#history">지난 두 해</a><a href="#works">작업물</a><a href="tool.html">시간표 만들기</a></div>
 <span class="src" id="src">불러오는 중…</span>
 </div></nav>
 
@@ -126,6 +126,98 @@ button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);ba
 </div>
 </div></section>
 
+<style>
+.cal-band{background:#F6F2EA}
+.cal-legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13.5px;color:var(--sub)}
+.cal-legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.cal-legend i.campi{width:16px;height:13px;border-radius:4px;background:#EFEAF8;border:1px solid #D9CFF0}
+.cal-months{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin-top:22px}
+@media(max-width:980px){.cal-months{grid-template-columns:1fr}}
+.cal-m{background:#fff;border-radius:22px;padding:24px 22px 20px}
+.cal-mh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+.cal-mh .mn{font-family:'Noto Serif KR',serif;font-size:40px;font-weight:600;letter-spacing:-.02em;color:#1f2328}
+.cal-mh .en{font-size:12px;letter-spacing:.2em;color:#a3a8b0;margin-left:10px}
+.cal-mh .note{font-size:14.5px;font-weight:700;color:var(--acc)}
+.cal-g{display:grid;grid-template-columns:repeat(5,minmax(0,1fr)) repeat(2,minmax(0,.42fr));gap:5px}
+.cal-g .wh{text-align:center;font-size:13px;font-weight:700;color:var(--sub);padding-bottom:4px}.cal-g .wh.we{color:#a3a8b0}
+.cd{all:unset;box-sizing:border-box;min-height:104px;border-radius:11px;padding:7px 7px 6px;display:flex;flex-direction:column;gap:3px;cursor:pointer;background:transparent;overflow:hidden;color:#1f2328}
+.cd.out{cursor:default}
+.cd:hover{outline:2px solid #cfc4ea}
+.cd:focus-visible{outline:2px solid var(--acc)}
+.cd .n{font-family:'Noto Serif KR',serif;font-size:17px;color:#b5b9c0;line-height:1.2}
+.cd.camp{background:#EFEAF8}.cd.camp .n{color:#1f2328;font-weight:600}
+.cd.we .n{font-size:14px}
+.cd.hol .n{color:#c9a59a}
+.cd .ht{font-size:11px;font-weight:700;color:#B4533A;white-space:nowrap}
+.evs{display:flex;flex-direction:column;gap:3px;min-width:0}
+.ce{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;background:var(--b);border-left:3px solid var(--c);border-radius:5px;padding:2px 5px;font-size:11.5px;line-height:1.35;overflow:hidden;word-break:keep-all;overflow-wrap:anywhere;color:#1f2328}
+.ce b{font-family:'Outfit',sans-serif;font-weight:600;margin-right:2px}
+.more{font-size:11px;color:var(--sub);padding-left:4px}
+@media(max-width:560px){.cal-m{padding:16px 10px}.cd{min-height:78px;padding:5px 4px}.ce{font-size:10.5px;padding:1px 3px}.cd .n{font-size:15px}.cal-g{gap:3px}}
+.cal-state{margin:14px 0 0;font-size:14px}
+.drafts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:16px}
+@media(max-width:860px){.drafts{grid-template-columns:1fr}}
+.draft{background:#fff;border-radius:16px;overflow:hidden;border:1px solid #e8e2d6;display:flex;flex-direction:column}
+.draft.on{border:2px solid var(--acc)}
+.draft img{width:100%;aspect-ratio:1414/1000;object-fit:cover;display:block;border-bottom:1px solid #eee}
+.draft .dx{padding:12px 16px 16px;display:flex;flex-direction:column;gap:4px}
+.draft .dx b{font-size:16px}.draft .dx span{font-size:14px;color:var(--sub)}
+.draft .dx .use{align-self:flex-start;background:var(--acc);color:#fff;font-size:12.5px;font-weight:700;border-radius:999px;padding:2px 10px}
+.draft a{font-size:14px;color:var(--acc);font-weight:700;text-decoration:none;margin-top:4px}
+#cal-dlg{border:0;border-radius:20px;padding:0;width:min(560px,94vw);max-height:90vh;box-shadow:0 24px 60px rgba(20,16,40,.28);color:var(--ink);background:var(--card)}
+#cal-dlg::backdrop{background:rgba(30,26,50,.45)}
+.dlg-in{padding:22px 24px 24px;display:flex;flex-direction:column;gap:14px}
+.dlg-h{display:flex;align-items:center;gap:12px}
+.dlg-h h3{font-size:22px;margin:0;font-family:'Noto Serif KR',serif;font-weight:600}
+.badge{font-size:12.5px;font-weight:700;border-radius:999px;padding:3px 10px;background:#f1f2f4;color:var(--sub)}.badge.camp{background:#EFEAF8;color:var(--acc)}.badge.hol{background:#FBEDE8;color:#B4533A}
+#cal-x{margin-left:auto;border:0;background:transparent;font-size:15px;color:var(--sub);min-height:40px;padding:6px 10px;cursor:pointer}
+#cal-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+#cal-list li{display:flex;gap:10px;justify-content:space-between;align-items:flex-start;background:var(--b);border-left:4px solid var(--c);border-radius:10px;padding:10px 12px;flex-wrap:wrap}
+#cal-list li.empty{background:#f6f6f8;border-left:4px solid #ddd;color:var(--sub);font-size:14px}
+.li-main{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.li-t{font-weight:700;font-size:15px}.li-t b{font-family:'Outfit',sans-serif}
+.li-m{font-size:13px;color:var(--sub)}.li-memo{font-size:13.5px}
+.li-act{display:flex;gap:6px;flex-wrap:wrap}
+.li-act button{border:1px solid var(--line);background:#fff;border-radius:8px;font-size:13px;padding:4px 10px;min-height:34px;cursor:pointer;color:var(--ink)}
+.li-act button:hover{border-color:var(--acc)}
+#cal-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;border-top:1px solid var(--line);padding-top:14px}
+#cal-form label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--sub);font-weight:700}
+#cal-form .full{grid-column:1/-1}
+#cal-form input,#cal-form select,#cal-form textarea{font:inherit;font-size:15px;font-weight:400;color:var(--ink);border:1px solid var(--line);border-radius:9px;padding:8px 10px;min-height:42px;background:var(--bg)}
+#cal-form textarea{min-height:64px;resize:vertical}
+#cal-form .chk{flex-direction:row;align-items:center;gap:8px;font-weight:500;color:var(--ink)}
+.cf-row{grid-column:1/-1;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.cf-go{background:var(--acc);color:#fff;border:0;border-radius:10px;padding:10px 20px;min-height:44px;font-weight:700;font-size:15px;cursor:pointer}
+.cf-go:disabled{opacity:.5}
+#cf-cancel{border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px 14px;min-height:44px;cursor:pointer;color:var(--ink)}
+.cf-msg{font-size:14px;color:var(--sub)}.cf-msg.ok{color:var(--ok);font-weight:700}.cf-msg.err{color:var(--hot);font-weight:700}
+</style>
+<section id="calendar" class="band cal-band"><div class="wrap">
+<div class="shead"><div><h2>캘린더</h2><p>날짜를 누르면 일정을 넣고 고칠 수 있어요. 넣은 일정은 구글 시트에 저장돼서 원장님 화면에도 바로 보여요. 디자인은 시안 B(두 달 나란히)예요.</p></div><div class="cal-legend" id="cal-legend"></div></div>
+<div class="cal-months" id="cal-months"></div>
+<p class="cal-state sub" id="cal-state">불러오는 중…</p>
+<h3 class="gh">캘린더 시안 3개</h3>
+<div class="drafts">
+<div class="draft"><img src="img/t/cal27-a-sheet.webp" alt="캘린더 시안 A · 한 장 6주 표" loading="lazy"><div class="dx"><b>A · 한 장 6주 표</b><span>흰 바탕 표 한 장에 1월 4주와 2월 2주</span><a href="img/f/cal27-a-sheet.webp" target="_blank" rel="noopener">크게 보기 →</a></div></div>
+<div class="draft on"><img src="img/t/cal27-b-months.webp" alt="캘린더 시안 B · 두 달 나란히" loading="lazy"><div class="dx"><span class="use">지금 쓰는 디자인</span><b>B · 두 달 나란히</b><span>1월·2월 월간 캘린더, 캠프 날만 색칠</span><a href="img/f/cal27-b-months.webp" target="_blank" rel="noopener">크게 보기 →</a></div></div>
+<div class="draft"><img src="img/t/cal27-c-strips.webp" alt="캘린더 시안 C · 주간 띠" loading="lazy"><div class="dx"><b>C · 주간 띠</b><span>네이비 옆판과 주마다 한 줄</span><a href="img/f/cal27-c-strips.webp" target="_blank" rel="noopener">크게 보기 →</a></div></div>
+</div>
+</div></section>
+<dialog id="cal-dlg" aria-labelledby="cal-dt"><div class="dlg-in">
+<div class="dlg-h"><h3 id="cal-dt"></h3><span class="badge" id="cal-badge"></span><button type="button" id="cal-x" aria-label="닫기">닫기</button></div>
+<ul id="cal-list"></ul>
+<form id="cal-form" autocomplete="off">
+<label class="full">제목<input id="cf-t" maxlength="80" placeholder="예: 사보 특강"></label>
+<label>종류<select id="cf-k"><option>청음</option><option>피아노</option><option>특강</option><option>행사·시험</option><option>쉬는 날·공지</option><option>기타</option></select></label>
+<label>쓴 사람<input id="cf-n" maxlength="30" placeholder="이름"></label>
+<label>시작<input id="cf-s" type="time"></label>
+<label>끝<input id="cf-e" type="time"></label>
+<label class="full">메모<textarea id="cf-m" maxlength="300" placeholder="강사, 장소, 준비물 등"></textarea></label>
+<label class="full" id="cf-rep-row">반복<select id="cf-rep"></select></label>
+<label class="full chk" id="cf-all-row" hidden><input type="checkbox" id="cf-all"> 같은 묶음 <span id="cf-all-n"></span>개 모두 바꾸기</label>
+<div class="cf-row"><button type="submit" class="cf-go" id="cf-go">일정 넣기</button><button type="button" id="cf-cancel" hidden>새로 쓰기</button><span class="cf-msg" id="cf-msg" aria-live="polite"></span></div>
+</form>
+</div></dialog>
 <style>
 .shead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:12px}
 .shead p{margin:8px 0 0;color:var(--sub);max-width:70ch}
@@ -267,12 +359,12 @@ button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);ba
 <section id="works" class="band alt"><div class="wrap">
 <h2>지금까지 만든 것</h2>
 <p class="sub" style="margin:8px 0 0">그림을 누르면 크게 볼 수 있어요. 일정 내용은 아직 빈칸인 시안이에요.</p>
-<h3 class="gh">2027 달력 새 시안 · 고르는 중</h3>
+<h3 class="gh">캘린더 새 시안 3개 · B를 쓰고 있어요</h3>
 <p class="sub" style="margin:6px 0 0">1월 1/4–1/29(4주), 2월 2/15–2/26(설 뒤 2주). 내용은 빼고 날짜만 넣었어요.</p>
 <div class="gal">
-<a class="shot" href="img/f/cal27-a-sheet.webp" target="_blank" rel="noopener"><div class="pic"><img src="img/t/cal27-a-sheet.webp" alt="2027 달력 시안 A · 한 장 6주 표" loading="lazy"></div><div class="tx"><b>A · 한 장 6주 표</b><span>흰 바탕 표 한 장에 1월 4주와 2월 2주</span></div></a>
-<a class="shot" href="img/f/cal27-b-months.webp" target="_blank" rel="noopener"><div class="pic"><img src="img/t/cal27-b-months.webp" alt="2027 달력 시안 B · 두 달 나란히" loading="lazy"></div><div class="tx"><b>B · 두 달 나란히</b><span>1월·2월 월간 달력, 캠프 날만 색칠</span></div></a>
-<a class="shot" href="img/f/cal27-c-strips.webp" target="_blank" rel="noopener"><div class="pic"><img src="img/t/cal27-c-strips.webp" alt="2027 달력 시안 C · 주간 띠" loading="lazy"></div><div class="tx"><b>C · 주간 띠</b><span>네이비 옆판과 주마다 한 줄</span></div></a>
+<a class="shot" href="img/f/cal27-a-sheet.webp" target="_blank" rel="noopener"><div class="pic"><img src="img/t/cal27-a-sheet.webp" alt="2027 캘린더 시안 A · 한 장 6주 표" loading="lazy"></div><div class="tx"><b>A · 한 장 6주 표</b><span>흰 바탕 표 한 장에 1월 4주와 2월 2주</span></div></a>
+<a class="shot" href="img/f/cal27-b-months.webp" target="_blank" rel="noopener"><div class="pic"><img src="img/t/cal27-b-months.webp" alt="2027 캘린더 시안 B · 두 달 나란히" loading="lazy"></div><div class="tx"><b>B · 두 달 나란히</b><span>1월·2월 월간 캘린더, 캠프 날만 색칠</span></div></a>
+<a class="shot" href="img/f/cal27-c-strips.webp" target="_blank" rel="noopener"><div class="pic"><img src="img/t/cal27-c-strips.webp" alt="2027 캘린더 시안 C · 주간 띠" loading="lazy"></div><div class="tx"><b>C · 주간 띠</b><span>네이비 옆판과 주마다 한 줄</span></div></a>
 </div>
 <h3 class="gh">캘린더 3종 · 1월 (이전 디자인 · 깔끔 7)</h3>
 <div class="gal">
@@ -306,7 +398,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);ba
 <script>
 {
 const CONFIG = { scriptUrl: 'https://script.google.com/macros/s/AKfycbwqj7bigiiDZiHZFPHU-y6auf8iA6__tobku2qa16cBLJ2dVegI1LcIrt9qLpU2WPIFTA/exec' };
-const SNAPSHOT = {"items":[["캠프 기간 1월 4주 + 2월 2주","1/4–1/29 (20일), 2/15–2/26 설 연휴 뒤 2주 (10일) · 수업일 30일","확정","",""],["달력 디자인은 ‘깔끔 7 · 주차별 표’","흰 바탕 주차별 표, 일정 종류는 세 가지 차분한 색","확정","",""],["캘린더는 학생·학부모·선생님 3종","대상마다 파랑·초록·보라 · A4 가로 인쇄용과 카톡용 세로","확정","",""],["캠프 북 3권 · A4 인쇄·제본","학생용은 캠프 안내 · 달력 · 하루 기록 · 과목별 복습 문제. 지금은 견본 21쪽까지","확정","",""],["작업 원칙","확실하지 않은 정보는 빈칸으로 두고, 결과물은 늘 디자인해서 공유","확정","",""],["2027 프로그램 구성","정기반과 특강을 무엇으로 몇 번 넣을지 · ‘프로그램’ 탭에서 정해요","논의 중","",""],["날짜별 일정 내용","원장님이 정리하면 캘린더 3종과 캠프 북에 나눠 채워요","논의 중","",""],["시간 · 장소 · 수강료 · 규칙","캘린더와 캠프 북에 빈칸으로 남아 있어요","논의 중","",""],["학년 표기 방식","‘예비 고3’처럼 새 학년으로 쓸지","논의 중","",""],["2026년 2월에 8명이 빠진 이유","1월 27명 → 2월 19명. 이유를 알면 2월 프로그램에 반영할 수 있어요","논의 중","",""],["캠프 북 나머지 쪽과 청음 음원","견본 확정 뒤 2주차 이후 복습 문제와 청음 음원 만들기","논의 중","",""]],"programs":[["그룹 청음 · 매일","매일 기본","O","O","매일 · 그룹당 1시간","","후보","","네 번 모두","수준별 3~4그룹 (중급 · 고급 · 서울대반)"],["피아노 연습 · 매일","매일 기본","O","O","매일 · 하루 5타임 (2026 기준)","","후보","","네 번 모두",""],["서울대반 청음","매일 기본","O","O","매일 1시간","","후보","","세 번 · 2025년 2월부터",""],["저녁 화성 정기반","화성·작곡","O","O","주 2회 · 월·금 6:00–8:00","임창민","후보","","2026년","2026년 1월 코랄, 2월 코랄화성·낭만화성"],["입시화성 특강","화성·작곡","","O","2회 · 2:00–4:00","박건욱","후보","","2025년 2월",""],["작곡 특강","화성·작곡","","O","2회 · 2:00–4:00","김종훈","후보","","2025년 2월",""],["대위 · 음형 특강","화성·작곡","O","","주 2회 (화 음형 · 목 대위)","김형준 · 김종훈","후보","","2025년 1월",""],["사보 특강","이론·분석·사보","O","O","달마다 1회","","후보","","2026년",""],["음악 분석","이론·분석·사보","","O","주 1회 · 목 10:30–12:30 (2그룹)","","후보","","2026년 2월",""],["음악 이론 특강","이론·분석·사보","O","","1회","강가영","후보","","2026년 1월",""],["시벨리우스 특강","이론·분석·사보","","O","1회","","후보","","2026년 2월",""],["악기론 특강","교양","O","O","달마다 1회 · 2:30–4:00","","후보","","세 번","바이올린 · 오보에 · 비올라"],["음악사 특강","교양","O","","1월 1회","","후보","","두 번","진윤수(2025), 전민재(2026)"],["장르특강 (영화음악)","교양","","O","1회","","후보","","2025년 2월",""],["피아노 전곡연주 발표회","발표·입시","O","","마지막 날","","후보","","2025년 1월",""],["피아노 마스터클래스","발표·입시","","O","1회","","후보","","2025년 2월",""],["입시설명회 · 멘토링","발표·입시","","O","마지막 날","","후보","","2025년 2월",""],["개인 과제 카톡방 제출","평가·관리","O","O","매일 · 화·금","","후보","","2026년","음형 사보 · 코랄 · 샬랑 · 낭만화성 · 기초 이론"],["첫날 진단 테스트","평가·관리","O","","첫날 1회","","후보","","새 제안 · 정리 문서","캠프 전후 실력 비교용"],["마지막 주 모의 실기","평가·관리","","O","마지막 주 1회","","후보","","새 제안 · 정리 문서","외부 강사 평가"],["주간 학부모 리포트","평가·관리","O","O","주 1회","","후보","","새 제안 · 정리 문서","캠프 북 학부모용 9쪽 양식"]],"notes":[]};
+const SNAPSHOT = {"items":[["캠프 기간 1월 4주 + 2월 2주","1/4–1/29 (20일), 2/15–2/26 설 연휴 뒤 2주 (10일) · 수업일 30일","확정","",""],["캘린더 디자인은 ‘B · 두 달 나란히’","우선 시안 B로 써요. 사이트 ‘캘린더’도 같은 모양이라 날짜를 눌러 바로 고칠 수 있어요. A·C는 비교용으로 남겨 둬요","확정","",""],["캘린더는 학생·학부모·선생님 3종","대상마다 파랑·초록·보라 · A4 가로 인쇄용과 카톡용 세로","확정","",""],["캠프 북 3권 · A4 인쇄·제본","학생용은 캠프 안내 · 달력 · 하루 기록 · 과목별 복습 문제. 지금은 견본 21쪽까지","확정","",""],["작업 원칙","확실하지 않은 정보는 빈칸으로 두고, 결과물은 늘 디자인해서 공유","확정","",""],["2027 프로그램 구성","정기반과 특강을 무엇으로 몇 번 넣을지 · ‘프로그램’ 탭에서 정해요","논의 중","",""],["날짜별 일정 내용","원장님이 정리하면 캘린더 3종과 캠프 북에 나눠 채워요","논의 중","",""],["시간 · 장소 · 수강료 · 규칙","캘린더와 캠프 북에 빈칸으로 남아 있어요","논의 중","",""],["학년 표기 방식","‘예비 고3’처럼 새 학년으로 쓸지","논의 중","",""],["2026년 2월에 8명이 빠진 이유","1월 27명 → 2월 19명. 이유를 알면 2월 프로그램에 반영할 수 있어요","논의 중","",""],["캠프 북 나머지 쪽과 청음 음원","견본 확정 뒤 2주차 이후 복습 문제와 청음 음원 만들기","논의 중","",""]],"programs":[["그룹 청음 · 매일","매일 기본","O","O","매일 · 그룹당 1시간","","후보","","네 번 모두","수준별 3~4그룹 (중급 · 고급 · 서울대반)"],["피아노 연습 · 매일","매일 기본","O","O","매일 · 하루 5타임 (2026 기준)","","후보","","네 번 모두",""],["서울대반 청음","매일 기본","O","O","매일 1시간","","후보","","세 번 · 2025년 2월부터",""],["저녁 화성 정기반","화성·작곡","O","O","주 2회 · 월·금 6:00–8:00","임창민","후보","","2026년","2026년 1월 코랄, 2월 코랄화성·낭만화성"],["입시화성 특강","화성·작곡","","O","2회 · 2:00–4:00","박건욱","후보","","2025년 2월",""],["작곡 특강","화성·작곡","","O","2회 · 2:00–4:00","김종훈","후보","","2025년 2월",""],["대위 · 음형 특강","화성·작곡","O","","주 2회 (화 음형 · 목 대위)","김형준 · 김종훈","후보","","2025년 1월",""],["사보 특강","이론·분석·사보","O","O","달마다 1회","","후보","","2026년",""],["음악 분석","이론·분석·사보","","O","주 1회 · 목 10:30–12:30 (2그룹)","","후보","","2026년 2월",""],["음악 이론 특강","이론·분석·사보","O","","1회","강가영","후보","","2026년 1월",""],["시벨리우스 특강","이론·분석·사보","","O","1회","","후보","","2026년 2월",""],["악기론 특강","교양","O","O","달마다 1회 · 2:30–4:00","","후보","","세 번","바이올린 · 오보에 · 비올라"],["음악사 특강","교양","O","","1월 1회","","후보","","두 번","진윤수(2025), 전민재(2026)"],["장르특강 (영화음악)","교양","","O","1회","","후보","","2025년 2월",""],["피아노 전곡연주 발표회","발표·입시","O","","마지막 날","","후보","","2025년 1월",""],["피아노 마스터클래스","발표·입시","","O","1회","","후보","","2025년 2월",""],["입시설명회 · 멘토링","발표·입시","","O","마지막 날","","후보","","2025년 2월",""],["개인 과제 카톡방 제출","평가·관리","O","O","매일 · 화·금","","후보","","2026년","음형 사보 · 코랄 · 샬랑 · 낭만화성 · 기초 이론"],["첫날 진단 테스트","평가·관리","O","","첫날 1회","","후보","","새 제안 · 정리 문서","캠프 전후 실력 비교용"],["마지막 주 모의 실기","평가·관리","","O","마지막 주 1회","","후보","","새 제안 · 정리 문서","외부 강사 평가"],["주간 학부모 리포트","평가·관리","O","O","주 1회","","후보","","새 제안 · 정리 문서","캠프 북 학부모용 9쪽 양식"]],"notes":[]};
 const H = { items: ['항목', '설명', '상태', '담당', '메모'], programs: ['프로그램', '종류', '1월', '2월', '횟수·시간', '담당', '상태', '동의한 선생님', '출처', '메모'], notes: ['날짜', '이름', '항목', '의견'] };
 const CATS = [['매일 기본', '#4a3f78'], ['화성·작곡', '#6b5bb5'], ['이론·분석·사보', '#2e8a74'], ['교양', '#c9663f'], ['발표·입시', '#b98516'], ['평가·관리', '#3d6cc0']];
 const $ = s => document.querySelector(s);
@@ -446,6 +538,7 @@ setInterval(load, 120000);
 </script>
 
 <script src="tt.js"></script>
+<script src="cal.js"></script>
 <script>
 {
 const URL0 = 'https://script.google.com/macros/s/AKfycbwqj7bigiiDZiHZFPHU-y6auf8iA6__tobku2qa16cBLJ2dVegI1LcIrt9qLpU2WPIFTA/exec';
