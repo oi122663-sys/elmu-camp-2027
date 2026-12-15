@@ -13,6 +13,8 @@
 <style>
 :root{color-scheme:light dark;--bg:#ffffff;--ink:#1f2328;--sub:#5f6470;--line:#e3e5ea;--soft:#f6f5fa;--card:#ffffff;--deep:#2a2148;--acc:#5b4b8a;--hot:#e8663a;--ok:#22704f;--okbg:#e5f3ec;--hotbg:#fdece4}
 @media (prefers-color-scheme:dark){:root{--bg:#131118;--ink:#ecebf2;--sub:#a9a6b8;--line:#2c2936;--soft:#1c1924;--card:#1a1721;--acc:#b9acef;--ok:#6fd1a4;--okbg:#173a2b;--hotbg:#3e2118}}
+/* 캘린더 칸과 날짜 창은 바탕이 밝게 고정돼 있어서, 다크 모드에서도 글씨를 어둡게 둬요 */
+.cal-band,#cal-dlg{color-scheme:light;--bg:#ffffff;--ink:#1f2328;--sub:#5f6470;--line:#e3e5ea;--soft:#f6f5fa;--card:#ffffff;--acc:#5b4b8a;--ok:#22704f;--okbg:#e5f3ec;--hotbg:#fdece4;color:var(--ink)}
 *{box-sizing:border-box;min-width:0}
 html{scroll-behavior:smooth;scroll-padding-top:76px}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 'Noto Sans KR',system-ui,sans-serif;overflow-x:clip;word-break:keep-all}
@@ -276,7 +278,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);ba
 </div></section>
 <style>
 .brd-band .wrap{max-width:1480px}
-.brd-full{font-size:14px;font-weight:700;color:var(--acc);text-decoration:none;white-space:nowrap;padding:8px 14px;border:1px solid var(--line);border-radius:10px;background:#fff}
+.brd-full{font-size:14px;font-weight:700;color:var(--acc);text-decoration:none;white-space:nowrap;padding:8px 14px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
 .brd-full:hover{border-color:var(--acc)}
 .brd-frame{margin-top:18px;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:#fff;box-shadow:0 1px 2px rgb(0 0 0/.04)}
 .brd-frame iframe{display:block;width:100%;height:min(86vh,980px);min-height:620px;border:0}
