@@ -170,7 +170,9 @@ button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);ba
 .cf-open{align-self:flex-start;border:1px dashed #cfc4ea;background:#fff;color:var(--acc);font-weight:700;border-radius:10px;padding:10px 16px;min-height:44px;cursor:pointer;font-size:15px}
 #cal-form[hidden]{display:none}
 #cf-delg{border:1px solid #f1c9bd;background:#fff;color:#b4533a;border-radius:10px;padding:8px 14px;min-height:44px;cursor:pointer}
+.lvl.wide li{grid-template-columns:auto minmax(0,1fr) auto}.lvl.wide .lv-n{white-space:nowrap;min-width:112px}
 @media(max-width:480px){.lvl li{grid-template-columns:44px minmax(0,1fr)}.lv-a{grid-column:1/-1;justify-content:flex-end}}
+@media(max-width:480px){.lvl.wide li{grid-template-columns:auto minmax(0,1fr)}}
 .ce .tw{white-space:nowrap;font-style:normal;font-size:10px;font-weight:700;background:#fff;border-radius:4px;padding:0 3px;margin-right:3px;color:var(--c)}
 .dr-box{margin-top:26px}.dr-box>summary{cursor:pointer;font-weight:700;font-size:16px;list-style:none;display:inline-flex;align-items:center;gap:10px;padding:10px 16px;border-radius:12px;background:#fff;border:1px solid #e3dccd;min-height:44px}.dr-box>summary::-webkit-details-marker{display:none}.dr-box>summary::after{content:"＋";color:var(--acc)}.dr-box[open]>summary::after{content:"－"}.dr-box>summary small{font-weight:500;color:var(--sub);font-size:13.5px}
 .drafts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:16px}
@@ -631,7 +633,7 @@ setInterval(load, 120000);
 </script>
 
 <script src="tt.js?v=20261215c"></script>
-<script src="cal.js?v=20261215d"></script>
+<script src="cal.js?v=20261215e"></script>
 <script>
 {
 const URL0 = 'https://script.google.com/macros/s/AKfycbwqj7bigiiDZiHZFPHU-y6auf8iA6__tobku2qa16cBLJ2dVegI1LcIrt9qLpU2WPIFTA/exec';

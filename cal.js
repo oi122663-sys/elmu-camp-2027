@@ -40,14 +40,25 @@
   }
   const dayEvents = s => EV.filter(e => e.d === s && vis(e)).sort(byTime);
 
-  // 같은 날 '그룹 청음 · 반' 일정이 여럿이면 한 줄로: 그룹 청음 초급·중급·고급·입시
+  const isEar = e => e.k === '청음' && /^그룹 청음/.test(e.t);
+  const tRank = w => { const i = TARGETS.indexOf(w || '전체'); return i < 0 ? 9 : i; };
+  // 같은 날 '그룹 청음 · 반' 일정이 여럿이면 한 줄로, 같은 제목인데 대상만 다른 일정도 한 줄로
   function collapse(evs) {
-    const ear = evs.filter(e => e.k === '청음' && /^그룹 청음/.test(e.t)).sort((x, y) => lvRank(x.t) - lvRank(y.t));
-    if (ear.length < 2) return evs;
-    const lv = ear.map(e => e.t.replace(/^그룹 청음\s*[·:\-]?\s*/, '').trim()).filter(Boolean);
-    const one = { k: '청음', lv, t: '그룹 청음 ' + lv.join('·'), s: ear.every(e => e.s && e.s === ear[0].s) ? ear[0].s : '', w: ear.every(e => e.w === ear[0].w) ? ear[0].w : '' };
-    const out = []; let put = false;
-    for (const e of evs) { if (ear.includes(e)) { if (!put) { out.push(one); put = true; } } else out.push(e); }
+    const ear = evs.filter(isEar).sort((x, y) => lvRank(x.t) - lvRank(y.t));
+    const out = [], seen = new Set();
+    for (const e of evs) {
+      if (isEar(e)) {
+        if (ear.length < 2) { out.push(e); continue; }
+        if (seen.has('ear')) continue; seen.add('ear');
+        const lv = ear.map(x => x.t.replace(/^그룹 청음\s*[·:\-]?\s*/, '').trim()).filter(Boolean);
+        out.push({ k: '청음', lv, t: '그룹 청음', s: ear.every(x => x.s && x.s === ear[0].s) ? ear[0].s : '', w: ear.every(x => x.w === ear[0].w) ? ear[0].w : '' });
+        continue;
+      }
+      const key = e.k + '|' + e.t, same = evs.filter(x => !isEar(x) && x.k + '|' + x.t === key);
+      if (same.length < 2) { out.push(e); continue; }
+      if (seen.has(key)) continue; seen.add(key);
+      out.push({ k: e.k, t: e.t, s: same.every(x => x.s && x.s === same[0].s) ? same[0].s : '', w: same.every(x => x.w === same[0].w) ? same[0].w : '' });
+    }
     return out;
   }
   function renderTg() {
@@ -87,21 +98,32 @@
     if (!dlg.open) dlg.showModal();
     setTimeout(() => (has ? $('#cf-open') : $('#cf-t')).focus(), 50);
   }
-  const isEar = e => e.k === '청음' && /^그룹 청음/.test(e.t);
   function fillList() {
     const all = EV.filter(e => e.d === cur).sort(byTime);
-    const ear = all.filter(isEar).sort((x, y) => lvRank(x.t) - lvRank(y.t)), evs = all.filter(e => !isEar(e));
-    const [ec, eb] = KINDS['청음'];
-    const same = ear.length > 1 && ear.every(e => e.m === ear[0].m) ? ear[0].m : '';
-    const earHtml = ear.length ? `<li class="grp" style="--c:${ec};--b:${eb}"><div class="li-main"><span class="li-t">그룹 청음</span><span class="li-m">${ear.length}개 반${same ? ' · ' + esc(same) : ''}</span>
-<ul class="lvl">${ear.map(e => `<li><span class="lv-n">${esc(e.t.replace(/^그룹 청음\s*[·:\-]?\s*/, '') || e.t)}</span><span class="lv-d">${e.s ? `<b>${short(e.s)}${e.e ? '–' + short(e.e) : ''}</b>` : '<span class="mute">시간 미정</span>'}${e.w && e.w !== '전체' ? ` · ${esc(e.w)}` : ''}${e.m && !same ? ` · ${esc(e.m)}` : ''}</span><span class="lv-a"><button type="button" data-edit="${esc(e.id)}">고치기</button><button type="button" data-del="${esc(e.id)}">지우기</button></span></li>`).join('')}</ul></div></li>` : '';
-    $('#cal-list').innerHTML = (ear.length || evs.length) ? earHtml + evs.map(e => {
+    const row = (label, e, showW, memo) => `<li><span class="lv-n">${esc(label)}</span><span class="lv-d">${e.s ? `<b>${short(e.s)}${e.e ? '–' + short(e.e) : ''}</b>` : '<span class="mute">시간 미정</span>'}${showW && e.w && e.w !== '전체' ? ` · ${esc(e.w)}` : ''}${memo && e.m ? ` · ${esc(e.m)}` : ''}</span><span class="lv-a"><button type="button" data-edit="${esc(e.id)}">고치기</button><button type="button" data-del="${esc(e.id)}">지우기</button></span></li>`;
+    const block = (title, k, items, unit, label, showW, wide) => {
+      const [c, b] = KINDS[k] || KINDS['기타'];
+      const same = items.every(e => e.m === items[0].m) ? items[0].m : '';
+      return `<li class="grp" style="--c:${c};--b:${b}"><div class="li-main"><span class="li-t">${esc(title)}</span><span class="li-m">${items.length}${unit}${same ? ' · ' + esc(same) : ''}</span>
+<ul class="lvl${wide ? ' wide' : ''}">${items.map(e => row(label(e), e, showW, !same)).join('')}</ul></div></li>`;
+    };
+    const single = e => {
       const [c, b] = KINDS[e.k] || KINDS['기타'];
       const n = e.g ? EV.filter(x => x.g === e.g).length : 0;
       return `<li style="--c:${c};--b:${b}"><div class="li-main"><span class="li-t">${e.s ? `<b>${short(e.s)}${e.e ? '–' + short(e.e) : ''}</b> ` : ''}${esc(e.t)}</span>
 <span class="li-m">${esc(e.k || '기타')} · ${esc(e.w || '전체')}${n > 1 ? ` · 같은 묶음 ${n}개` : ''}${e.by ? ` · ${esc(e.by)}` : ''}</span>${e.m ? `<span class="li-memo">${esc(e.m)}</span>` : ''}</div>
 <div class="li-act"><button type="button" data-edit="${esc(e.id)}">고치기</button><button type="button" data-del="${esc(e.id)}">지우기</button></div></li>`;
-    }).join('') : '<li class="empty">아직 일정이 없어요. 아래에서 넣어 주세요.</li>';
+    };
+    const ear = all.filter(isEar).sort((x, y) => lvRank(x.t) - lvRank(y.t));
+    let html = ear.length > 1 ? block('그룹 청음', '청음', ear, '개 반', e => e.t.replace(/^그룹 청음\s*[·:\-]?\s*/, '') || e.t, true) : ear.map(single).join('');
+    const seen = new Set();
+    for (const e of all.filter(x => !isEar(x))) {
+      const key = e.k + '|' + e.t;
+      if (seen.has(key)) continue; seen.add(key);
+      const same = all.filter(x => !isEar(x) && x.k + '|' + x.t === key).sort((x, y) => tRank(x.w) - tRank(y.w) || (x.s || '').localeCompare(y.s || ''));
+      html += same.length > 1 ? block(e.t, e.k, same, '개 반', x => x.w || '전체', false, true) : single(e);
+    }
+    $('#cal-list').innerHTML = html || '<li class="empty">아직 일정이 없어요. 아래에서 넣어 주세요.</li>';
   }
   function showForm(on) { $('#cal-form').hidden = !on; $('#cf-open').hidden = on; }
   function resetForm() {
