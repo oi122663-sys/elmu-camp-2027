@@ -41,7 +41,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);ba
 </style>
 <nav class="nav" aria-label="사이트 메뉴"><div class="wrap">
 <span class="brand">엘뮤 · 2027 겨울 캠프 준비</span>
-<div class="links"><a href="#overview">개요</a><a href="#calendar">캘린더</a><a href="#decisions">결정</a><a href="#programs">2027 프로그램</a><a href="#opinions">의견</a><a href="#mine">내 시간표</a><a href="#history">지난 두 해</a><a href="#works">작업물</a><a href="tool.html">시간표 만들기</a></div>
+<div class="links"><a href="#overview">개요</a><a href="#calendar">캘린더</a><a href="#decisions">결정</a><a href="#programs">2027 프로그램</a><a href="#opinions">의견</a><a href="#mine">내 시간표</a><a href="#curri">2026 커리큘럼</a><a href="#history">지난 두 해</a><a href="#works">작업물</a><a href="tool.html">시간표 만들기</a></div>
 <span class="src" id="src">불러오는 중…</span>
 </div></nav>
 
@@ -306,6 +306,77 @@ button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);ba
 </div>
 </div></section>
 
+<style>
+.cu-legend{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:20px}
+@media(max-width:760px){.cu-legend{grid-template-columns:1fr}}
+.cu-legend div{background:var(--card);border-radius:14px;padding:14px 18px;border:1px solid var(--line);font-size:14.5px;line-height:1.7}
+.cu-legend b{display:block;font-size:13px;color:var(--sub);margin-bottom:2px}
+.cu-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:16px;align-items:start}
+@media(max-width:860px){.cu-grid{grid-template-columns:1fr}}
+.cu{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px 22px;border-top:4px solid var(--k);display:flex;flex-direction:column;gap:10px}
+.cu.wide{grid-column:1/-1}
+.cu h3{font-size:19px;margin:0;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.cu h3 small{font-size:13.5px;font-weight:500;color:var(--sub)}
+.cu p{margin:0;font-size:14.5px;color:var(--sub);line-height:1.65}
+.cu-t{width:100%;border-collapse:collapse;font-size:14.5px}
+.cu-t th{text-align:left;font-size:12.5px;color:var(--sub);font-weight:700;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+.cu-t td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top;line-height:1.55}
+.cu-t tr:last-child td{border-bottom:0}
+.cu-t td:first-child{font-weight:700;white-space:nowrap}
+.cu-t .tm{font-family:'Outfit',sans-serif;white-space:nowrap}
+@media(max-width:620px){.cu-t th:nth-child(4),.cu-t td:nth-child(4){display:none}.cu-t{font-size:13.5px}}
+.cu-kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;font-size:14.5px;margin:0}
+.cu-kv dt{font-weight:700;color:var(--k);white-space:nowrap}.cu-kv dd{margin:0}
+.cu-line{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.cu-line li{display:grid;grid-template-columns:110px minmax(0,1fr);gap:14px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14.5px}
+.cu-line li:last-child{border-bottom:0}
+.cu-line .d{font-weight:700;font-family:'Outfit','Noto Sans KR',sans-serif}
+.cu-line .m{color:var(--sub);font-size:13.5px}
+.cu-foot{margin:16px 0 0;font-size:13.5px;color:var(--sub);line-height:1.7}
+</style>
+<section id="curri" class="band alt"><div class="wrap">
+<div class="shead"><div><h2>2026 커리큘럼</h2><p>2026년 1월(1/5–1/30, 4주)과 2월(2/2–2/27 중 15일, 설 주 휴강)에 실제로 한 수업이에요. 「엘뮤 작곡 캠프_26년 1,2월」 시트의 일정표와 학생 안내를 옮겼어요. 회차별 진도는 시트에 없어서 넣지 못했어요.</p></div></div>
+<div class="cu-legend">
+<div><b>1월 일정표에 적힌 갈래</b>음악사 · 악기론 · 청음 집중 훈련(그룹 1·2·3, 개인) · 피아노 · 개별 과제 · 코랄 특강</div>
+<div><b>2월 일정표에 적힌 갈래</b>화성 특강 · 사보 특강 · 음악 분석 · 청음 집중 훈련(그룹 1·2·3, 개인) · 피아노 · 개별 과제</div>
+</div>
+<div class="cu-grid">
+<div class="cu wide" style="--k:#5B4B8A"><h3>그룹 청음 <small>매일 · 수준별 4반 · 인원은 명단 기준</small></h3>
+<table class="cu-t"><thead><tr><th>반</th><th>내용</th><th>1월 시간</th><th>2월 시간</th><th>인원 1월 / 2월</th></tr></thead><tbody>
+<tr><td>초급 개별</td><td>초급 청음 + 시창</td><td class="tm">12:00–12:30</td><td class="tm">10:30</td><td>1 / 1</td></tr>
+<tr><td>1그룹 중급</td><td>초급~중급, 실용청음 1권 수준</td><td class="tm">10:30–11:30</td><td class="tm">2:00–3:00</td><td>7 / 4</td></tr>
+<tr><td>2그룹 고급</td><td>단성 · 2성 · 4성</td><td class="tm">2:00–3:00</td><td class="tm">3:00–4:00</td><td>13 / 10</td></tr>
+<tr><td>3그룹 서울대</td><td>서울대 스타일 청음</td><td class="tm">3:00–4:00</td><td class="tm">1:15–2:00</td><td>9 / 4</td></tr>
+</tbody></table>
+<p>오선지는 청음 시간에 나눠 주고, 학생은 그룹별 카톡방에 올라온 정답으로 직접 채점했어요. 반은 선생님 판단이나 학생 요청으로 바꿀 수 있고, 고급과 서울대 두 수업을 함께 들을 수도 있었어요.</p></div>
+<div class="cu" style="--k:#3D6CC0"><h3>피아노 연습 <small>매일 · 5층</small></h3>
+<dl class="cu-kv"><dt>시간</dt><dd><span class="num">9:30 · 10:30 · 11:30 · 2:00 · 3:00</span>, 한 타임 1시간</dd><dt>선생님</dt><dd>김진우 · 김리산</dd><dt>배정</dt><dd>오전 세 타임은 고3·고2, 오후 두 타임은 중급반과 저학년 위주. 1월엔 고3·고2 5명이 오전 세 타임을 연달아 했어요.</dd></dl></div>
+<div class="cu" style="--k:#B5651D"><h3>저녁 화성반 <small>월·금 6:00–8:00 · 임창민 선생님</small></h3>
+<dl class="cu-kv"><dt>1월</dt><dd>코랄 특강 (월·금) · 13명, 캠프생 9명과 명단 밖 4명</dd><dt>2월</dt><dd>코랄화성 (월) · 낭만화성 (금) · 7명</dd></dl></div>
+<div class="cu" style="--k:#2E8A74"><h3>분석 특강 <small>2월 · 매주 목요일 오전</small></h3>
+<dl class="cu-kv"><dt>1그룹</dt><dd><span class="num">10:30–11:30</span> · 13명</dd><dt>2그룹</dt><dd><span class="num">11:30–12:30</span> · 5명</dd></dl>
+<p>강사는 시트에 적혀 있지 않아요.</p></div>
+<div class="cu" style="--k:#B4533A"><h3>한 번씩 한 특강 <small>6회</small></h3>
+<ul class="cu-line">
+<li><span class="d">1/13 (화)</span><span>사보 특강 <span class="num">2:00–4:00</span><br><span class="m">박채혁 선생님 · 8명</span></span></li>
+<li><span class="d">1/14 (수)</span><span>음악 이론<br><span class="m">강가영 선생님 · 10명</span></span></li>
+<li><span class="d">1/21 (수)</span><span>악기론 (비올라) <span class="num">2:30–4:00</span><br><span class="m">김재영 선생님 · 전체</span></span></li>
+<li><span class="d">1/28 (수)</span><span>음악사<br><span class="m">전민재 선생님 · 전체</span></span></li>
+<li><span class="d">2/10 (화)</span><span>사보 특강 <span class="num">10:30–12:30</span><br><span class="m">4명</span></span></li>
+<li><span class="d">2/24 (화)</span><span>시벨리우스 특강<br><span class="m">일정표에만 있어요</span></span></li>
+</ul></div>
+<div class="cu wide" style="--k:#6B7280"><h3>개인별 과제 <small>1월 · 캠프 카톡방에 제출 · 수준별</small></h3>
+<table class="cu-t"><thead><tr><th>과제</th><th>방법</th><th>언제</th><th>인원</th></tr></thead><tbody>
+<tr><td>음형 사보</td><td>8마디 정도, 1시간을 넘지 않게</td><td>매일</td><td>8명</td></tr>
+<tr><td>코랄</td><td>소프라노를 받아 풀기 → 정답 확인 → 암기한 뒤 녹음해서 올리기</td><td>화·금</td><td>9명</td></tr>
+<tr><td>샬랑</td><td>지정 문제의 소프라노 1개 + 베이스 1개로 외성 채우기 → 다음 날 답지와 비교 → 내성까지 채워 사진과 피아노 녹음</td><td>화·금</td><td>5명</td></tr>
+<tr><td>낭만화성</td><td>서울대·예종 화성 문제를 이틀에 1개씩 올리고, 선생님이 이튿날 피드백</td><td>화·금</td><td>2명</td></tr>
+<tr><td>기초 이론</td><td>이론 문제를 하나씩 풀고 선생님이 검사</td><td>매일</td><td>1명</td></tr>
+</tbody></table>
+<p>1월 안내 메모: “피드백은 없어도 되지만 매일 올리게 하기.” 2월은 일정표 범례에 ‘개별 과제’만 있고 배정 기록은 없어요.</p></div>
+</div>
+<p class="cu-foot">일정표 안내 문구: 4회 이상 지각하면 캠프 참가가 어려워요 · 질병·가족행사로 인한 결석은 부모님이 직접 연락하신 경우에만 인정해요 · 특강 일정과 내용은 바뀔 수 있어요.</p>
+</div></section>
 <style>
 .base5{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;margin-top:20px}
 .b5{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px}.b5 b{display:block;font-size:17px}.b5 span{display:block;font-size:14px;color:var(--sub);margin-top:4px}
