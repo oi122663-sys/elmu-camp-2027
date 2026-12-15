@@ -76,8 +76,9 @@
         if (d.getDay() === 1) { const wk = [...Array(7)].map((_, i) => { const x = new Date(d); x.setDate(x.getDate() + i); return iso(x); }); thin = !wk.some(x => isCamp(x) || dayEvents(x).length); }
         if (!inm) { cells += `<span class="cd out${we ? ' we' : ''}${thin ? ' thin' : ''}"></span>`; continue; }
         const evs = dayEvents(s), camp = isCamp(s), hol = HOLI[s];
-        const shown = collapse(evs);
-        const chips = shown.slice(0, 3).map(e => { const [c, b] = KINDS[e.k] || KINDS['기타']; const tw = VT === '전체' && e.w && e.w !== '전체' ? `<i class="tw">${esc(TSHORT[e.w] || e.w)}</i>` : ''; if (e.lv) return `<span class="ce" style="--c:${c};--b:${b}">${tw}${e.s ? `<b>${short(e.s)}</b> ` : ''}그룹 청음</span>`; return `<span class="ce" style="--c:${c};--b:${b}">${tw}${e.s ? `<b>${short(e.s)}</b> ` : ''}${esc(e.t)}</span>`; }).join('') + (shown.length > 3 ? `<span class="more">+${shown.length - 3}</span>` : '');
+        const BIG = ['행사·시험', '쉬는 날·공지'];
+        const shown = collapse(evs).sort((x, y) => BIG.includes(y.k) - BIG.includes(x.k));
+        const chips = shown.slice(0, 3).map(e => { const [c, b] = KINDS[e.k] || KINDS['기타']; const tw = VT === '전체' && e.w && e.w !== '전체' ? `<i class="tw">${esc(TSHORT[e.w] || e.w)}</i>` : ''; if (e.lv) return `<span class="ce" style="--c:${c};--b:${b}">${tw}${e.s ? `<b>${short(e.s)}</b> ` : ''}그룹 청음</span>`; return `<span class="ce${BIG.includes(e.k) ? ' big' : ''}" style="--c:${c};--b:${b}">${tw}${e.s ? `<b>${short(e.s)}</b> ` : ''}${esc(e.t)}</span>`; }).join('') + (shown.length > 3 ? `<span class="more">+${shown.length - 3}</span>` : '');
         cells += `<button type="button" class="cd${camp ? ' camp' : ''}${we ? ' we' : ''}${hol ? ' hol' : ''}${thin ? ' thin' : ''}" data-d="${s}" aria-label="${m}월 ${d.getDate()}일 ${WD[(d.getDay() + 6) % 7]}요일${hol ? ', ' + hol : ''}${camp ? ', 캠프' : ''}, 일정 ${evs.length}개"><span class="n">${d.getDate()}</span>${hol ? `<span class="ht">${hol}</span>` : ''}<span class="evs">${chips}</span></button>`;
       }
       return `<div class="cal-m"><div class="cal-mh"><div><span class="mn">${m}월</span><span class="en">${en}</span></div><span class="note">${note}</span></div>
