@@ -55,7 +55,8 @@ button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);ba
 .tl{margin-top:clamp(28px,4vw,40px)}
 .axis{position:relative;height:22px;font-size:13px;color:#c9c2e6}.axis span{position:absolute;transform:translateX(-50%);white-space:nowrap}
 .track{position:relative;height:80px;border-radius:14px;background:#3a3060}
-.blk{position:absolute;top:10px;bottom:10px;border-radius:10px;background:#e9e4fb;color:#2a2148;padding:8px 12px;display:flex;flex-direction:column;justify-content:center;overflow:hidden}
+.blk{position:absolute;top:10px;bottom:10px;border-radius:10px;background:#e9e4fb;color:#2a2148;padding:8px 12px;display:flex;flex-direction:column;justify-content:center;overflow:hidden;white-space:nowrap}
+@media(max-width:560px){.blk{padding:6px 7px}.blk b{font-size:12.5px}.blk .lng{display:none}}
 .blk b{font-size:15px}.blk span{font-size:13px;color:#4a3f78;white-space:nowrap}
 .hol{position:absolute;top:4px;bottom:4px;background:#2a2148;border-radius:4px}
 .now{position:absolute;top:-8px;bottom:-8px;width:3px;background:var(--hot);border-radius:2px}
@@ -77,18 +78,18 @@ button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);ba
 </div>
 <div class="dday">
 <div><b id="dd">D-21</b><span>1월 캠프 개강까지</span></div>
-<div><b>38<small style="font-size:.5em">일</small></b><span>수업일 · 1월 20 + 2월 18</span></div>
+<div><b>30<small style="font-size:.5em">일</small></b><span>수업일 · 1월 20 + 2월 10</span></div>
 </div>
 </div>
 <div class="tl" aria-label="캠프 기간 타임라인">
 <div class="axis"><span style="left:0;transform:none">12월</span><span style="left:23.4%">1월</span><span style="left:63.6%">2월</span><span style="left:100%;transform:translateX(-100%)">3월</span></div>
 <div class="track">
-<div class="blk" style="left:27.3%;width:33.8%"><b>1월 캠프 · 4주</b><span class="num">1.4 월 – 1.29 금</span></div>
-<div class="blk" style="left:63.6%;width:33.8%"><b>2월 캠프 · 4주</b><span class="num">2.1 월 – 2.26 금</span></div>
-<div class="hol" style="left:72.7%;width:2.6%" title="설 연휴 2.8–2.9 휴강"></div>
+<div class="blk" style="left:27.3%;width:33.8%"><b>1월<span class="lng"> 캠프</span> · 4주</b><span class="num">1.4 월 – 1.29 금</span></div>
+<div class="blk" style="left:81.8%;width:15.6%"><b>2월<span class="lng"> 캠프</span> · 2주</b><span class="num">2.15 월 – 2.26 금</span></div>
+<div class="hol" style="left:70.1%;width:5.2%" title="설 연휴 2.6–2.9"></div>
 <div class="now" id="now" style="left:0"><i>오늘</i></div>
 </div>
-<div class="hnote">설 연휴 2.8(월)–2.9(화)는 휴강 · 2월 둘째 주의 어두운 틈</div>
+<div class="hnote">설 연휴 2.6(토)–2.9(화) · 어두운 틈 · 2월 캠프는 연휴가 끝난 뒤 2.15부터 2주</div>
 </div>
 </div></header>
 <section class="band"><div class="wrap">
