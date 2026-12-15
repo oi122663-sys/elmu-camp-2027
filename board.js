@@ -202,7 +202,7 @@
     }
     if (!pendEmpty() && ok) { clearTimeout(flushT); flushT = setTimeout(flush, 300); }
   }
-  const BUILD = '20261215e';
+  const BUILD = '20261216a';
   let buildAt = 0;
   async function checkBuild() {
     if (Date.now() - buildAt < 60000) return;
@@ -595,7 +595,7 @@ ${!name ? `<div class="empty-wk">${kind === 'st' ? '[학생·설정]에서 학�
     $('#au-mode').innerHTML = [['slot', '피아노 타임에만'], ['range', '시간 범위 안 아무 때나']].map(([k, t]) => `<button type="button" class="chip" data-am="${k}" aria-pressed="${A.mode === k}">${t}</button>`).join('');
     $('#au-slots-w').hidden = A.mode !== 'slot'; $('#au-range-w').hidden = A.mode !== 'range';
     $('#au-slots').innerHTML = sl.map((x, i) => `<button type="button" class="chip" data-as="${x[0]}-${x[1]}" aria-pressed="${A.slots.has(x[0] + '-' + x[1])}">${slotTxt(x, i)}</button>`).join('') || '<span class="note" style="margin:0">피아노 타임이 없어요.</span>';
-    $('#au-n').innerHTML = [1, 2].map(n => `<button type="button" class="chip" data-an="${n}" aria-pressed="${A.n === n}">${n}번</button>`).join('');
+    $('#au-n').innerHTML = [1, 2, 3].map(n => `<button type="button" class="chip" data-an="${n}" aria-pressed="${A.n === n}">${n}번</button>`).join('');
     const rooms = people('rm');
     $('#au-rm').innerHTML = (rooms.length ? byFloor(rooms).map(([f, list]) => `<div class="stg">${esc(f)} <button type="button" class="chip" style="min-height:26px;font-size:12px;padding:0 8px;margin-left:6px" data-arf="${esc(f)}">${list.every(r => A.rooms.has(r)) ? '모두 빼기' : '모두 고르기'}</button>${list.some(isGrand) ? ` <button type="button" class="chip" style="min-height:26px;font-size:12px;padding:0 8px" data-arg="${esc(f)}">그랜드방 ${list.filter(isGrand).every(r => A.rooms.has(r)) ? '빼기' : '넣기'}</button>` : ''}</div>` + list.map(r => `<button type="button" class="chip" data-ar="${esc(r)}" aria-pressed="${A.rooms.has(r)}">${esc(r)}${isGrand(r) ? ' <small>그랜드</small>' : ''}</button>`).join('')).join('') + `<div class="note" style="width:100%;margin:6px 0 0">${A.rooms.size}곳 골랐어요 · 한 타임에 최대 ${A.rooms.size}명</div>` : '') || '<span class="note" style="margin:0">[학생·설정] → 선생님·강의실에서 피아노실을 먼저 넣어 주세요.</span>';
     $('#au-t').innerHTML = ['모두', ...TG].map(t => `<button type="button" class="chip" data-at="${esc(t)}" aria-pressed="${A.t === t}">${t === '모두' ? '학생 모두' : esc(t)}</button>`).join('');
@@ -642,8 +642,10 @@ ${!name ? `<div class="empty-wk">${kind === 'st' ? '[학생·설정]에서 학�
             if (!free.length) continue;
             const load = day.filter(l => isP(l) && l.s < e && t < l.e).length;
             const gap = mine.length ? Math.min(...mine.map(l => Math.max(0, l.s - e, t - l.e))) : (t - tries[0][0]);
-            const score = load * 60 + gap / 10 + (mine.some(l => isP(l) && Math.max(l.s - e, t - l.e) < 30) ? 40 : 0);
-            if (!best || score < best.score) best = { t, e, score, room: free.sort((a, b) => (roomUse[a] || 0) - (roomUse[b] || 0))[0] };
+            const near = mine.some(l => isP(l) && Math.max(l.s - e, t - l.e) < 30);
+            const score = load * 60 + gap / 10 + (o.consec ? (near ? -30 : 0) : (near ? 40 : 0));
+            const same = mine.filter(l => isP(l) && (l.e === t || l.s === e)).map(l => l.rm).find(r => free.includes(r));
+            if (!best || score < best.score) best = { t, e, score, room: same || free.sort((a, b) => (roomUse[a] || 0) - (roomUse[b] || 0))[0] };
           }
           if (!best) { miss.push(`${DAYS[d]} ${st.n}`); break; }
           roomUse[best.room] = (roomUse[best.room] || 0) + 1;
@@ -654,6 +656,20 @@ ${!name ? `<div class="empty-wk">${kind === 'st' ? '[학생·설정]에서 학�
     }
     return { add, miss, del };
   }
+  // 작년(2026)처럼: 예비고3·N수생은 오전 세 타임 연달아, 초등~고2는 오후 두 타임
+  function fillLikeLastYear() {
+    const sl = SL(), am = sl.filter(x => x[0] < 750), pm = sl.filter(x => x[0] >= 780);
+    const base = { c: V.camp, days: A.days, len: 60, rooms: A.rooms, s: 0, e: 1440, consec: true, redo: $('#au-redo').checked };
+    const r1 = autoFill({ ...base, t: TG[0], slots: am, n: am.length });
+    S.lessons.push(...r1.add);
+    const r2 = autoFill({ ...base, t: TG[1], slots: pm, n: pm.length });
+    const add1 = new Set(r1.add.map(l => l.id)); S.lessons = S.lessons.filter(l => !add1.has(l.id));
+    const add = [...r1.add, ...r2.add], del = [...r1.del, ...r2.del], miss = [...r1.miss, ...r2.miss];
+    if (!add.length && !del.length) { $('#au-msg').textContent = miss.length ? `넣을 자리가 없어요: ${miss.slice(0, 6).join(', ')}` : '이미 모두 채워져 있어요.'; return; }
+    $('#au').close();
+    apply({ up: add, del }, `작년처럼 피아노 연습 ${add.length}개를 넣었어요 (예비고3·N수생 오전 ${r1.add.length} · 초등~고2 오후 ${r2.add.length})${miss.length ? ` · 다른 수업과 겹쳐 비운 곳 ${miss.length}건` : ''}`);
+  }
+  $('#au').addEventListener('click', e => { if (e.target.closest('#au-last')) fillLikeLastYear(); });
   $('#au-form').addEventListener('submit', e => {
     e.preventDefault();
     const s = parseT($('#au-s').value), en = parseT($('#au-e').value);
