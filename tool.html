@@ -226,10 +226,10 @@ const DEFAULT = () => ({
     { name: '박채혁', roles: ['특강'], days: [0, 1, 0, 0, 0], am: 1, pm: 1, eve: 0 },
   ],
   groups: [
-    { name: '기초', keys: '기초, 초급, 개별', slot: '', teacher: '' },
+    { name: '초급', keys: '초급, 기초, 개별', slot: '', teacher: '' },
     { name: '중급', keys: '중급, 1권', slot: '', teacher: '' },
     { name: '고급', keys: '고급', slot: '', teacher: '' },
-    { name: '서울대', keys: '서울대', slot: '', teacher: '이재윤' },
+    { name: '입시', keys: '입시, 서울대, 예종, 연대, 이대', slot: '', teacher: '' },
   ],
   specials: [
     { name: '저녁 화성 정기반', teacher: '임창민', mode: 'weekly', weekdays: '월, 금', count: 1, hours: 2, period: '저녁', start: '18:00', target: '저녁반', dates: '' },
@@ -238,7 +238,7 @@ const DEFAULT = () => ({
     { name: '음악사 특강', teacher: '', mode: 'count', weekdays: '수', count: 1, hours: 1.5, period: '오후', start: '14:30', target: '전체', dates: '' },
   ],
   rules: [
-    { grade: '고3', slots: 3, period: '오전', consec: true },
+    { grade: '예비고3, N수, 재수, 고3', slots: 3, period: '오전', consec: true },
     { grade: '고2', slots: 2, period: '오전', consec: true },
     { grade: '고1', slots: 2, period: '아무때', consec: false },
     { grade: '그 밖', slots: 2, period: '오후', consec: false },
