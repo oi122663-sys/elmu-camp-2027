@@ -24,7 +24,8 @@
   const HEX = { blue: ['#378add', '#e3eefc', '#0c447c'], pink: ['#d4537e', '#fce6ee', '#82193f'], teal: ['#1d9e75', '#dff4ec', '#085041'], amber: ['#ba7517', '#fbefd9', '#633806'], purple: ['#7f77dd', '#eceafd', '#3c3489'], green: ['#639922', '#e8f3db', '#27500a'], coral: ['#d85a30', '#fbe9e2', '#712b13'], gray: ['#888780', '#efefec', '#3d3d3a'] };
   const HEXN = { blue: '파랑', pink: '분홍', teal: '청록', amber: '노랑', purple: '보라', green: '초록', coral: '주황', gray: '회색' };
   const DEF_SUB = [['그룹 청음', 'blue'], ['피아노 연습', 'pink'], ['서울대·한예종', 'coral'], ['화성', 'green'], ['특강', 'purple'], ['시창', 'amber'], ['기타', 'gray']];
-  const defCfg = () => ({ students: [], teachers: [], rooms: [], subjects: DEF_SUB.map(([n, c]) => ({ n, c })) });
+  const DEF_SLOTS = [[570, 630], [630, 690], [690, 750], [840, 900], [900, 960]];
+  const defCfg = () => ({ students: [], teachers: [], rooms: [], subjects: DEF_SUB.map(([n, c]) => ({ n, c })), slots: DEF_SLOTS.map(x => x.slice()) });
 
   const EMB = new URLSearchParams(location.search).has('embed') || window.self !== window.top;
   if (EMB) document.documentElement.classList.add('emb');
@@ -40,6 +41,9 @@
   const hhmm = m => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
   const parseT = s => { const m = /^(\d{1,2}):(\d{2})/.exec(s || ''); return m ? +m[1] * 60 + +m[2] : NaN; };
   const axLabel = h => h < 12 ? (h === 9 ? '오전 9시' : h + '시') : h === 12 ? '오후 12시' : (h - 12) + '시';
+  const SL = () => (S.cfg.slots || DEF_SLOTS).filter(x => x[0] < x[1]).slice().sort((a, b) => a[0] - b[0]);
+  const slotTxt = (x, i) => `${i + 1}타임 ${fmt(x[0])}–${fmt(x[1])}`;
+  const parseSlot = line => { const ts = (line.match(/\d{1,2}(?::\d{2})?/g) || []).map(t => { let [h, m] = t.split(':').map(Number); m = m || 0; if (h >= 1 && h <= 8) h += 12; return h * 60 + m; }); if (!ts.length) return null; return [ts[0], ts[1] > ts[0] ? ts[1] : ts[0] + 60]; };
   const durTxt = m => m >= 60 ? `${Math.floor(m / 60)}시간${m % 60 ? ' ' + (m % 60) + '분' : ''}` : m + '분';
   function campDates(c, d) {
     const [y, mo, da] = CAMPS[c].start, out = [];
@@ -136,6 +140,7 @@
     S.lessons = (r.lessons || []).filter(l => l && l.id);
     if (!keepCfg && r.cfg) S.cfg = Object.assign(defCfg(), r.cfg);
     if (!S.cfg.subjects || !S.cfg.subjects.length) S.cfg.subjects = defCfg().subjects;
+    if (!Array.isArray(S.cfg.slots)) S.cfg.slots = DEF_SLOTS.map(x => x.slice());
     reapplyPend();
   }
   async function flush() {
@@ -268,7 +273,9 @@ ${!name ? `<div class="empty-wk">${kind === 'st' ? '[학생·설정]에서 학�
   function renderMx() {
     const d = V.day, day = S.lessons.filter(l => inCamp(l) && +l.d === d);
     const hrs = []; for (let h = 9; h <= 22; h++) hrs.push(h);
-    const head = `<div class="mx-row hd"><div class="mx-n"></div><div class="mx-t">${hrs.map(h => `<span style="left:${(h - 9) / 13 * 100}%">${h === 22 ? '' : axLabel(h)}</span>`).join('')}</div></div>`;
+    const sl = SL(), pc = m => ((m - T0) / SPAN * 100).toFixed(3) + '%';
+    const band = sl.length ? 'repeating-linear-gradient(to right,var(--line) 0 1px,transparent 1px calc(100%/13)),linear-gradient(to right,' + sl.map(([a, b]) => `transparent ${pc(a)},#fdf2f6 ${pc(a)},#fdf2f6 ${pc(b)},transparent ${pc(b)}`).join(',') + ')' : '';
+    const head = `<div class="mx-row hd"><div class="mx-n"></div><div class="mx-t">${sl.map(([a, b], i) => `<em style="left:calc(${pc(a)} + 1px);width:calc(${pc(b)} - ${pc(a)} - 2px)" title="피아노 ${slotTxt([a, b], i)}">피아노 ${i + 1}</em>`).join('')}${hrs.map(h => `<span style="left:${(h - 9) / 13 * 100}%">${h === 22 ? '' : axLabel(h)}</span>`).join('')}</div></div>`;
     const row = (kind, name, lab, extra) => {
       const L = day.filter(l => match(l, kind, name)), ln = lanes(L);
       const min = L.reduce((a, l) => a + (l.e - l.s), 0), bad = kind === 'st' && CL.badSt.has(d + '|' + name);
@@ -280,7 +287,7 @@ ${!name ? `<div class="empty-wk">${kind === 'st' ? '[학생·설정]에서 학�
         const cls = n > 1 ? ` half${k + 1 > 2 ? 2 : k + 1}` : '';
         return `<div class="bar1${CL.bad.has(l.id) ? ' bad' : ''}${cls}" data-id="${esc(l.id)}" style="left:calc(${left}% + 1px);width:calc(${w}% - 2px);--a:${a};--f:${f};--t:${t}" title="${esc(title(l) + ' · ' + fmtK(l.s) + '–' + fmt(l.e) + (l.rm ? ' · ' + l.rm : '') + (l.tc ? ' · ' + l.tc : ''))}">${lbl}</div>`;
       }).join('');
-      return `<div class="mx-row"><div class="mx-n${bad ? ' bad' : ''}"><b>${esc(name)}</b>${extra || ''}<small>${min ? durTxt(min) : ''}</small></div><div class="mx-t" data-k="${kind}" data-n="${esc(name)}">${bars}</div></div>`;
+      return `<div class="mx-row"><div class="mx-n${bad ? ' bad' : ''}"><b>${esc(name)}</b>${extra || ''}<small>${min ? durTxt(min) : ''}</small></div><div class="mx-t" data-k="${kind}" data-n="${esc(name)}"${band && (kind === 'st' || /피아노|연습/.test(name)) ? ` style="background-image:${band}"` : ''}>${bars}</div></div>`;
     };
     let h = '';
     const st = sortedStudents();
@@ -401,8 +408,9 @@ ${!name ? `<div class="empty-wk">${kind === 'st' ? '[학생·설정]에서 학�
     } else {
       const pst = pre.st ? [pre.st] : [];
       const sub = pre.st ? (S.cfg.subjects.find(x => /피아노/.test(x.n)) || S.cfg.subjects[0]).n : S.cfg.subjects[0].n;
-      const s = pre.s ?? 600;
-      E = { id: null, ser: [], scope: 'one', sub, lv: '', days: new Set(pre.d || []), s, e: s + 60, tc: pre.tc || '', rm: pre.rm || '', st: new Set(pst), m: '', q: '' };
+      let s = pre.s ?? 600, e0 = null;
+      if (/피아노/.test(sub)) { const hit = SL().find(x => x[0] <= s && s < x[1]) || (pre.s == null ? SL()[0] : null); if (hit) { s = hit[0]; e0 = hit[1]; } }
+      E = { id: null, ser: [], scope: 'one', sub, lv: '', days: new Set(pre.d || []), s, e: e0 || s + 60, tc: pre.tc || '', rm: pre.rm || '', st: new Set(pst), m: '', q: '' };
     }
     $('#ed-h').textContent = l ? '수업 고치기' : '수업 추가';
     $('#ed-del').hidden = !l; $('#ed-del').textContent = '지우기'; delete $('#ed-del').dataset.arm;
@@ -427,6 +435,14 @@ ${!name ? `<div class="empty-wk">${kind === 'st' ? '[학생·설정]에서 학�
     $('#ed-d-l').innerHTML = E.id ? (E.scope === 'all' ? '요일 <small>묶음 모두를 고칠 때는 요일은 그대로예요</small>' : '요일 <small>다른 요일로 옮기려면 눌러요</small>') : '요일 <small>여러 개 고르면 요일마다 하나씩 만들어져요</small>';
     $('#ed-d').innerHTML = DAYS.map((d, i) => `<button type="button" class="chip" data-day="${i}" aria-pressed="${edDays().includes(i)}"${E.scope === 'all' ? ' disabled' : ''}>${d}</button>`).join('') + (!E.id ? `<button type="button" class="chip" data-day="all">월~금 모두</button>` : '');
     $('#ed-len').innerHTML = LENS.map(([m, t]) => `<button type="button" class="chip" data-len="${m}" aria-pressed="${E.e - E.s === m}">${t}</button>`).join('');
+    let slw = $('#ed-slots');
+    if (!slw) { slw = document.createElement('div'); slw.id = 'ed-slots'; slw.className = 'slots'; $('#ed-len').closest('.fl').appendChild(slw); }
+    const isPiano = /피아노/.test(E.sub);
+    slw.hidden = !isPiano;
+    if (isPiano) slw.innerHTML = SL().map((x, i) => {
+      const busyN = edDays().flatMap(d => S.lessons.filter(l => inCamp(l) && +l.d === d && !exclude().has(l.id) && l.s < x[1] && x[0] < l.e && (l.st || []).some(n => E.st.has(n))));
+      return `<button type="button" class="chip${busyN.length ? ' busy' : ''}" data-slot="${x[0]}-${x[1]}" aria-pressed="${E.s === x[0] && E.e === x[1]}">${i + 1}타임 ${fmt(x[0])}${busyN.length ? '<small>다른 수업</small>' : ''}</button>`;
+    }).join('');
     // 강의실
     const days = edDays();
     const rooms = people('rm');
@@ -474,6 +490,7 @@ ${!name ? `<div class="empty-wk">${kind === 'st' ? '[학생·설정]에서 학�
       else { const i = +b.dataset.day; E.days.has(i) ? E.days.delete(i) : E.days.add(i); }
     }
     else if (b.dataset.len) { E.e = E.s + +b.dataset.len; $('#ed-e').value = hhmm(E.e); }
+    else if (b.dataset.slot) { const [a, z] = b.dataset.slot.split('-').map(Number); E.s = a; E.e = z; $('#ed-s').value = hhmm(a); $('#ed-e').value = hhmm(z); }
     else if (b.dataset.rm != null) { E.rm = E.rm === b.dataset.rm ? '' : b.dataset.rm; $('#ed-rm-x').value = E.rm; }
     else if (b.dataset.st != null) { const n = b.dataset.st; E.st.has(n) ? E.st.delete(n) : E.st.add(n); }
     else if (b.dataset.q) { const [k, v] = b.dataset.q.split(/:(.*)/); S.cfg.students.filter(x => k === 'lv' ? x.lv === v : x.t === v).forEach(x => E.st.add(x.n)); }
@@ -519,7 +536,7 @@ ${!name ? `<div class="empty-wk">${kind === 'st' ? '[학생·설정]에서 학�
   $$('dialog [data-close]').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
 
   // ---------- 피아노 자동 채우기 ----------
-  const A = { days: new Set([0, 1, 2, 3, 4]), len: 60, n: 1, rooms: new Set(), t: '모두' };
+  const A = { days: new Set([0, 1, 2, 3, 4]), len: 60, n: 1, rooms: new Set(), t: '모두', mode: 'slot', slots: null };
   function openAuto() {
     const rooms = people('rm');
     if (!A.rooms.size) rooms.filter(r => /피아노|연습/.test(r)).forEach(r => A.rooms.add(r));
@@ -529,11 +546,16 @@ ${!name ? `<div class="empty-wk">${kind === 'st' ? '[학생·설정]에서 학�
   function drawAuto() {
     $('#au-d').innerHTML = DAYS.map((d, i) => `<button type="button" class="chip" data-ad="${i}" aria-pressed="${A.days.has(i)}">${d}</button>`).join('');
     $('#au-len').innerHTML = [[60, '1시간'], [90, '1시간 30분'], [120, '2시간']].map(([m, t]) => `<button type="button" class="chip" data-al="${m}" aria-pressed="${A.len === m}">${t}</button>`).join('');
+    const sl = SL();
+    if (!A.slots) A.slots = new Set(sl.map(x => x[0] + '-' + x[1]));
+    $('#au-mode').innerHTML = [['slot', '피아노 타임에만'], ['range', '시간 범위 안 아무 때나']].map(([k, t]) => `<button type="button" class="chip" data-am="${k}" aria-pressed="${A.mode === k}">${t}</button>`).join('');
+    $('#au-slots-w').hidden = A.mode !== 'slot'; $('#au-range-w').hidden = A.mode !== 'range';
+    $('#au-slots').innerHTML = sl.map((x, i) => `<button type="button" class="chip" data-as="${x[0]}-${x[1]}" aria-pressed="${A.slots.has(x[0] + '-' + x[1])}">${slotTxt(x, i)}</button>`).join('') || '<span class="note" style="margin:0">피아노 타임이 없어요.</span>';
     $('#au-n').innerHTML = [1, 2].map(n => `<button type="button" class="chip" data-an="${n}" aria-pressed="${A.n === n}">${n}번</button>`).join('');
     const rooms = people('rm');
     $('#au-rm').innerHTML = rooms.map(r => `<button type="button" class="chip" data-ar="${esc(r)}" aria-pressed="${A.rooms.has(r)}">${esc(r)}</button>`).join('') || '<span class="note" style="margin:0">[학생·설정] → 선생님·강의실에서 피아노실을 먼저 넣어 주세요.</span>';
     $('#au-t').innerHTML = ['모두', ...TG].map(t => `<button type="button" class="chip" data-at="${esc(t)}" aria-pressed="${A.t === t}">${t === '모두' ? '학생 모두' : esc(t)}</button>`).join('');
-    const ok = A.days.size && A.rooms.size && S.cfg.students.length;
+    const ok = A.days.size && A.rooms.size && S.cfg.students.length && (A.mode !== 'slot' || A.slots.size);
     $('#au-ok').disabled = !ok;
     $('#au-msg').textContent = !S.cfg.students.length ? '학생을 먼저 넣어 주세요.' : `${CAMPS[V.camp].name}에 넣어요. 그날 피아노 연습이 이미 있는 학생은 모자란 만큼만 채워요.`;
   }
@@ -544,6 +566,8 @@ ${!name ? `<div class="empty-wk">${kind === 'st' ? '[학생·설정]에서 학�
     else if (b.dataset.an) A.n = +b.dataset.an;
     else if (b.dataset.ar != null) { const r = b.dataset.ar; A.rooms.has(r) ? A.rooms.delete(r) : A.rooms.add(r); }
     else if (b.dataset.at) A.t = b.dataset.at;
+    else if (b.dataset.am) A.mode = b.dataset.am;
+    else if (b.dataset.as) { const k = b.dataset.as; A.slots.has(k) ? A.slots.delete(k) : A.slots.add(k); }
     else return;
     drawAuto();
   });
@@ -551,10 +575,13 @@ ${!name ? `<div class="empty-wk">${kind === 'st' ? '[학생·설정]에서 학�
     const pianoSub = (S.cfg.subjects.find(x => /피아노/.test(x.n)) || { n: '피아노 연습' }).n;
     const isP = l => /피아노/.test(l.sub);
     const studs = sortedStudents().filter(x => o.t === '모두' || x.t === o.t);
-    const add = [], miss = [];
+    const add = [], miss = [], del = [];
     const roomUse = {};
+    const names = new Set(studs.map(x => x.n));
+    const cands = o.slots ? o.slots.slice().sort((a, b) => a[0] - b[0]) : null;
     for (const d of [...o.days].sort()) {
-      const day = S.lessons.filter(l => +l.c === +o.c && +l.d === d);
+      let day = S.lessons.filter(l => +l.c === +o.c && +l.d === d);
+      if (o.redo) { const old = day.filter(l => isP(l) && (l.st || []).length && l.st.every(n => names.has(n))); old.forEach(l => del.push(l.id)); day = day.filter(l => !old.includes(l)); }
       const busyMin = n => day.filter(l => (l.st || []).includes(n)).reduce((a, l) => a + l.e - l.s, 0);
       const order = studs.slice().sort((a, b) => busyMin(b.n) - busyMin(a.n) || ((a.n.charCodeAt(0) * 7 + d * 13) % 11) - ((b.n.charCodeAt(0) * 7 + d * 13) % 11));
       for (const st of order) {
@@ -562,40 +589,41 @@ ${!name ? `<div class="empty-wk">${kind === 'st' ? '[학생·설정]에서 학�
         for (let k = have; k < o.n; k++) {
           let best = null;
           const mine = day.filter(l => (l.st || []).includes(st.n));
-          for (let t = o.s; t + o.len <= o.e; t += 30) {
-            const e = t + o.len;
+          const tries = cands ? cands : (() => { const r = []; for (let t = o.s; t + o.len <= o.e; t += 30) r.push([t, t + o.len]); return r; })();
+          for (const [t, e] of tries) {
             if (mine.some(l => l.s < e && t < l.e)) continue;
             const free = [...o.rooms].filter(r => !day.some(l => l.rm === r && l.s < e && t < l.e));
             if (!free.length) continue;
             const load = day.filter(l => isP(l) && l.s < e && t < l.e).length;
-            const gap = mine.length ? Math.min(...mine.map(l => Math.max(0, l.s - e, t - l.e))) : (t - o.s);
+            const gap = mine.length ? Math.min(...mine.map(l => Math.max(0, l.s - e, t - l.e))) : (t - tries[0][0]);
             const score = load * 60 + gap / 10 + (mine.some(l => isP(l) && Math.max(l.s - e, t - l.e) < 30) ? 40 : 0);
-            if (!best || score < best.score) best = { t, score, room: free.sort((a, b) => (roomUse[a] || 0) - (roomUse[b] || 0))[0] };
+            if (!best || score < best.score) best = { t, e, score, room: free.sort((a, b) => (roomUse[a] || 0) - (roomUse[b] || 0))[0] };
           }
           if (!best) { miss.push(`${DAYS[d]} ${st.n}`); break; }
           roomUse[best.room] = (roomUse[best.room] || 0) + 1;
-          const l = { id: uid() + 'p' + d, c: +o.c, d, s: best.t, e: best.t + o.len, sub: pianoSub, lv: '', tc: '', rm: best.room, st: [st.n], m: '', g: '', ...(o.ex ? { ex: 1 } : {}) };
+          const l = { id: uid() + 'p' + d, c: +o.c, d, s: best.t, e: best.e, sub: pianoSub, lv: '', tc: '', rm: best.room, st: [st.n], m: '', g: '', ...(o.ex ? { ex: 1 } : {}) };
           day.push(l); add.push(l);
         }
       }
     }
-    return { add, miss };
+    return { add, miss, del };
   }
   $('#au-form').addEventListener('submit', e => {
     e.preventDefault();
     const s = parseT($('#au-s').value), en = parseT($('#au-e').value);
-    if (!(s < en)) { $('#au-msg').textContent = '시간 범위를 확인해 주세요.'; return; }
-    const { add, miss } = autoFill({ c: V.camp, days: A.days, len: A.len, n: A.n, rooms: A.rooms, t: A.t, s, e: en });
-    if (!add.length) { $('#au-msg').textContent = miss.length ? `넣을 자리가 없어요: ${miss.slice(0, 6).join(', ')}` : '이미 모두 채워져 있어요.'; return; }
+    if (A.mode === 'range' && !(s < en)) { $('#au-msg').textContent = '시간 범위를 확인해 주세요.'; return; }
+    const slots = A.mode === 'slot' ? [...A.slots].map(k => k.split('-').map(Number)) : null;
+    const { add, miss, del } = autoFill({ c: V.camp, days: A.days, len: A.len, n: A.n, rooms: A.rooms, t: A.t, s, e: en, slots, redo: $('#au-redo').checked });
+    if (!add.length && !del.length) { $('#au-msg').textContent = miss.length ? `넣을 자리가 없어요: ${miss.slice(0, 6).join(', ')}` : '이미 모두 채워져 있어요.'; return; }
     $('#au').close();
-    apply({ up: add }, `피아노 연습 ${add.length}개를 넣었어요${miss.length ? ` · 자리가 없어 못 넣은 ${miss.length}건: ${miss.slice(0, 3).join(', ')}${miss.length > 3 ? ' …' : ''}` : ''}`);
+    apply({ up: add, del }, `피아노 연습 ${add.length}개를 넣었어요${del.length ? ` (전에 있던 ${del.length}개는 지움)` : ''}${miss.length ? ` · 자리가 없어 못 넣은 ${miss.length}건: ${miss.slice(0, 3).join(', ')}${miss.length > 3 ? ' …' : ''}` : ''}`);
   });
   $('#b-auto').addEventListener('click', openAuto);
 
   // ---------- 학생·설정 ----------
   let W = null, seTab = 'st';
   function openSet() {
-    W = { students: S.cfg.students.map(x => ({ ...x, o: x.n })), teachers: S.cfg.teachers.join('\n'), rooms: S.cfg.rooms.join('\n'), subjects: S.cfg.subjects.map(x => ({ ...x, o: x.n })), paste: false };
+    W = { students: S.cfg.students.map(x => ({ ...x, o: x.n })), teachers: S.cfg.teachers.join('\n'), rooms: S.cfg.rooms.join('\n'), slots: SL().map(x => `${hhmm(x[0])}-${hhmm(x[1])}`).join('\n'), subjects: S.cfg.subjects.map(x => ({ ...x, o: x.n })), paste: false };
     $('#se-msg').textContent = ''; drawSet(); $('#se').showModal();
   }
   function drawSet() {
@@ -610,7 +638,8 @@ ${W.paste ? `<div class="fl"><textarea id="se-paste" placeholder="한 줄에 한
     } else if (seTab === 'tr') {
       h = `<div class="row2"><div class="fl"><label for="se-tc">선생님 <span class="mute" style="font-weight:500">· 한 줄에 한 명</span></label><textarea id="se-tc" style="min-height:220px">${esc(W.teachers)}</textarea></div>
 <div class="fl"><label for="se-rm">강의실 <span class="mute" style="font-weight:500">· 한 줄에 하나</span></label><textarea id="se-rm" style="min-height:220px" placeholder="청음 1&#10;피아노 1&#10;피아노 2">${esc(W.rooms)}</textarea></div></div>
-<p class="note">이름에 ‘피아노’가 들어간 강의실은 피아노 자동 채우기에서 먼저 골라져요.</p>`;
+<p class="note">이름에 ‘피아노’가 들어간 강의실은 피아노 자동 채우기에서 먼저 골라져요.</p>
+<div class="fl"><label for="se-sl">피아노 타임 <span class="mute" style="font-weight:500">· 한 줄에 하나, 예: 9:30-10:30 / 2:00-3:00 (1~8시는 오후로 읽어요)</span></label><textarea id="se-sl" style="min-height:130px">${esc(W.slots)}</textarea></div>`;
     } else if (seTab === 'sb') {
       h = `<p class="note" style="margin-top:0">과목 이름과 색이에요. 이름에 ‘청음’이 들어가면 초급·중급·고급·입시 반을, ‘서울대’가 들어가면 예비고3·N수생·초등~고2 반을 고를 수 있어요.</p>
 ${W.subjects.map((x, i) => `<div class="subj"><input data-si="${i}" data-f="n" value="${esc(x.n)}" maxlength="20" aria-label="과목 이름"><select data-si="${i}" data-f="c" aria-label="색">${Object.keys(HEX).map(c => `<option value="${c}"${c === x.c ? ' selected' : ''}>${HEXN[c]}</option>`).join('')}</select><button type="button" data-rmsb="${i}">빼기</button></div>`).join('')}
@@ -633,6 +662,7 @@ ${W.subjects.map((x, i) => `<div class="subj"><input data-si="${i}" data-f="n" v
     else if (t.dataset.si != null) W.subjects[+t.dataset.si][t.dataset.f] = t.value;
     else if (t.id === 'se-tc') W.teachers = t.value;
     else if (t.id === 'se-rm') W.rooms = t.value;
+    else if (t.id === 'se-sl') W.slots = t.value;
   });
   $('#se').addEventListener('change', e => { const t = e.target; if (t.dataset.i != null) W.students[+t.dataset.i][t.dataset.f] = t.value; if (t.dataset.si != null) W.subjects[+t.dataset.si][t.dataset.f] = t.value; });
   $('#se').addEventListener('click', async e => {
@@ -694,6 +724,8 @@ ${W.subjects.map((x, i) => `<div class="subj"><input data-si="${i}" data-f="n" v
     S.cfg.students = W.students.filter(x => x.n.trim()).map(x => { const o = { n: x.n.trim(), t: x.t || '', lv: x.lv || '', m: (x.m || '').trim() }; if (x.ex) o.ex = 1; return o; });
     const lines = s => [...new Set(s.split(/\r?\n|,/).map(x => x.trim()).filter(Boolean))];
     S.cfg.teachers = lines(W.teachers); S.cfg.rooms = lines(W.rooms);
+    const sl = W.slots.split(/\r?\n|,/).map(parseSlot).filter(x => x && x[0] >= 360 && x[1] <= 1440).sort((a, b) => a[0] - b[0]);
+    S.cfg.slots = sl; A.slots = null;
     const subs = W.subjects.filter(x => x.n.trim()).map(x => ({ n: x.n.trim(), c: x.c || 'gray' }));
     S.cfg.subjects = subs.length ? subs : defCfg().subjects;
     const up = [];
@@ -722,19 +754,19 @@ ${W.subjects.map((x, i) => `<div class="subj"><input data-si="${i}" data-f="n" v
     const ofLv = lv => S.cfg.students.filter(x => x.ex && x.lv === lv).map(x => x.n);
     const ofT = t => S.cfg.students.filter(x => x.ex && x.t === t).map(x => x.n);
     const up = [];
-    const ear = [['초급', 600, '청음 1', '김선생'], ['중급', 610, '청음 2', '이선생'], ['고급', 780, '청음 1', '박선생'], ['입시', 790, '청음 2', '최선생']];
-    ear.forEach(([lv, s, rm, tc], i) => { const g = 'gx' + i + uid(); for (let d = 0; d < 5; d++) { const ss = d === 2 && lv === '고급' ? s + 60 : s; up.push({ id: uid() + 'e' + i + d, c, d, s: ss, e: ss + 60, sub: '그룹 청음', lv, tc, rm, st: ofLv(lv), m: '', g, ex: 1 }); } });
+    const ear = [['초급', 570, '청음 1', '김선생'], ['중급', 630, '청음 2', '이선생'], ['고급', 690, '청음 1', '박선생'], ['입시', 840, '청음 2', '최선생']];
+    ear.forEach(([lv, s, rm, tc], i) => { const g = 'gx' + i + uid(); for (let d = 0; d < 5; d++) { const ss = d === 2 && lv === '고급' ? 900 : s; up.push({ id: uid() + 'e' + i + d, c, d, s: ss, e: ss + 60, sub: '그룹 청음', lv, tc, rm, st: ofLv(lv), m: '', g, ex: 1 }); } });
     const sg = 'gs' + uid(), sg2 = 'gt' + uid();
     [0, 4].forEach(d => {
       up.push({ id: uid() + 's' + d, c, d, s: 960, e: 1080, sub: '서울대·한예종', lv: TG[0], tc: '박선생', rm: '큰 강의실', st: ofT(TG[0]), m: '', g: sg, ex: 1 });
       up.push({ id: uid() + 't' + d, c, d, s: 1110, e: 1200, sub: '서울대·한예종', lv: TG[1], tc: '이선생', rm: '큰 강의실', st: ofT(TG[1]), m: '', g: sg2, ex: 1 });
     });
     up.push({ id: uid() + 'h', c, d: 1, s: 1110, e: 1230, sub: '화성', lv: '', tc: '김선생', rm: '청음 3', st: ofT(TG[0]).slice(0, 5), m: '', g: '', ex: 1 });
+    up.push({ id: uid() + 'x', c, d: 0, s: 600, e: 660, sub: '시창', lv: '', tc: '최선생', rm: '청음 3', st: ['임도현'], m: '예시 · 일부러 겹치게', g: '', ex: 1 });
     up.forEach(l => { const i = S.lessons.findIndex(x => x.id === l.id); if (i < 0) S.lessons.push(l); });
-    const { add } = autoFill({ c, days: new Set([0, 1, 2, 3, 4]), len: 60, n: 1, rooms: new Set(EX.rooms.filter(r => /피아노/.test(r))), t: '모두', s: 600, e: 1260, ex: true });
+    const { add } = autoFill({ c, days: new Set([0, 1, 2, 3, 4]), len: 60, n: 1, rooms: new Set(EX.rooms.filter(r => /피아노/.test(r))), t: '모두', s: 600, e: 1260, slots: SL(), ex: true });
     S.lessons = S.lessons.filter(l => !up.includes(l));
     up.push(...add);
-    up.push({ id: uid() + 'x', c, d: 0, s: 630, e: 690, sub: '시창', lv: '', tc: '최선생', rm: '청음 3', st: ['임도현'], m: '예시 · 일부러 겹치게', g: '', ex: 1 });
     queue({ cfg: true });
     V.view = 'mx'; V.day = 0;
     apply({ up }, `예시 수업 ${up.length}개를 넣었어요 · 빨간 곳이 겹치는 곳이에요`);

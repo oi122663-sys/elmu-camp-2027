@@ -82,7 +82,12 @@ textarea{width:100%;min-height:110px;resize:vertical}
 .mx-t{position:relative;background-image:repeating-linear-gradient(to right,var(--line) 0 1px,transparent 1px calc(100%/13));cursor:cell}
 .mx-row.hd .mx-t{background:none;cursor:default}
 .mx-row.hd .mx-t span{position:absolute;bottom:5px;font-size:12px;color:var(--mute);transform:translateX(-50%);white-space:nowrap}
-.mx-row.hd .mx-t span:first-child{transform:none}
+.mx-row.hd .mx-t span:first-of-type{transform:none}
+.mx-row.hd{min-height:44px}
+.mx-row.hd .mx-t em{position:absolute;top:4px;height:16px;line-height:16px;font-style:normal;font-size:10.5px;font-weight:700;color:#82193f;background:#fce6ee;border-radius:4px;text-align:center;overflow:hidden;white-space:nowrap}
+.slots{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.slots .chip{min-height:32px;font-size:13px}
+.slots .chip.busy small{color:var(--red)}
 .mx-g{display:flex;align-items:baseline;gap:10px;padding:18px 0 6px;font-weight:800;font-size:15px;border-bottom:1px solid var(--line);position:sticky;left:0}
 .mx-g small{font-weight:500;color:var(--mute);font-size:13px}
 .bar1{position:absolute;top:4px;bottom:4px;border-radius:6px;background:var(--f);color:var(--t);border-left:3px solid var(--a);font-size:12px;line-height:1.2;padding:2px 6px;overflow:hidden;white-space:nowrap;cursor:pointer;touch-action:none;user-select:none;display:flex;align-items:center;gap:5px;box-shadow:0 0 0 1px #fff}
@@ -278,13 +283,16 @@ dialog::backdrop{background:rgb(17 17 17/.42)}
   <form method="dialog" id="au-form">
     <div class="dh"><h2 id="au-h">피아노 연습 자동 채우기</h2><button type="button" class="x" data-close>닫기</button></div>
     <div class="db">
-      <p class="note" style="margin-top:0">학생마다 수업이 없는 빈 시간에 피아노 연습을 넣어요. 겹치지 않게, 한 시간에 몰리지 않게 나눠요. 마음에 안 들면 바로 되돌릴 수 있어요.</p>
+      <p class="note" style="margin-top:0">학생마다 수업이 없는 피아노 타임에 연습을 넣어요. 겹치지 않게, 한 타임에 몰리지 않게 나눠요. 마음에 안 들면 바로 되돌릴 수 있어요.</p>
       <div class="fl"><div class="lb">요일</div><div class="chips" id="au-d"></div></div>
-      <div class="row2">
+      <div class="fl"><div class="lb">어디에 넣을까요</div><div class="chips" id="au-mode"></div></div>
+      <div class="fl" id="au-slots-w"><div class="lb">피아노 타임 <small>[학생·설정] → 선생님·강의실에서 바꿀 수 있어요</small></div><div class="chips" id="au-slots"></div></div>
+      <div id="au-range-w" hidden>
         <div class="fl"><div class="lb">연습 길이</div><div class="chips" id="au-len"></div></div>
-        <div class="fl"><div class="lb">하루 몇 번</div><div class="chips" id="au-n"></div></div>
+        <div class="fl"><div class="lb">넣을 수 있는 시간</div><div class="tm-row"><input type="time" id="au-s" step="1800" value="10:00" aria-label="부터"><span>–</span><input type="time" id="au-e" step="1800" value="21:00" aria-label="까지"></div></div>
       </div>
-      <div class="fl"><div class="lb">넣을 수 있는 시간</div><div class="tm-row"><input type="time" id="au-s" step="1800" value="10:00" aria-label="부터"><span>–</span><input type="time" id="au-e" step="1800" value="21:00" aria-label="까지"></div></div>
+      <div class="fl"><div class="lb">하루 몇 번</div><div class="chips" id="au-n"></div></div>
+      <label class="fl" style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" id="au-redo"> 이미 넣은 피아노 연습도 지우고 처음부터 다시 채우기</label>
       <div class="fl"><div class="lb">피아노실 <small>설정의 강의실 중에서 골라요</small></div><div class="chips" id="au-rm"></div></div>
       <div class="fl"><div class="lb">대상</div><div class="chips" id="au-t"></div></div>
       <div class="note" id="au-msg"></div>
@@ -295,6 +303,6 @@ dialog::backdrop{background:rgb(17 17 17/.42)}
 
 <div class="toast" id="toast" hidden role="status"><span id="toast-t"></span><button type="button" id="toast-u">되돌리기</button></div>
 <script src="lib/jszip.min.js"></script>
-<script src="board.js?v=20261215b"></script>
+<script src="board.js?v=20261215c"></script>
 </body>
 </html>
