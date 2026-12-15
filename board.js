@@ -26,6 +26,8 @@
   const DEF_SUB = [['그룹 청음', 'blue'], ['피아노 연습', 'pink'], ['서울대·한예종', 'coral'], ['화성', 'green'], ['특강', 'purple'], ['시창', 'amber'], ['기타', 'gray']];
   const defCfg = () => ({ students: [], teachers: [], rooms: [], subjects: DEF_SUB.map(([n, c]) => ({ n, c })) });
 
+  const EMB = new URLSearchParams(location.search).has('embed') || window.self !== window.top;
+  if (EMB) document.documentElement.classList.add('emb');
   let KEY = store.get('elmu-tb-key'), ME = store.get('elmu-name');
   const S = { cfg: defCfg(), lessons: [], rev: 0, at: '' };
   const V = Object.assign({ camp: 1, view: 'mx', day: 0, who: { st: '', tc: '', rm: '' } }, (() => { try { return JSON.parse(store.get('elmu-tb-v') || '{}'); } catch (e) { return {}; } })());
