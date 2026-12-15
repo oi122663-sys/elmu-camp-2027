@@ -12,11 +12,11 @@
   };
   const CAMP = [['2027-01-04', '2027-01-29'], ['2027-02-15', '2027-02-26']];
   const HOLI = { '2027-01-01': '신정', '2027-02-06': '설 연휴', '2027-02-07': '설날', '2027-02-08': '설 연휴', '2027-02-09': '대체공휴일' };
-  const TARGETS = ['전체', '예비고3·N수생', '그 외'];
+  const TARGETS = ['전체', '예비고3·N수생', '중1~고2'];
   const LV = ['초급', '중급', '고급', '입시'];
   const lvRank = t => { const i = LV.findIndex(l => String(t).endsWith(l)); return i < 0 ? 9 : i; };
   const byTime = (x, y) => (x.s || '').localeCompare(y.s || '') || lvRank(x.t) - lvRank(y.t) || x.t.localeCompare(y.t);
-  const TSHORT = { '예비고3·N수생': '고3·N', '그 외': '그 외' };
+  const TSHORT = { '예비고3·N수생': '고3·N', '중1~고2': '중1~고2' };
   const MONTHS = [[2027, 1, 'JANUARY', '1/4 – 1/29 · 4주'], [2027, 2, 'FEBRUARY', '2/15 – 2/26 · 2주']];
   const WD = ['월', '화', '수', '목', '금', '토', '일'];
   const $ = s => document.querySelector(s);
