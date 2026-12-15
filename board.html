@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>캠프 시간표 · 엘뮤 2027 겨울 캠프</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css">
+<style>
+:root{color-scheme:light;--bg:#fff;--ink:#111;--mute:#666;--line:#e6e6e3;--soft:#f4f4f1;--red:#e4002b;--redbg:#fde8ea;--ok:#17724a;--hh:56px}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Pretendard Variable",Pretendard,"Noto Sans KR",system-ui,sans-serif;word-break:keep-all;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--bg);border-radius:10px;min-height:40px;padding:0 14px;font-weight:600;white-space:nowrap}
+button:hover{border-color:#bbb}
+button.pri{background:var(--ink);border-color:var(--ink);color:#fff}
+button.danger{color:var(--red);border-color:#f3b8c2}
+button:disabled{opacity:.45;cursor:not-allowed}
+input,select,textarea{border:1px solid var(--line);border-radius:9px;background:#fff;min-height:40px;padding:6px 10px;font-size:15px}
+textarea{width:100%;min-height:110px;resize:vertical}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+[hidden]{display:none!important}
+.num{font-variant-numeric:tabular-nums}
+.mute{color:var(--mute)}
+
+/* 위 */
+.top{border-top:8px solid var(--ink);padding:16px max(3vw,14px) 10px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px}
+.brand{line-height:1.2}.brand b{display:block;font-size:15px;font-weight:800}.brand small{font-size:12px;color:var(--mute)}
+.camp{display:flex;align-items:center;gap:8px}
+.camp h1{font-size:clamp(24px,3.2vw,38px);line-height:1.05;margin:0 4px;font-weight:800;letter-spacing:-.01em;white-space:nowrap}
+.camp h1 span{font-weight:600;color:var(--mute);font-size:.55em;margin-left:8px;letter-spacing:0}
+.arrow{width:40px;padding:0;font-size:18px}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.state{margin-left:auto;font-size:13px;color:var(--mute);display:flex;align-items:center;gap:6px;white-space:nowrap}
+.state i{width:8px;height:8px;border-radius:50%;background:var(--ok);display:inline-block}
+.state.busy i{background:#d9a400}.state.err i{background:var(--red)}.state.err{color:var(--red)}
+.home{font-size:13px;color:var(--mute);text-decoration:none;white-space:nowrap}.home:hover{color:var(--ink)}
+
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px max(3vw,14px);border-top:1px solid var(--line)}
+.seg{display:flex;background:var(--soft);border-radius:12px;padding:3px;gap:2px}
+.seg button{border:0;background:none;min-height:38px;padding:0 14px;border-radius:9px;font-weight:600;color:var(--mute)}
+.seg button[aria-pressed=true]{background:var(--bg);color:var(--ink);box-shadow:0 1px 2px rgb(0 0 0/.14)}
+.who{display:flex;align-items:center;gap:6px}
+.who select{min-width:150px;font-weight:700;border:2px solid var(--ink)}
+.sp{flex:1}
+.sum{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;padding:6px max(3vw,14px) 10px;font-size:14px;color:var(--mute)}
+.sum b{color:var(--ink)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.clash{border:0;background:var(--redbg);color:var(--red);min-height:32px;border-radius:999px;padding:0 12px;font-size:13px}
+.clash.ok{background:#e6f3ec;color:var(--ok);cursor:default}
+
+/* 주간 판 */
+.wk{padding:0 max(3vw,14px) 40px}
+.wk-h{display:grid;grid-template-columns:58px repeat(var(--n),minmax(0,1fr));border-bottom:2px solid var(--ink);position:sticky;top:0;background:var(--bg);z-index:3}
+.wk-h div{padding:8px 8px 6px;font-weight:800;font-size:16px;line-height:1.15}.wk-h small{display:block;font-weight:500;font-size:12px;color:var(--mute)}
+.wk-b{display:grid;grid-template-columns:58px repeat(var(--n),minmax(0,1fr));position:relative}
+.ax{position:relative}.ax span{position:absolute;right:8px;font-size:12px;color:var(--mute);transform:translateY(-50%);white-space:nowrap}
+.col{position:relative;border-left:1px solid var(--line);background-image:repeating-linear-gradient(to bottom,var(--line) 0 1px,transparent 1px var(--hh));cursor:cell}
+.col:last-child{border-right:1px solid var(--line)}
+.blk{position:absolute;border-radius:8px;padding:4px 7px 4px 9px;overflow:hidden;background:var(--f);color:var(--t);border-left:4px solid var(--a);font-size:12.5px;line-height:1.3;cursor:pointer;touch-action:none;user-select:none;box-shadow:0 0 0 1px #fff}
+.blk b{display:block;font-size:13.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.blk span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.blk .tm{font-variant-numeric:tabular-nums}
+.blk.bad{outline:2px solid var(--red);outline-offset:-2px}
+.blk .tag{position:absolute;right:4px;top:4px;background:var(--red);color:#fff;font-size:10.5px;font-weight:800;border-radius:4px;padding:0 4px;line-height:16px}
+.blk.drag{opacity:.9;box-shadow:0 8px 24px rgb(0 0 0/.18);z-index:5}
+.ghost{position:absolute;left:3px;right:3px;border:2px dashed var(--ink);border-radius:8px;pointer-events:none;z-index:4;display:flex;align-items:flex-start;justify-content:flex-end;padding:2px 6px;font-size:12px;font-weight:700}
+.empty-wk{padding:50px 0;text-align:center;color:var(--mute)}
+
+/* 한눈에 */
+.mx{padding:0 max(3vw,14px) 40px}
+.mx-sc{overflow-x:auto;border-top:2px solid var(--ink)}
+.mx-in{min-width:1000px}
+.mx-row{display:grid;grid-template-columns:150px minmax(0,1fr);border-bottom:1px solid var(--line);min-height:38px}
+.mx-row.hd{position:sticky;top:0;z-index:3;background:var(--bg);border-bottom:1px solid var(--ink);min-height:30px}
+.mx-n{position:sticky;left:0;z-index:2;background:var(--bg);padding:7px 10px 6px 0;display:flex;align-items:center;gap:6px;border-right:1px solid var(--line)}
+.mx-n b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mx-n small{font-size:11.5px;color:var(--mute);white-space:nowrap;margin-left:auto}
+.mx-n .lvt{font-size:11px;font-weight:700;border-radius:4px;padding:0 5px;background:var(--soft);color:#444;white-space:nowrap}
+.mx-n.bad b{color:var(--red)}
+.mx-t{position:relative;background-image:repeating-linear-gradient(to right,var(--line) 0 1px,transparent 1px calc(100%/13));cursor:cell}
+.mx-row.hd .mx-t{background:none;cursor:default}
+.mx-row.hd .mx-t span{position:absolute;bottom:5px;font-size:12px;color:var(--mute);transform:translateX(-50%);white-space:nowrap}
+.mx-row.hd .mx-t span:first-child{transform:none}
+.mx-g{display:flex;align-items:baseline;gap:10px;padding:18px 0 6px;font-weight:800;font-size:15px;border-bottom:1px solid var(--line);position:sticky;left:0}
+.mx-g small{font-weight:500;color:var(--mute);font-size:13px}
+.bar1{position:absolute;top:4px;bottom:4px;border-radius:6px;background:var(--f);color:var(--t);border-left:3px solid var(--a);font-size:12px;line-height:1.2;padding:2px 6px;overflow:hidden;white-space:nowrap;cursor:pointer;touch-action:none;user-select:none;display:flex;align-items:center;gap:5px;box-shadow:0 0 0 1px #fff}
+.bar1 .lb{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.bar1 b{font-weight:800}
+.bar1 i{font-style:normal;opacity:.8}
+.bar1 .tmx{flex-shrink:0;font-weight:800;font-variant-numeric:tabular-nums;background:var(--ink);color:#fff;border-radius:4px;padding:0 4px}
+.bar1.half1{bottom:50%;margin-bottom:1px}.bar1.half2{top:50%;margin-top:1px}
+.bar1.bad{outline:2px solid var(--red);outline-offset:-2px}
+.bar1.drag{z-index:5;box-shadow:0 6px 18px rgb(0 0 0/.2)}
+.mx-tip{font-size:13px;color:var(--mute);padding:10px 0 0}
+
+/* 대화상자 */
+dialog{border:0;border-radius:18px;padding:0;width:min(640px,calc(100vw - 20px));max-height:calc(100vh - 30px);box-shadow:0 24px 60px rgb(0 0 0/.25)}
+dialog::backdrop{background:rgb(17 17 17/.42)}
+.dh{display:flex;align-items:center;gap:10px;padding:18px 20px 10px;position:sticky;top:0;background:#fff;z-index:2;border-bottom:1px solid var(--line)}
+.dh h2{margin:0;font-size:21px;font-weight:800;flex:1}
+.x{border:0;color:var(--mute);font-weight:500}
+.db{padding:14px 20px 8px}
+.df{display:flex;gap:8px;padding:12px 20px 18px;position:sticky;bottom:0;background:#fff;border-top:1px solid var(--line);flex-wrap:wrap}
+.fl{margin:0 0 14px}
+.fl>label,.fl>.lb{display:block;font-size:13px;font-weight:700;margin-bottom:6px}
+.fl>.lb small{font-weight:500;color:var(--mute);margin-left:6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{min-height:36px;border-radius:999px;padding:0 12px;font-weight:600;font-size:14px;display:inline-flex;align-items:center;gap:6px}
+.chip[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.chip small{font-weight:500;font-size:11.5px;color:var(--mute)}
+.chip[aria-pressed=true] small{color:#ccc}
+.chip.busy small{color:var(--red)}
+.chip.room{border-radius:10px;flex-direction:column;align-items:flex-start;justify-content:center;gap:0;padding:4px 12px;line-height:1.25}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.row2 input{width:100%}
+.tm-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.tm-row input[type=time]{width:130px;font-variant-numeric:tabular-nums}
+.st-tools{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.st-tools input{flex:1;min-width:140px}
+.st-tools button{min-height:34px;font-size:13px;padding:0 10px}
+.stl{display:flex;flex-wrap:wrap;gap:6px;max-height:230px;overflow:auto;padding:2px}
+.stg{width:100%;font-size:12px;font-weight:700;color:var(--mute);margin:6px 0 0}
+.stc{min-height:34px;border-radius:9px;padding:0 10px;font-size:14px;font-weight:600}
+.stc[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.stc.busy{border-color:#f3b8c2}
+.stc.busy::after{content:'겹침';font-size:10.5px;font-weight:800;color:var(--red);margin-left:5px}
+.stc[aria-pressed=true].busy::after{color:#ff8a9b}
+.cl{background:var(--redbg);color:var(--red);border-radius:10px;padding:10px 12px;font-size:13.5px;margin:4px 0 12px}
+.cl ul{margin:4px 0 0;padding-left:18px}
+.scope{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px;padding:10px 12px;background:var(--soft);border-radius:10px;font-size:14px;align-items:center}
+.scope label{display:inline-flex;align-items:center;gap:5px;margin-right:10px}
+
+/* 설정 */
+.tabs2{display:flex;gap:2px;border-bottom:1px solid var(--line);padding:0 20px;position:sticky;top:61px;background:#fff;z-index:2;overflow-x:auto}
+.tabs2 button{border:0;border-radius:0;border-bottom:2px solid transparent;color:var(--mute);min-height:42px;padding:0 10px}
+.tabs2 button[aria-pressed=true]{color:var(--ink);border-bottom-color:var(--ink)}
+.stt{width:100%;border-collapse:collapse;font-size:14px}
+.stt th{text-align:left;font-size:12px;color:var(--mute);font-weight:600;padding:4px 4px}
+.stt td{padding:3px 4px;border-top:1px solid var(--line)}
+.stt input,.stt select{width:100%;min-height:34px;padding:3px 7px;font-size:14px}
+.stt td:last-child{width:62px}
+.stt td:last-child button{min-height:32px;padding:0 8px;font-size:13px}
+.note{font-size:13px;color:var(--mute);margin:6px 0 10px}
+.subj{display:grid;grid-template-columns:1fr 130px 62px;gap:6px;margin-bottom:6px;align-items:center}
+
+/* 잠금 */
+.lock{min-height:100vh;display:grid;place-items:center;padding:20px;border-top:8px solid var(--ink)}
+.lock form{width:min(400px,100%)}
+.lock h1{font-size:32px;font-weight:800;margin:6px 0 6px;letter-spacing:-.01em}
+.lock p{color:var(--mute);margin:0 0 20px}
+.lock label{display:block;font-size:13px;font-weight:700;margin:12px 0 6px}
+.lock input[type=password],.lock input[type=text]{width:100%}
+.lock .chk{display:flex;align-items:center;gap:8px;font-size:14px;margin:14px 0 18px;font-weight:500}
+.lock button{width:100%;min-height:50px;font-size:16px}
+.lock .err{color:var(--red);font-size:14px;margin:10px 0 0;min-height:1.4em}
+
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:12px;padding:10px 12px 10px 16px;display:flex;align-items:center;gap:12px;font-size:14px;z-index:50;box-shadow:0 10px 30px rgb(0 0 0/.25);max-width:calc(100vw - 24px)}
+.toast button{background:#fff;color:var(--ink);border:0;min-height:32px;padding:0 12px;font-size:13px}
+.pop{position:absolute;z-index:20;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 16px 40px rgb(0 0 0/.16);padding:8px;width:min(420px,calc(100vw - 24px));max-height:60vh;overflow:auto}
+.pop button{display:block;width:100%;text-align:left;border:0;border-radius:8px;min-height:auto;padding:8px 10px;font-weight:500;font-size:13.5px;white-space:normal}
+.pop button:hover{background:var(--soft)}
+.pop b{color:var(--red)}
+
+@media (max-width:720px){
+  :root{--hh:48px}
+  .top{gap:8px 12px;padding-top:12px}
+  .camp h1{font-size:22px}.camp h1 span{display:block;margin:2px 0 0;font-size:12px}
+  .state{margin-left:0;width:100%}
+  .acts{width:100%}.acts button{flex:1;padding:0 8px}
+  .bar{gap:8px}.seg{width:100%}.seg button{flex:1;padding:0 4px}
+  .who{width:100%}.who select{flex:1;min-width:0}
+  .wk,.mx{padding-inline:8px}
+  .wk-h,.wk-b{grid-template-columns:40px repeat(var(--n),minmax(0,1fr))}
+  .wk-h div{padding:6px 4px;font-size:14px}
+  .ax span{font-size:10.5px;right:4px}
+  .blk{padding:3px 4px 3px 5px;font-size:11px;border-left-width:3px}
+  .blk b{font-size:11.5px;white-space:normal;line-height:1.2;max-height:2.4em}
+  .blk .rm{display:none}
+  .blk .te{display:none}
+  .wk-h small{display:none}
+  .mx-row{grid-template-columns:96px minmax(0,1fr)}
+  .mx-n small{display:none}
+  .mx-in{min-width:880px}
+  .row2{grid-template-columns:1fr}
+}
+@media print{.top .acts,.bar,.state,.home,.toast{display:none!important}.blk{box-shadow:none}}
+</style>
+</head>
+<body>
+<div id="lock" class="lock" hidden>
+  <form id="lk-form" autocomplete="off">
+    <div class="brand"><b>ELMU 작곡입시</b><small>2027 겨울 캠프</small></div>
+    <h1>캠프 시간표</h1>
+    <p id="lk-msg">학생 이름이 들어 있어서 비밀번호로 잠가 뒀어요.</p>
+    <label for="lk-pw">비밀번호</label>
+    <input id="lk-pw" type="password" autocomplete="current-password" minlength="4" maxlength="60" required>
+    <div id="lk-pw2-w" hidden><label for="lk-pw2">한 번 더</label><input id="lk-pw2" type="password" autocomplete="new-password" maxlength="60"></div>
+    <label for="lk-name">이름 <span class="mute" style="font-weight:500">· 누가 고쳤는지 남아요</span></label>
+    <input id="lk-name" type="text" maxlength="20" placeholder="예: 창민">
+    <label class="chk"><input id="lk-keep" type="checkbox" checked> 이 기기에서 기억하기</label>
+    <button class="pri" id="lk-go" type="submit">들어가기</button>
+    <div class="err" id="lk-err" role="alert"></div>
+    <p style="margin-top:18px;font-size:13px"><a class="home" href="./">← 준비 사이트로</a></p>
+  </form>
+</div>
+
+<div id="app" hidden>
+  <header class="top">
+    <div class="brand"><b>ELMU 작곡입시</b><small>2027 겨울 캠프 시간표</small></div>
+    <div class="camp">
+      <button type="button" class="arrow" id="c-prev" aria-label="1월 캠프">‹</button>
+      <h1 id="c-title">1월 캠프</h1>
+      <button type="button" class="arrow" id="c-next" aria-label="2월 캠프">›</button>
+    </div>
+    <div class="acts">
+      <button type="button" class="pri" id="b-add">+ 수업 추가</button>
+      <button type="button" id="b-auto">피아노 자동 채우기</button>
+      <button type="button" id="b-set">학생·설정</button>
+    </div>
+    <div class="state" id="state"><i></i><span>불러오는 중</span></div>
+    <a class="home" href="./">준비 사이트 ↗</a>
+  </header>
+  <div class="bar">
+    <div class="seg" id="v-seg" role="group" aria-label="보기">
+      <button type="button" data-v="mx">한눈에</button>
+      <button type="button" data-v="st">학생별</button>
+      <button type="button" data-v="tc">선생님별</button>
+      <button type="button" data-v="rm">강의실별</button>
+    </div>
+    <div class="seg" id="d-seg" role="group" aria-label="요일"></div>
+    <div class="who" id="who"><button type="button" class="arrow" id="w-prev" aria-label="앞 사람">‹</button><select id="w-sel" aria-label="누구"></select><button type="button" class="arrow" id="w-next" aria-label="다음 사람">›</button></div>
+    <span class="sp"></span>
+    <button type="button" id="b-text">문자로 복사</button>
+    <button type="button" id="b-jpg">이미지(JPG)로 저장</button>
+    <button type="button" id="b-zip">학생 시간표 한꺼번에</button>
+  </div>
+  <div class="sum" id="sum"></div>
+  <main id="main"></main>
+</div>
+
+<dialog id="ed" aria-labelledby="ed-h">
+  <form method="dialog" id="ed-form">
+    <div class="dh"><h2 id="ed-h">수업 추가</h2><button type="button" class="x" data-close>닫기</button></div>
+    <div class="db">
+      <div class="scope" id="ed-scope" hidden></div>
+      <div class="fl"><div class="lb">과목</div><div class="chips" id="ed-sub"></div></div>
+      <div class="fl" id="ed-lv-w"><div class="lb">반 <small>청음은 난이도, 서울대·한예종은 대상</small></div><div class="chips" id="ed-lv"></div></div>
+      <div class="fl"><div class="lb" id="ed-d-l">요일 <small>여러 개 고르면 요일마다 하나씩 만들어져요</small></div><div class="chips" id="ed-d"></div></div>
+      <div class="fl"><div class="lb">시간</div>
+        <div class="tm-row"><input type="time" id="ed-s" step="600" aria-label="시작"><span>–</span><input type="time" id="ed-e" step="600" aria-label="끝">
+        <span class="chips" id="ed-len"></span></div></div>
+      <div class="row2">
+        <div class="fl"><label for="ed-tc">선생님</label><input id="ed-tc" list="dl-tc" placeholder="비워 둬도 돼요"><datalist id="dl-tc"></datalist></div>
+        <div class="fl"><label for="ed-rm-x">강의실</label><input id="ed-rm-x" list="dl-rm" placeholder="아래에서 고르거나 적기"><datalist id="dl-rm"></datalist></div>
+      </div>
+      <div class="fl" style="margin-top:-6px"><div class="chips" id="ed-rm"></div></div>
+      <div class="fl"><div class="lb">학생 <small id="ed-st-n">0명</small></div>
+        <div class="st-tools"><input id="ed-st-q" placeholder="이름 찾기" aria-label="학생 이름 찾기"><span id="ed-st-quick" class="chips"></span><button type="button" id="ed-st-none">모두 빼기</button></div>
+        <div class="stl" id="ed-st"></div></div>
+      <div class="fl"><label for="ed-m">메모</label><input id="ed-m" style="width:100%" maxlength="200" placeholder="예: 교재 2장부터"></div>
+      <div class="cl" id="ed-cl" hidden></div>
+    </div>
+    <div class="df"><button type="submit" class="pri" id="ed-ok" value="ok">저장</button><button type="button" class="danger" id="ed-del" hidden>지우기</button><span class="sp"></span><button type="button" data-close>취소</button></div>
+  </form>
+</dialog>
+
+<dialog id="se" aria-labelledby="se-h">
+  <div class="dh"><h2 id="se-h">학생·설정</h2><button type="button" class="x" data-close>닫기</button></div>
+  <div class="tabs2" id="se-tabs"><button type="button" data-t="st" aria-pressed="true">학생</button><button type="button" data-t="tr">선생님·강의실</button><button type="button" data-t="sb">과목</button><button type="button" data-t="pw">비밀번호·기타</button></div>
+  <div class="db" id="se-body"></div>
+  <div class="df"><button type="button" class="pri" id="se-ok">저장</button><span class="note" id="se-msg" style="margin:0;align-self:center"></span><span class="sp"></span><button type="button" data-close>닫기</button></div>
+</dialog>
+
+<dialog id="au" aria-labelledby="au-h">
+  <form method="dialog" id="au-form">
+    <div class="dh"><h2 id="au-h">피아노 연습 자동 채우기</h2><button type="button" class="x" data-close>닫기</button></div>
+    <div class="db">
+      <p class="note" style="margin-top:0">학생마다 수업이 없는 빈 시간에 피아노 연습을 넣어요. 겹치지 않게, 한 시간에 몰리지 않게 나눠요. 마음에 안 들면 바로 되돌릴 수 있어요.</p>
+      <div class="fl"><div class="lb">요일</div><div class="chips" id="au-d"></div></div>
+      <div class="row2">
+        <div class="fl"><div class="lb">연습 길이</div><div class="chips" id="au-len"></div></div>
+        <div class="fl"><div class="lb">하루 몇 번</div><div class="chips" id="au-n"></div></div>
+      </div>
+      <div class="fl"><div class="lb">넣을 수 있는 시간</div><div class="tm-row"><input type="time" id="au-s" step="1800" value="10:00" aria-label="부터"><span>–</span><input type="time" id="au-e" step="1800" value="21:00" aria-label="까지"></div></div>
+      <div class="fl"><div class="lb">피아노실 <small>설정의 강의실 중에서 골라요</small></div><div class="chips" id="au-rm"></div></div>
+      <div class="fl"><div class="lb">대상</div><div class="chips" id="au-t"></div></div>
+      <div class="note" id="au-msg"></div>
+    </div>
+    <div class="df"><button type="submit" class="pri" id="au-ok" value="ok">채우기</button><span class="sp"></span><button type="button" data-close>취소</button></div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" hidden role="status"><span id="toast-t"></span><button type="button" id="toast-u">되돌리기</button></div>
+<script src="lib/jszip.min.js"></script>
+<script src="board.js?v=20261215a"></script>
+</body>
+</html>

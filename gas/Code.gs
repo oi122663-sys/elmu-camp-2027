@@ -21,6 +21,7 @@ function doGet(e) {
     if (a === 'scheduleInfo') return out_(p, scheduleInfo_());
     if (a === 'mine') return out_(p, mine_(p.name));
     if (a === 'cal') return out_(p, { ok: true, events: calList_(), at: Utilities.formatDate(new Date(), TZ, 'HH:mm') });
+    if (a === 'tbRead') return out_(p, tbRead_(p.key, p.rev));
     if (a !== 'read') {
       const lock = LockService.getScriptLock();
       lock.waitLock(10000);
@@ -60,6 +61,13 @@ function doPost(e) {
       sh.getRange(1, 1, 1, 3).setValues([['조건', data, Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm')]]);
     } else if (p.action === 'calSave') {
       calSave_(JSON.parse(String(p.data || '[]')), clip_(p.name, 30));
+    } else if (p.action === 'tbSave') {
+      tbSave_(p.key, JSON.parse(String(p.ops || '{}')), clip_(p.name, 30));
+    } else if (p.action === 'tbSetPass') {
+      tbSetPass_(p.key);
+    } else if (p.action === 'tbPass') {
+      if (tbCheck_(p.key)) throw new Error('비밀번호가 맞지 않아요');
+      tbSetPass_(p.newKey, true);
     } else if (p.action === 'calDelete') {
       calDelete_(JSON.parse(String(p.ids || '[]')));
     } else if (p.action === 'itemEdit') {
@@ -233,3 +241,101 @@ function cell_(tab, keyCol, key, col) {
 }
 function clip_(s, n) { return String(s || '').trim().slice(0, n); }
 function safe_(s) { return /^[=+\-@]/.test(s) ? "'" + s : s; }
+
+// ----- 캠프 시간표 정리판 (학생 이름이 들어가서 비밀번호로 잠가요) -----
+const TB = ['아이디', '캠프', '요일', '시작', '끝', '과목', '반', '선생님', '강의실', '학생', '메모', '묶음', '고친 사람', '고친 시각', '데이터'];
+const TB_DAYS = ['월', '화', '수', '목', '금', '토', '일'];
+function tbProps_() { return PropertiesService.getScriptProperties(); }
+function tbHash_(key) {
+  const p = tbProps_();
+  let salt = p.getProperty('TB_SALT');
+  if (!salt) { salt = Utilities.getUuid(); p.setProperty('TB_SALT', salt); }
+  return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, salt + '|' + key, Utilities.Charset.UTF_8)
+    .map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join('');
+}
+function tbCheck_(key) {
+  const h = tbProps_().getProperty('TB_PASS');
+  if (!h) return 'set';
+  key = String(key || '');
+  return key.length >= 4 && tbHash_(key) === h ? '' : 'key';
+}
+function tbSetPass_(key, change) {
+  key = String(key || '');
+  if (key.length < 4 || key.length > 60) throw new Error('비밀번호는 4~60글자로 해 주세요');
+  const p = tbProps_();
+  if (!change && p.getProperty('TB_PASS')) throw new Error('이미 비밀번호가 있어요');
+  p.setProperty('TB_PASS', tbHash_(key));
+}
+function tbSheet_() {
+  let sh = sheet_('캠프 시간표');
+  if (!sh) {
+    sh = SpreadsheetApp.getActiveSpreadsheet().insertSheet('캠프 시간표');
+    sh.getRange(1, 1, 1, TB.length).setValues([TB]).setFontWeight('bold').setBackground('#111111').setFontColor('#ffffff');
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+function tbCfgSheet_() {
+  let sh = sheet_('캠프 시간표 설정');
+  if (!sh) sh = SpreadsheetApp.getActiveSpreadsheet().insertSheet('캠프 시간표 설정');
+  return sh;
+}
+function tbCfg_() {
+  const sh = sheet_('캠프 시간표 설정');
+  if (!sh || sh.getLastRow() < 2) return null;
+  const raw = sh.getRange(2, 1, 1, 10).getDisplayValues()[0].join('');
+  try { return raw ? JSON.parse(raw) : null; } catch (e) { return null; }
+}
+function tbRev_() { return Number(tbProps_().getProperty('TB_REV') || 0); }
+function tbRead_(key, rev) {
+  const need = tbCheck_(key);
+  if (need) return { ok: false, need: need };
+  const r = tbRev_();
+  if (rev && Number(rev) === r) return { ok: true, same: true, rev: r };
+  const sh = sheet_('캠프 시간표'), lessons = [];
+  if (sh && sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, TB.length).getDisplayValues().forEach(function (x) {
+    if (!x[0]) return;
+    try { lessons.push(JSON.parse(x[14])); } catch (e) {}
+  });
+  return { ok: true, rev: r, cfg: tbCfg_(), lessons: lessons, at: Utilities.formatDate(new Date(), TZ, 'HH:mm') };
+}
+function tbTime_(m) { m = Number(m); return isFinite(m) ? ('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + (m % 60)).slice(-2) : ''; }
+function tbSave_(key, ops, name) {
+  if (tbCheck_(key)) throw new Error('비밀번호가 맞지 않아요');
+  const sh = tbSheet_(), now = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm');
+  const ids = sh.getLastRow() > 1 ? sh.getRange(2, 1, sh.getLastRow() - 1, 1).getDisplayValues().map(function (r) { return r[0]; }) : [];
+  const fresh = [], freshAt = {};
+  (ops.up || []).slice(0, 800).forEach(function (l) {
+    const id = clip_(l.id, 40);
+    if (!id) return;
+    l.by = clip_(name || l.by, 30); l.at = now;
+    const st = Array.isArray(l.st) ? l.st.map(function (n) { return clip_(n, 40); }).slice(0, 120) : [];
+    l.st = st;
+    const row = [id, clip_(l.c, 4) + '월', TB_DAYS[Number(l.d)] || '', tbTime_(l.s), tbTime_(l.e), safe_(clip_(l.sub, 40)), safe_(clip_(l.lv, 40)),
+      safe_(clip_(l.tc, 40)), safe_(clip_(l.rm, 40)), safe_(st.join(', ').slice(0, 2000)), safe_(clip_(l.m, 300)), clip_(l.g, 40), safe_(l.by), now, JSON.stringify(l).slice(0, 45000)];
+    const i = ids.indexOf(id);
+    if (i >= 0) sh.getRange(i + 2, 1, 1, TB.length).setNumberFormat('@').setValues([row]);
+    else if (freshAt[id] >= 0) fresh[freshAt[id]] = row;
+    else { freshAt[id] = fresh.length; fresh.push(row); }
+  });
+  if (fresh.length) sh.getRange(sh.getLastRow() + 1, 1, fresh.length, TB.length).setNumberFormat('@').setValues(fresh);
+  const del = (ops.del || []).map(String);
+  if (del.length && sh.getLastRow() > 1) {
+    const v = sh.getRange(2, 1, sh.getLastRow() - 1, 1).getDisplayValues();
+    for (let i = v.length - 1; i >= 0; i--) if (del.indexOf(v[i][0]) >= 0) sh.deleteRow(i + 2);
+  }
+  if (ops.cfg) {
+    const json = JSON.stringify(ops.cfg);
+    if (json.length > 400000) throw new Error('설정이 너무 길어요');
+    const cs = tbCfgSheet_(), parts = [];
+    for (let i = 0; i < 10; i++) parts.push(json.slice(i * 40000, (i + 1) * 40000));
+    cs.clear();
+    cs.getRange(1, 1, 1, 3).setValues([['설정 데이터 (앱이 읽어요 · 직접 고치지 마세요)', '', now]]);
+    cs.getRange(2, 1, 1, 10).setNumberFormat('@').setValues([parts]);
+    const st = (ops.cfg.students || []).slice(0, 400);
+    const rows = [['학생', '구분', '청음 반', '메모']].concat(st.map(function (x) { return [safe_(clip_(x.n, 40)), safe_(clip_(x.t, 20)), safe_(clip_(x.lv, 20)), safe_(clip_(x.m, 200))]; }));
+    cs.getRange(4, 1, rows.length, 4).setValues(rows);
+    cs.getRange(4, 1, 1, 4).setFontWeight('bold');
+  }
+  tbProps_().setProperty('TB_REV', String(tbRev_() + 1));
+}

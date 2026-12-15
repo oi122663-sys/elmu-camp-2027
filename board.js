@@ -1,0 +1,894 @@
+/* 엘뮤 2027 겨울 캠프 · 캠프 시간표 정리판 */
+(() => {
+  'use strict';
+  const URL0 = 'https://script.google.com/macros/s/AKfycbwqj7bigiiDZiHZFPHU-y6auf8iA6__tobku2qa16cBLJ2dVegI1LcIrt9qLpU2WPIFTA/exec';
+  const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const clone = o => JSON.parse(JSON.stringify(o));
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const store = {
+    get(k) { try { return localStorage.getItem(k) || sessionStorage.getItem(k) || ''; } catch (e) { return ''; } },
+    set(k, v, keep = true) { try { (keep ? localStorage : sessionStorage).setItem(k, v); } catch (e) {} },
+    del(k) { try { localStorage.removeItem(k); sessionStorage.removeItem(k); } catch (e) {} }
+  };
+
+  const CAMPS = {
+    1: { name: '1월 캠프', range: '1/4(월) – 1/29(금)', start: [2027, 0, 4], weeks: 4 },
+    2: { name: '2월 캠프', range: '2/15(월) – 2/26(금)', start: [2027, 1, 15], weeks: 2 }
+  };
+  const DAYS = ['월', '화', '수', '목', '금'];
+  const LV = ['초급', '중급', '고급', '입시'];
+  const TG = ['예비고3·N수생', '초등~고2'];
+  const T0 = 540, T1 = 1320, SPAN = T1 - T0;
+  const HEX = { blue: ['#378add', '#e3eefc', '#0c447c'], pink: ['#d4537e', '#fce6ee', '#82193f'], teal: ['#1d9e75', '#dff4ec', '#085041'], amber: ['#ba7517', '#fbefd9', '#633806'], purple: ['#7f77dd', '#eceafd', '#3c3489'], green: ['#639922', '#e8f3db', '#27500a'], coral: ['#d85a30', '#fbe9e2', '#712b13'], gray: ['#888780', '#efefec', '#3d3d3a'] };
+  const HEXN = { blue: '파랑', pink: '분홍', teal: '청록', amber: '노랑', purple: '보라', green: '초록', coral: '주황', gray: '회색' };
+  const DEF_SUB = [['그룹 청음', 'blue'], ['피아노 연습', 'pink'], ['서울대·한예종', 'coral'], ['화성', 'green'], ['특강', 'purple'], ['시창', 'amber'], ['기타', 'gray']];
+  const defCfg = () => ({ students: [], teachers: [], rooms: [], subjects: DEF_SUB.map(([n, c]) => ({ n, c })) });
+
+  let KEY = store.get('elmu-tb-key'), ME = store.get('elmu-name');
+  const S = { cfg: defCfg(), lessons: [], rev: 0, at: '' };
+  const V = Object.assign({ camp: 1, view: 'mx', day: 0, who: { st: '', tc: '', rm: '' } }, (() => { try { return JSON.parse(store.get('elmu-tb-v') || '{}'); } catch (e) { return {}; } })());
+  const saveV = () => store.set('elmu-tb-v', JSON.stringify(V));
+
+  // ---------- 시간 ----------
+  const pad = n => String(n).padStart(2, '0');
+  const fmt = m => `${((Math.floor(m / 60) + 11) % 12) + 1}:${pad(m % 60)}`;
+  const fmtK = m => (m < 720 ? '오전 ' : '오후 ') + fmt(m);
+  const hhmm = m => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
+  const parseT = s => { const m = /^(\d{1,2}):(\d{2})/.exec(s || ''); return m ? +m[1] * 60 + +m[2] : NaN; };
+  const axLabel = h => h < 12 ? (h === 9 ? '오전 9시' : h + '시') : h === 12 ? '오후 12시' : (h - 12) + '시';
+  const durTxt = m => m >= 60 ? `${Math.floor(m / 60)}시간${m % 60 ? ' ' + (m % 60) + '분' : ''}` : m + '분';
+  function campDates(c, d) {
+    const [y, mo, da] = CAMPS[c].start, out = [];
+    for (let w = 0; w < CAMPS[c].weeks; w++) out.push(new Date(y, mo, da + w * 7 + d));
+    return out;
+  }
+  const datesTxt = (c, d) => { const ds = campDates(c, d); return `${ds[0].getMonth() + 1}/${ds.map(x => x.getDate()).join('·')}`; };
+
+  // ---------- 과목·수업 ----------
+  const subj = n => S.cfg.subjects.find(x => x.n === n) || { n, c: /청음/.test(n) ? 'blue' : /피아노/.test(n) ? 'pink' : 'gray' };
+  const col = n => HEX[subj(n).c] || HEX.gray;
+  const short = n => n === '그룹 청음' ? '청음' : n === '피아노 연습' ? '피아노' : n;
+  const title = l => (l.sub || '수업') + (l.lv ? ' ' + l.lv : '');
+  const lvS = v => v === TG[0] ? '고3·N수' : v;
+  const titleSt = l => TG.includes(l.lv) ? (l.sub || '수업') : title(l);
+  const inCamp = l => +l.c === +V.camp;
+  const byId = id => S.lessons.find(l => l.id === id);
+  const stuOf = n => S.cfg.students.find(x => x.n === n);
+  const lvIdx = v => { const i = LV.indexOf(v); return i < 0 ? 9 : i; };
+  const sortedStudents = () => S.cfg.students.slice().sort((a, b) => (TG.indexOf(a.t) < 0 ? 9 : TG.indexOf(a.t)) - (TG.indexOf(b.t) < 0 ? 9 : TG.indexOf(b.t)) || lvIdx(a.lv) - lvIdx(b.lv) || a.n.localeCompare(b.n, 'ko'));
+  const people = kind => {
+    if (kind === 'st') return sortedStudents().map(x => x.n);
+    const set = new Set(kind === 'tc' ? S.cfg.teachers : S.cfg.rooms);
+    S.lessons.forEach(l => { const v = kind === 'tc' ? l.tc : l.rm; if (v) set.add(v); });
+    return [...set];
+  };
+  const match = (l, kind, name) => kind === 'st' ? (l.st || []).includes(name) : kind === 'tc' ? l.tc === name : l.rm === name;
+
+  // ---------- 겹침 ----------
+  let CL = { list: [], bad: new Set(), badSt: new Set() };
+  function computeClashes() {
+    const list = [], bad = new Set(), badSt = new Set();
+    for (let d = 0; d < 5; d++) {
+      const L = S.lessons.filter(l => inCamp(l) && +l.d === d).sort((a, b) => a.s - b.s);
+      for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length && L[j].s < L[i].e; j++) {
+        const a = L[i], b = L[j];
+        const both = (a.st || []).filter(n => (b.st || []).includes(n));
+        const ks = [];
+        if (both.length) { ks.push({ t: '학생', w: both }); both.forEach(n => badSt.add(d + '|' + n)); }
+        if (a.tc && a.tc === b.tc) ks.push({ t: '선생님', w: [a.tc] });
+        if (a.rm && a.rm === b.rm) ks.push({ t: '강의실', w: [a.rm] });
+        ks.forEach(k => list.push({ d, a, b, ...k }));
+        if (ks.length) { bad.add(a.id); bad.add(b.id); }
+      }
+    }
+    CL = { list, bad, badSt };
+  }
+
+  // 겹치는 수업을 나란히 놓을 자리
+  function lanes(list) {
+    const res = new Map();
+    let cluster = [], cols = [], end = -1;
+    const flush = () => { const n = cols.length; cluster.forEach(x => { res.get(x.id).n = n; }); cluster = []; cols = []; end = -1; };
+    list.slice().sort((a, b) => a.s - b.s || b.e - a.e).forEach(l => {
+      if (cluster.length && l.s >= end) flush();
+      let k = cols.findIndex(e => e <= l.s);
+      if (k < 0) { k = cols.length; cols.push(l.e); } else cols[k] = l.e;
+      res.set(l.id, { k, n: 1 }); cluster.push(l); end = Math.max(end, l.e);
+    });
+    flush();
+    return res;
+  }
+
+  // ---------- 서버 ----------
+  function jp(q, ms = 20000) {
+    return new Promise((ok, no) => {
+      const cb = 'tb' + Math.random().toString(36).slice(2), s = document.createElement('script');
+      const t = setTimeout(() => { cleanup(); no(new Error('timeout')); }, ms);
+      const cleanup = () => { clearTimeout(t); s.remove(); delete window[cb]; };
+      window[cb] = d => { cleanup(); ok(d); };
+      s.onerror = () => { cleanup(); no(new Error('network')); };
+      s.src = URL0 + '?' + new URLSearchParams({ ...q, callback: cb, t: Date.now() });
+      document.head.appendChild(s);
+    });
+  }
+  const post = p => fetch(URL0, { method: 'POST', mode: 'no-cors', body: new URLSearchParams(p) });
+
+  let pend = { up: new Map(), del: new Set(), cfg: false }, flushT = 0, saving = false;
+  const pendEmpty = () => !pend.up.size && !pend.del.size && !pend.cfg;
+  function setState(k, t) { const el = $('#state'); el.className = 'state' + (k ? ' ' + k : ''); el.querySelector('span').textContent = t; }
+  function queue(ch) {
+    (ch.up || []).forEach(l => { pend.up.set(l.id, l); pend.del.delete(l.id); });
+    (ch.del || []).forEach(id => { pend.up.delete(id); pend.del.add(id); });
+    if (ch.cfg) pend.cfg = true;
+    clearTimeout(flushT); flushT = setTimeout(flush, 700);
+    setState('busy', '저장 중…');
+  }
+  function reapplyPend() {
+    pend.up.forEach(l => { const i = S.lessons.findIndex(x => x.id === l.id); if (i >= 0) S.lessons[i] = l; else S.lessons.push(l); });
+    if (pend.del.size) S.lessons = S.lessons.filter(l => !pend.del.has(l.id));
+  }
+  function adopt(r, keepCfg) {
+    S.rev = r.rev; S.at = r.at || '';
+    S.lessons = (r.lessons || []).filter(l => l && l.id);
+    if (!keepCfg && r.cfg) S.cfg = Object.assign(defCfg(), r.cfg);
+    if (!S.cfg.subjects || !S.cfg.subjects.length) S.cfg.subjects = defCfg().subjects;
+    reapplyPend();
+  }
+  async function flush() {
+    if (saving) { clearTimeout(flushT); flushT = setTimeout(flush, 800); return; }
+    if (pendEmpty()) return;
+    const ops = { up: [...pend.up.values()], del: [...pend.del] };
+    if (pend.cfg) ops.cfg = S.cfg;
+    pend = { up: new Map(), del: new Set(), cfg: false };
+    saving = true; setState('busy', '저장 중…');
+    let ok = false;
+    try {
+      for (let i = 0; i < ops.up.length || i === 0; i += 150) {
+        await post({ action: 'tbSave', key: KEY, name: ME || '선생님', ops: JSON.stringify({ up: ops.up.slice(i, i + 150), del: i === 0 ? ops.del : [], cfg: i === 0 ? ops.cfg : undefined }) });
+      }
+      for (let t = 0; t < 7 && !ok; t++) {
+        await sleep(t ? 1600 : 900);
+        const r = await jp({ action: 'tbRead', key: KEY });
+        if (!r.ok) { if (r.need) { saving = false; return showLock(r.need); } continue; }
+        const ids = new Map(r.lessons.map(l => [l.id, l]));
+        const good = ops.up.every(l => ids.has(l.id) && ids.get(l.id).s === l.s && ids.get(l.id).d === l.d) && ops.del.every(id => !ids.has(id));
+        if (good) { ok = true; adopt(r, !!pend.cfg); }
+      }
+    } catch (e) { ok = false; }
+    saving = false;
+    if (ok) { setState('', `자동 저장 · ${S.at || '방금'}`); render(); }
+    else {
+      ops.up.forEach(l => { if (!pend.up.has(l.id) && !pend.del.has(l.id)) pend.up.set(l.id, l); });
+      ops.del.forEach(id => { if (!pend.up.has(id)) pend.del.add(id); });
+      if (ops.cfg) pend.cfg = true;
+      setState('err', '저장이 확인되지 않았어요 · 눌러서 다시');
+    }
+    if (!pendEmpty() && ok) { clearTimeout(flushT); flushT = setTimeout(flush, 300); }
+  }
+  async function poll(force) {
+    if (!KEY || saving || !pendEmpty() || document.hidden) return;
+    if (!force && $$('dialog').some(d => d.open)) return;
+    try {
+      const r = await jp({ action: 'tbRead', key: KEY, rev: S.rev });
+      if (!r.ok) { if (r.need) showLock(r.need); return; }
+      if (r.same) { setState('', `자동 저장 · 자동 새로 고침`); return; }
+      if (saving || !pendEmpty()) return;
+      adopt(r); render(); setState('', `자동 저장 · ${S.at} 불러옴`);
+    } catch (e) { setState('err', '연결이 끊겼어요 · 잠시 후 다시'); }
+  }
+
+  // ---------- 고치기·되돌리기 ----------
+  const UNDO = [];
+  function apply(ch, msg, noUndo) {
+    const inv = { up: [], del: [] }, del = new Set(ch.del || []);
+    (ch.up || []).forEach(l => { const o = byId(l.id); if (o) inv.up.push(clone(o)); else inv.del.push(l.id); });
+    del.forEach(id => { const o = byId(id); if (o) inv.up.push(clone(o)); });
+    (ch.up || []).forEach(l => { const i = S.lessons.findIndex(x => x.id === l.id); if (i >= 0) S.lessons[i] = l; else S.lessons.push(l); });
+    if (del.size) S.lessons = S.lessons.filter(l => !del.has(l.id));
+    queue(ch); render();
+    if (!noUndo) { UNDO.push(inv); if (UNDO.length > 30) UNDO.shift(); }
+    if (msg) toast(msg, !noUndo);
+  }
+  let toastT = 0;
+  function toast(t, undo) {
+    $('#toast-t').textContent = t; $('#toast-u').hidden = !undo; $('#toast').hidden = false;
+    clearTimeout(toastT); toastT = setTimeout(() => { $('#toast').hidden = true; }, undo ? 7000 : 3500);
+  }
+  $('#toast-u').addEventListener('click', () => { const inv = UNDO.pop(); if (inv) apply(inv, '되돌렸어요', true); });
+
+  // ---------- 그리기 ----------
+  let HH = 56;
+  function render() {
+    if ($('#app').hidden) return;
+    computeClashes();
+    HH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hh')) || 56;
+    const c = CAMPS[V.camp];
+    $('#c-title').innerHTML = `${c.name}<span>${c.range} · ${c.weeks}주</span>`;
+    $('#c-prev').disabled = V.camp === 1; $('#c-next').disabled = V.camp === 2;
+    $$('#v-seg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === V.view));
+    const mx = V.view === 'mx';
+    $('#d-seg').hidden = !mx; $('#who').hidden = mx; $('#b-jpg').hidden = mx;
+    $('#d-seg').innerHTML = DAYS.map((d, i) => `<button type="button" data-d="${i}" aria-pressed="${i === V.day}">${d}</button>`).join('');
+    if (!mx) {
+      const list = people(V.view);
+      if (!list.includes(V.who[V.view])) V.who[V.view] = list[0] || '';
+      $('#w-sel').innerHTML = list.length ? list.map(n => { const s = V.view === 'st' && stuOf(n); return `<option value="${esc(n)}"${n === V.who[V.view] ? ' selected' : ''}>${esc(n)}${s && s.lv ? ' · ' + esc(s.lv) : ''}</option>`; }).join('') : `<option value="">${V.view === 'st' ? '학생을 먼저 넣어 주세요' : V.view === 'tc' ? '선생님이 아직 없어요' : '강의실이 아직 없어요'}</option>`;
+    }
+    renderSum();
+    if (mx) renderMx(); else renderWeek(V.view, V.who[V.view]);
+    saveV();
+  }
+  function clashBtn() {
+    const n = CL.list.length;
+    return n ? `<button type="button" class="clash" id="cl-btn">겹침 ${n}곳 · 눌러서 보기</button>` : `<span class="clash ok" style="display:inline-flex;align-items:center">겹치는 곳 없음</span>`;
+  }
+  function renderSum() {
+    const L = S.lessons.filter(inCamp);
+    let h = '';
+    if (V.view === 'mx') {
+      const day = L.filter(l => +l.d === V.day), st = S.cfg.students;
+      const none = st.filter(x => !day.some(l => (l.st || []).includes(x.n))).length;
+      h = `<span><b>${DAYS[V.day]}요일</b> · ${datesTxt(V.camp, V.day)}</span><span>학생 <b>${st.length}</b>명</span><span>수업 <b>${day.length}</b>개</span>${st.length ? `<span>수업 없는 학생 <b>${none}</b>명</span>` : ''}`;
+    } else {
+      const name = V.who[V.view], mine = L.filter(l => match(l, V.view, name));
+      const cnt = {}; mine.forEach(l => { cnt[l.sub] = (cnt[l.sub] || 0) + 1; });
+      const min = mine.reduce((a, l) => a + (l.e - l.s), 0);
+      const s = V.view === 'st' && stuOf(name);
+      h = name ? `<span><b>${esc(name)}</b>${V.view === 'tc' ? ' 선생님' : ''}${s ? ` · ${esc(s.t || '구분 없음')}${s.lv ? ' · 청음 ' + esc(s.lv) : ''}` : ''}</span>${Object.entries(cnt).map(([k, n]) => `<span><i class="dot" style="background:${col(k)[0]}"></i>${esc(short(k))} <b>${n}</b></span>`).join('')}<span>한 주 <b>${mine.length}</b>건 · <b>${durTxt(min)}</b></span>` : '';
+    }
+    $('#sum').innerHTML = h + clashBtn();
+  }
+
+  function renderWeek(kind, name) {
+    const items = S.lessons.filter(l => inCamp(l) && name && match(l, kind, name));
+    const hours = []; for (let h = 9; h <= 22; h++) hours.push(h);
+    const H = (SPAN / 60) * HH;
+    let cols = '';
+    for (let d = 0; d < 5; d++) {
+      const L = items.filter(l => +l.d === d), ln = lanes(L);
+      cols += `<div class="col" data-d="${d}" style="height:${H}px">${L.map(l => {
+        const { k, n } = ln.get(l.id), [a, f, t] = col(l.sub), bad = CL.bad.has(l.id);
+        const one = (l.st || []).length === 1;
+        const top = (Math.max(l.s, T0) - T0) / 60 * HH, ht = Math.max(18, (Math.min(l.e, T1) - Math.max(l.s, T0)) / 60 * HH - 2);
+        let tt, sub;
+        if (kind === 'st') { tt = titleSt(l); sub = [l.rm, l.tc].filter(Boolean).join(' · '); }
+        else { tt = one ? l.st[0] : title(l); sub = [kind === 'tc' ? l.rm : l.tc, one ? short(l.sub) : (l.st || []).length ? `학생 ${l.st.length}명` : ''].filter(Boolean).join(' · '); }
+        return `<div class="blk${bad ? ' bad' : ''}" data-id="${esc(l.id)}" style="top:${top + 1}px;height:${ht}px;left:calc(${k} * 100% / ${n} + 2px);width:calc(100% / ${n} - 4px);--a:${a};--f:${f};--t:${t}" title="${esc(title(l) + ' · ' + fmtK(l.s) + '–' + fmt(l.e) + (l.st && l.st.length > 1 ? ' · ' + l.st.join(', ') : ''))}">${bad ? '<i class="tag">겹침</i>' : ''}<b>${esc(tt)}</b>${sub ? `<span class="rm">${esc(sub)}</span>` : ''}<span class="tm">${fmt(l.s)}<span class="te">–${fmt(l.e)}</span></span></div>`;
+      }).join('')}</div>`;
+    }
+    $('#main').innerHTML = `<div class="wk" style="--n:5"><div class="wk-h"><div></div>${DAYS.map((d, i) => `<div>${d}<small>${datesTxt(V.camp, i)}</small></div>`).join('')}</div>
+<div class="wk-b"><div class="ax" style="height:${H}px">${hours.map(h => `<span style="top:${(h - 9) * HH}px${h === 9 ? ';transform:none' : ''}">${axLabel(h)}</span>`).join('')}</div>${cols}</div>
+${!name ? `<div class="empty-wk">${kind === 'st' ? '[학생·설정]에서 학생을 먼저 넣어 주세요.' : '수업을 넣으면 여기에 보여요.'}</div>` : ''}</div>`;
+  }
+
+  function renderMx() {
+    const d = V.day, day = S.lessons.filter(l => inCamp(l) && +l.d === d);
+    const hrs = []; for (let h = 9; h <= 22; h++) hrs.push(h);
+    const head = `<div class="mx-row hd"><div class="mx-n"></div><div class="mx-t">${hrs.map(h => `<span style="left:${(h - 9) / 13 * 100}%">${h === 22 ? '' : axLabel(h)}</span>`).join('')}</div></div>`;
+    const row = (kind, name, lab, extra) => {
+      const L = day.filter(l => match(l, kind, name)), ln = lanes(L);
+      const min = L.reduce((a, l) => a + (l.e - l.s), 0), bad = kind === 'st' && CL.badSt.has(d + '|' + name);
+      const bars = L.map(l => {
+        const { k, n } = ln.get(l.id), [a, f, t] = col(l.sub), one = (l.st || []).length === 1;
+        const left = (Math.max(l.s, T0) - T0) / SPAN * 100, w = (Math.min(l.e, T1) - Math.max(l.s, T0)) / SPAN * 100;
+        const lbl = '<span class="lb">' + (kind === 'st' ? `<b>${esc(short(l.sub))}</b>${l.lv && !TG.includes(l.lv) ? ' ' + esc(l.lv) : ''}${l.rm && l.e - l.s >= 90 ? ` <i>· ${esc(l.rm)}</i>` : ''}`
+          : `<b>${esc(one ? l.st[0] : short(l.sub) + (l.lv ? ' ' + lvS(l.lv) : ''))}</b>${!one && (l.st || []).length ? ` <i>${l.st.length}명</i>` : one ? ` <i>${esc(short(l.sub))}</i>` : ''}`) + '</span>';
+        const cls = n > 1 ? ` half${k + 1 > 2 ? 2 : k + 1}` : '';
+        return `<div class="bar1${CL.bad.has(l.id) ? ' bad' : ''}${cls}" data-id="${esc(l.id)}" style="left:calc(${left}% + 1px);width:calc(${w}% - 2px);--a:${a};--f:${f};--t:${t}" title="${esc(title(l) + ' · ' + fmtK(l.s) + '–' + fmt(l.e) + (l.rm ? ' · ' + l.rm : '') + (l.tc ? ' · ' + l.tc : ''))}">${lbl}</div>`;
+      }).join('');
+      return `<div class="mx-row"><div class="mx-n${bad ? ' bad' : ''}"><b>${esc(name)}</b>${extra || ''}<small>${min ? durTxt(min) : ''}</small></div><div class="mx-t" data-k="${kind}" data-n="${esc(name)}">${bars}</div></div>`;
+    };
+    let h = '';
+    const st = sortedStudents();
+    if (!st.length) h += `<div class="mx-g">학생<small>[학생·설정]에서 학생을 넣으면 한 사람이 한 줄씩 보여요</small></div>`;
+    const groups = [...TG, ''];
+    groups.forEach(g => {
+      const list = st.filter(x => g ? x.t === g : !TG.includes(x.t));
+      if (!list.length) return;
+      h += `<div class="mx-g">${g || '구분 없음'}<small>${list.length}명</small></div>` + list.map(x => row('st', x.n, x.n, x.lv ? `<span class="lvt">${esc(x.lv)}</span>` : '')).join('');
+    });
+    const tcs = people('tc').filter(n => day.some(l => l.tc === n));
+    if (tcs.length) h += `<div class="mx-g">선생님<small>이날 수업이 있는 ${tcs.length}명</small></div>` + tcs.map(n => row('tc', n)).join('');
+    const rms = people('rm');
+    if (rms.length) h += `<div class="mx-g">강의실<small>${rms.length}곳</small></div>` + rms.map(n => row('rm', n)).join('');
+    $('#main').innerHTML = `<div class="mx"><div class="mx-sc"><div class="mx-in">${head}${h}</div></div><p class="mx-tip">빈 곳을 누르면 그 시간에 수업이 추가되고, 막대를 누르면 고칠 수 있어요. 컴퓨터에서는 막대를 옆으로 끌어 시간을 옮길 수 있어요.</p></div>`;
+  }
+
+  // ---------- 화면 조작 ----------
+  $('#v-seg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; V.view = b.dataset.v; render(); });
+  $('#d-seg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; V.day = +b.dataset.d; render(); });
+  $('#w-sel').addEventListener('change', e => { V.who[V.view] = e.target.value; render(); });
+  const step = k => { const l = people(V.view); if (!l.length) return; const i = l.indexOf(V.who[V.view]); V.who[V.view] = l[(i + k + l.length) % l.length]; render(); };
+  $('#w-prev').addEventListener('click', () => step(-1)); $('#w-next').addEventListener('click', () => step(1));
+  $('#c-prev').addEventListener('click', () => { V.camp = 1; render(); }); $('#c-next').addEventListener('click', () => { V.camp = 2; render(); });
+  $('#state').addEventListener('click', () => { if ($('#state').classList.contains('err')) { clearTimeout(flushT); flush(); } });
+  $('#b-add').addEventListener('click', () => openEd(null, { d: V.view === 'mx' ? [V.day] : [] , ...(V.view !== 'mx' && V.who[V.view] ? { [V.view]: V.who[V.view] } : {}) }));
+
+  // 겹침 목록
+  document.addEventListener('click', e => {
+    const pop = $('#cl-pop');
+    if (e.target.id === 'cl-btn') {
+      if (pop) { pop.remove(); return; }
+      const r = e.target.getBoundingClientRect(), div = document.createElement('div');
+      div.className = 'pop'; div.id = 'cl-pop';
+      div.style.top = (r.bottom + window.scrollY + 6) + 'px'; div.style.left = Math.max(8, Math.min(r.left + window.scrollX, innerWidth - 440)) + 'px';
+      div.innerHTML = CL.list.map((c, i) => `<button type="button" data-i="${i}">${DAYS[c.d]} ${fmtK(Math.max(c.a.s, c.b.s))} · <b>${c.t} ${esc(c.w.join(', '))}</b><br>${esc(title(c.a))} ${fmt(c.a.s)}–${fmt(c.a.e)} ↔ ${esc(title(c.b))} ${fmt(c.b.s)}–${fmt(c.b.e)}</button>`).join('');
+      document.body.appendChild(div); return;
+    }
+    if (pop && !pop.contains(e.target)) pop.remove();
+    const it = e.target.closest('#cl-pop button');
+    if (it) {
+      const c = CL.list[+it.dataset.i]; pop.remove();
+      const kind = c.t === '학생' ? 'st' : c.t === '선생님' ? 'tc' : 'rm';
+      V.view = kind; V.who[kind] = c.w[0]; render();
+    }
+  });
+
+  // 누르기·끌기 (주간 판과 한눈에)
+  let drag = null, justDragged = false;
+  $('#main').addEventListener('pointerdown', e => {
+    const el = e.target.closest('.blk,.bar1');
+    if (!el || e.pointerType !== 'mouse' || e.button !== 0) return;
+    const l = byId(el.dataset.id); if (!l) return;
+    const box = el.parentElement.getBoundingClientRect();
+    drag = { el, l, x: e.clientX, y: e.clientY, moved: false, wk: el.classList.contains('blk'), box, dm: 0, dd: 0 };
+    el.setPointerCapture(e.pointerId);
+  });
+  $('#main').addEventListener('pointermove', e => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (!drag.moved && Math.hypot(dx, dy) < 5) return;
+    drag.moved = true; drag.el.classList.add('drag');
+    const len = drag.l.e - drag.l.s;
+    if (drag.wk) {
+      let dm = Math.round(dy / HH * 6) * 10;
+      dm = Math.max(T0 - drag.l.s, Math.min(T1 - drag.l.e, dm));
+      let dd = Math.round(dx / drag.box.width);
+      dd = Math.max(-drag.l.d, Math.min(4 - drag.l.d, dd));
+      drag.dm = dm; drag.dd = dd;
+      drag.el.style.transform = `translate(${dd * drag.box.width}px, ${dm / 60 * HH}px)`;
+      drag.el.querySelector('.tm').textContent = `${DAYS[+drag.l.d + dd]} ${fmt(drag.l.s + dm)}–${fmt(drag.l.s + dm + len)}`;
+    } else {
+      let dm = Math.round(dx / drag.box.width * SPAN / 10) * 10;
+      dm = Math.max(T0 - drag.l.s, Math.min(T1 - drag.l.e, dm));
+      drag.dm = dm;
+      drag.el.style.transform = `translateX(${dm / SPAN * drag.box.width}px)`;
+      drag.el.title = `${fmt(drag.l.s + dm)}–${fmt(drag.l.s + dm + len)}`;
+      let tip = drag.el.querySelector('.tmx'); if (!tip) { tip = document.createElement('span'); tip.className = 'tmx'; drag.el.prepend(tip); }
+      tip.textContent = fmt(drag.l.s + dm);
+    }
+  });
+  const endDrag = () => {
+    if (!drag) return;
+    const d = drag; drag = null;
+    if (!d.moved) return;
+    justDragged = true; setTimeout(() => { justDragged = false; }, 50);
+    if (!d.dm && !d.dd) { render(); return; }
+    const n = { ...d.l, s: d.l.s + d.dm, e: d.l.e + d.dm, d: +d.l.d + d.dd };
+    const many = (n.st || []).length > 1 ? ` (학생 ${n.st.length}명 함께)` : '';
+    apply({ up: [n] }, `옮겼어요 · ${title(n)}${many} → ${DAYS[n.d]} ${fmtK(n.s)}–${fmt(n.e)}`);
+  };
+  $('#main').addEventListener('pointerup', endDrag);
+  $('#main').addEventListener('pointercancel', () => { drag = null; render(); });
+  $('#main').addEventListener('click', e => {
+    if (justDragged) return;
+    const el = e.target.closest('.blk,.bar1');
+    if (el) { const l = byId(el.dataset.id); if (l) openEd(l); return; }
+    const colEl = e.target.closest('.col');
+    if (colEl) {
+      const r = colEl.getBoundingClientRect(), m = T0 + Math.floor((e.clientY - r.top) / HH * 2) * 30;
+      openEd(null, { d: [+colEl.dataset.d], s: Math.min(m, T1 - 60), [V.view]: V.who[V.view] });
+      return;
+    }
+    const tr = e.target.closest('.mx-t[data-k]');
+    if (tr) {
+      const r = tr.getBoundingClientRect(), m = T0 + Math.floor((e.clientX - r.left) / r.width * SPAN / 30) * 30;
+      openEd(null, { d: [V.day], s: Math.min(m, T1 - 60), [tr.dataset.k]: tr.dataset.n });
+    }
+  });
+
+  // ---------- 수업 추가·고치기 ----------
+  let E = null;
+  const LENS = [[50, '50분'], [60, '1시간'], [90, '1시간 30분'], [120, '2시간']];
+  function openEd(l, pre = {}) {
+    if (l) {
+      const ser = l.g ? S.lessons.filter(x => x.g === l.g && inCamp(x)) : [l];
+      E = { id: l.id, base: l, ser, scope: 'one', sub: l.sub, lv: l.lv || '', days: new Set([+l.d]), s: l.s, e: l.e, tc: l.tc || '', rm: l.rm || '', st: new Set(l.st || []), m: l.m || '', q: '' };
+    } else {
+      const pst = pre.st ? [pre.st] : [];
+      const sub = pre.st ? (S.cfg.subjects.find(x => /피아노/.test(x.n)) || S.cfg.subjects[0]).n : S.cfg.subjects[0].n;
+      const s = pre.s ?? 600;
+      E = { id: null, ser: [], scope: 'one', sub, lv: '', days: new Set(pre.d || []), s, e: s + 60, tc: pre.tc || '', rm: pre.rm || '', st: new Set(pst), m: '', q: '' };
+    }
+    $('#ed-h').textContent = l ? '수업 고치기' : '수업 추가';
+    $('#ed-del').hidden = !l; $('#ed-del').textContent = '지우기'; delete $('#ed-del').dataset.arm;
+    $('#ed-s').value = hhmm(E.s); $('#ed-e').value = hhmm(E.e);
+    $('#ed-tc').value = E.tc; $('#ed-rm-x').value = E.rm; $('#ed-m').value = E.m; $('#ed-st-q').value = '';
+    $('#dl-tc').innerHTML = people('tc').map(n => `<option value="${esc(n)}">`).join('');
+    $('#dl-rm').innerHTML = people('rm').map(n => `<option value="${esc(n)}">`).join('');
+    drawEd();
+    $('#ed').showModal();
+  }
+  const edDays = () => E.scope === 'all' ? E.ser.map(x => +x.d) : [...E.days];
+  const exclude = () => new Set(E.scope === 'all' ? E.ser.map(x => x.id) : E.id ? [E.id] : []);
+  function others(d) { const ex = exclude(); return S.lessons.filter(l => inCamp(l) && +l.d === d && !ex.has(l.id) && l.s < E.e && E.s < l.e); }
+  function drawEd() {
+    const ser = E.ser.length > 1;
+    $('#ed-scope').hidden = !ser;
+    if (ser) $('#ed-scope').innerHTML = `같은 묶음 수업이 ${E.ser.length}개 있어요 (${E.ser.map(x => DAYS[x.d]).join('·')}).<label><input type="radio" name="sc" value="one"${E.scope === 'one' ? ' checked' : ''}> 이 요일만</label><label><input type="radio" name="sc" value="all"${E.scope === 'all' ? ' checked' : ''}> 묶음 모두</label>`;
+    $('#ed-sub').innerHTML = S.cfg.subjects.map(x => `<button type="button" class="chip" data-sub="${esc(x.n)}" aria-pressed="${x.n === E.sub}"><i class="dot" style="background:${(HEX[x.c] || HEX.gray)[0]};margin:0"></i>${esc(x.n)}</button>`).join('');
+    const lvs = /청음/.test(E.sub) ? LV : /서울대|한예종/.test(E.sub) ? TG : [];
+    $('#ed-lv-w').hidden = !lvs.length && !E.lv;
+    $('#ed-lv').innerHTML = [...lvs, ...(E.lv && !lvs.includes(E.lv) ? [E.lv] : [])].map(v => `<button type="button" class="chip" data-lv="${esc(v)}" aria-pressed="${v === E.lv}">${esc(v)}</button>`).join('') + `<button type="button" class="chip" data-lv="" aria-pressed="${!E.lv}">없음</button>`;
+    $('#ed-d-l').innerHTML = E.id ? (E.scope === 'all' ? '요일 <small>묶음 모두를 고칠 때는 요일은 그대로예요</small>' : '요일 <small>다른 요일로 옮기려면 눌러요</small>') : '요일 <small>여러 개 고르면 요일마다 하나씩 만들어져요</small>';
+    $('#ed-d').innerHTML = DAYS.map((d, i) => `<button type="button" class="chip" data-day="${i}" aria-pressed="${edDays().includes(i)}"${E.scope === 'all' ? ' disabled' : ''}>${d}</button>`).join('') + (!E.id ? `<button type="button" class="chip" data-day="all">월~금 모두</button>` : '');
+    $('#ed-len').innerHTML = LENS.map(([m, t]) => `<button type="button" class="chip" data-len="${m}" aria-pressed="${E.e - E.s === m}">${t}</button>`).join('');
+    // 강의실
+    const days = edDays();
+    const rooms = people('rm');
+    $('#ed-rm').innerHTML = rooms.map(r => {
+      const use = days.flatMap(d => others(d).filter(o => o.rm === r));
+      return `<button type="button" class="chip room${use.length ? ' busy' : ''}" data-rm="${esc(r)}" aria-pressed="${r === E.rm}">${esc(r)}<small>${use.length ? '사용 중 · ' + esc((use[0].st || []).length === 1 ? use[0].st[0] : title(use[0])) : days.length ? '비어 있음' : ''}</small></button>`;
+    }).join('') || '<span class="note" style="margin:0">강의실은 위 칸에 적거나 [학생·설정]에서 한 번에 넣을 수 있어요.</span>';
+    // 학생
+    const busy = new Set(days.flatMap(d => others(d).flatMap(o => o.st || [])));
+    const q = E.q.trim();
+    const st = sortedStudents().filter(x => !q || x.n.includes(q));
+    let html = '', g0 = null;
+    st.forEach(x => { const g = x.t || '구분 없음'; if (g !== g0) { html += `<div class="stg">${esc(g)}</div>`; g0 = g; } html += `<button type="button" class="stc${busy.has(x.n) ? ' busy' : ''}" data-st="${esc(x.n)}" aria-pressed="${E.st.has(x.n)}" title="${busy.has(x.n) ? '이 시간에 다른 수업이 있어요' : ''}">${esc(x.n)}${x.lv ? ` <small class="mute" style="font-weight:500">${esc(x.lv)}</small>` : ''}</button>`; });
+    [...E.st].filter(n => !stuOf(n)).forEach(n => { html += `<button type="button" class="stc" data-st="${esc(n)}" aria-pressed="true">${esc(n)}</button>`; });
+    $('#ed-st').innerHTML = html || `<span class="note" style="margin:0">${S.cfg.students.length ? '찾는 이름이 없어요.' : '[학생·설정]에서 학생을 먼저 넣어 주세요.'}</span>`;
+    $('#ed-st-n').textContent = `${E.st.size}명`;
+    const quick = [];
+    if (LV.includes(E.lv)) quick.push([`lv:${E.lv}`, `${E.lv} 반 학생 모두`]);
+    if (TG.includes(E.lv)) quick.push([`t:${E.lv}`, `${E.lv} 모두`]);
+    $('#ed-st-quick').innerHTML = quick.map(([k, t]) => `<button type="button" data-q="${esc(k)}">${esc(t)}</button>`).join('');
+    // 겹침
+    const msgs = [];
+    if (!(E.s < E.e)) msgs.push('끝나는 시간이 시작보다 늦어야 해요.');
+    if (!days.length) msgs.push('요일을 골라 주세요.');
+    days.forEach(d => others(d).forEach(o => {
+      const both = (o.st || []).filter(n => E.st.has(n));
+      const w = [];
+      if (both.length) w.push(`학생 ${both.slice(0, 4).join(', ')}${both.length > 4 ? ` 외 ${both.length - 4}명` : ''}`);
+      if (E.tc && o.tc === E.tc) w.push(`${E.tc} 선생님`);
+      if (E.rm && o.rm === E.rm) w.push(`강의실 ${E.rm}`);
+      if (w.length) msgs.push(`${DAYS[d]} ${fmtK(o.s)}–${fmt(o.e)} ${title(o)} — ${w.join(' · ')}`);
+    }));
+    $('#ed-cl').hidden = !msgs.length;
+    $('#ed-cl').innerHTML = msgs.length ? `<b>같은 시간에 겹치는 수업이 있어요</b><ul>${msgs.slice(0, 8).map(m => `<li>${esc(m)}</li>`).join('')}${msgs.length > 8 ? `<li>외 ${msgs.length - 8}개</li>` : ''}</ul><div style="margin-top:4px">겹쳐도 저장은 돼요. 시간표에서 빨갛게 보여요.</div>` : '';
+    $('#ed-ok').disabled = !(E.s < E.e) || !days.length || !E.sub;
+  }
+  $('#ed').addEventListener('click', e => {
+    const b = e.target.closest('button,input[type=radio]'); if (!b) return;
+    if (b.name === 'sc') { E.scope = b.value; if (E.scope === 'one') E.days = new Set([+E.base.d]); drawEd(); return; }
+    if (b.dataset.sub != null) { E.sub = b.dataset.sub; if (!/청음|서울대|한예종/.test(E.sub) && (LV.includes(E.lv) || TG.includes(E.lv))) E.lv = ''; }
+    else if (b.dataset.lv != null) E.lv = b.dataset.lv;
+    else if (b.dataset.day != null) {
+      if (b.dataset.day === 'all') E.days = new Set([0, 1, 2, 3, 4]);
+      else if (E.id) E.days = new Set([+b.dataset.day]);
+      else { const i = +b.dataset.day; E.days.has(i) ? E.days.delete(i) : E.days.add(i); }
+    }
+    else if (b.dataset.len) { E.e = E.s + +b.dataset.len; $('#ed-e').value = hhmm(E.e); }
+    else if (b.dataset.rm != null) { E.rm = E.rm === b.dataset.rm ? '' : b.dataset.rm; $('#ed-rm-x').value = E.rm; }
+    else if (b.dataset.st != null) { const n = b.dataset.st; E.st.has(n) ? E.st.delete(n) : E.st.add(n); }
+    else if (b.dataset.q) { const [k, v] = b.dataset.q.split(/:(.*)/); S.cfg.students.filter(x => k === 'lv' ? x.lv === v : x.t === v).forEach(x => E.st.add(x.n)); }
+    else if (b.id === 'ed-st-none') E.st.clear();
+    else return;
+    drawEd();
+  });
+  $('#ed-s').addEventListener('change', e => { const m = parseT(e.target.value); if (isFinite(m)) { const len = E.e - E.s; E.s = m; E.e = m + (len > 0 ? len : 60); $('#ed-e').value = hhmm(E.e); drawEd(); } });
+  $('#ed-e').addEventListener('change', e => { const m = parseT(e.target.value); if (isFinite(m)) { E.e = m; drawEd(); } });
+  $('#ed-tc').addEventListener('input', e => { E.tc = e.target.value.trim(); drawEdSoon(); });
+  $('#ed-rm-x').addEventListener('input', e => { E.rm = e.target.value.trim(); drawEdSoon(); });
+  $('#ed-m').addEventListener('input', e => { E.m = e.target.value; });
+  $('#ed-st-q').addEventListener('input', e => { E.q = e.target.value; drawEd(); });
+  let edT = 0; const drawEdSoon = () => { clearTimeout(edT); edT = setTimeout(drawEd, 250); };
+  $('#ed-form').addEventListener('submit', e => {
+    e.preventDefault();
+    if (!(E.s < E.e) || !edDays().length) return;
+    const f = { sub: E.sub, lv: E.lv, s: E.s, e: E.e, tc: E.tc, rm: E.rm, st: [...E.st], m: E.m.trim() };
+    let up = [], msg;
+    if (!E.id) {
+      const days = [...E.days].sort(), g = days.length > 1 ? 'g' + uid() : '';
+      up = days.map(d => ({ id: uid() + d, c: +V.camp, d, ...f, g }));
+      msg = `넣었어요 · ${title(f)} ${days.map(d => DAYS[d]).join('·')} ${fmtK(f.s)}–${fmt(f.e)}`;
+    } else if (E.scope === 'all') {
+      up = E.ser.map(x => ({ ...x, ...f }));
+      msg = `고쳤어요 · ${title(f)} 묶음 ${up.length}개`;
+    } else {
+      up = [{ ...E.base, ...f, d: [...E.days][0] }];
+      msg = `고쳤어요 · ${title(f)} ${DAYS[up[0].d]} ${fmtK(f.s)}–${fmt(f.e)}`;
+    }
+    if (f.tc && !S.cfg.teachers.includes(f.tc)) { S.cfg.teachers.push(f.tc); queue({ cfg: true }); }
+    if (f.rm && !S.cfg.rooms.includes(f.rm)) { S.cfg.rooms.push(f.rm); queue({ cfg: true }); }
+    $('#ed').close();
+    apply({ up }, msg);
+  });
+  $('#ed-del').addEventListener('click', e => {
+    const b = e.currentTarget;
+    if (!b.dataset.arm) { b.dataset.arm = '1'; b.textContent = E.scope === 'all' ? `묶음 ${E.ser.length}개 지울까요? 한 번 더` : '한 번 더 누르면 지워져요'; return; }
+    const ids = E.scope === 'all' ? E.ser.map(x => x.id) : [E.id];
+    $('#ed').close();
+    apply({ del: ids }, `지웠어요 · ${title(E.base)}${ids.length > 1 ? ' ' + ids.length + '개' : ''}`);
+  });
+  $$('dialog [data-close]').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
+
+  // ---------- 피아노 자동 채우기 ----------
+  const A = { days: new Set([0, 1, 2, 3, 4]), len: 60, n: 1, rooms: new Set(), t: '모두' };
+  function openAuto() {
+    const rooms = people('rm');
+    if (!A.rooms.size) rooms.filter(r => /피아노|연습/.test(r)).forEach(r => A.rooms.add(r));
+    [...A.rooms].forEach(r => { if (!rooms.includes(r)) A.rooms.delete(r); });
+    drawAuto(); $('#au').showModal();
+  }
+  function drawAuto() {
+    $('#au-d').innerHTML = DAYS.map((d, i) => `<button type="button" class="chip" data-ad="${i}" aria-pressed="${A.days.has(i)}">${d}</button>`).join('');
+    $('#au-len').innerHTML = [[60, '1시간'], [90, '1시간 30분'], [120, '2시간']].map(([m, t]) => `<button type="button" class="chip" data-al="${m}" aria-pressed="${A.len === m}">${t}</button>`).join('');
+    $('#au-n').innerHTML = [1, 2].map(n => `<button type="button" class="chip" data-an="${n}" aria-pressed="${A.n === n}">${n}번</button>`).join('');
+    const rooms = people('rm');
+    $('#au-rm').innerHTML = rooms.map(r => `<button type="button" class="chip" data-ar="${esc(r)}" aria-pressed="${A.rooms.has(r)}">${esc(r)}</button>`).join('') || '<span class="note" style="margin:0">[학생·설정] → 선생님·강의실에서 피아노실을 먼저 넣어 주세요.</span>';
+    $('#au-t').innerHTML = ['모두', ...TG].map(t => `<button type="button" class="chip" data-at="${esc(t)}" aria-pressed="${A.t === t}">${t === '모두' ? '학생 모두' : esc(t)}</button>`).join('');
+    const ok = A.days.size && A.rooms.size && S.cfg.students.length;
+    $('#au-ok').disabled = !ok;
+    $('#au-msg').textContent = !S.cfg.students.length ? '학생을 먼저 넣어 주세요.' : `${CAMPS[V.camp].name}에 넣어요. 그날 피아노 연습이 이미 있는 학생은 모자란 만큼만 채워요.`;
+  }
+  $('#au').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.ad) { const i = +b.dataset.ad; A.days.has(i) ? A.days.delete(i) : A.days.add(i); }
+    else if (b.dataset.al) A.len = +b.dataset.al;
+    else if (b.dataset.an) A.n = +b.dataset.an;
+    else if (b.dataset.ar != null) { const r = b.dataset.ar; A.rooms.has(r) ? A.rooms.delete(r) : A.rooms.add(r); }
+    else if (b.dataset.at) A.t = b.dataset.at;
+    else return;
+    drawAuto();
+  });
+  function autoFill(o) {
+    const pianoSub = (S.cfg.subjects.find(x => /피아노/.test(x.n)) || { n: '피아노 연습' }).n;
+    const isP = l => /피아노/.test(l.sub);
+    const studs = sortedStudents().filter(x => o.t === '모두' || x.t === o.t);
+    const add = [], miss = [];
+    const roomUse = {};
+    for (const d of [...o.days].sort()) {
+      const day = S.lessons.filter(l => +l.c === +o.c && +l.d === d);
+      const busyMin = n => day.filter(l => (l.st || []).includes(n)).reduce((a, l) => a + l.e - l.s, 0);
+      const order = studs.slice().sort((a, b) => busyMin(b.n) - busyMin(a.n) || ((a.n.charCodeAt(0) * 7 + d * 13) % 11) - ((b.n.charCodeAt(0) * 7 + d * 13) % 11));
+      for (const st of order) {
+        const have = day.filter(l => (l.st || []).includes(st.n) && isP(l)).length;
+        for (let k = have; k < o.n; k++) {
+          let best = null;
+          const mine = day.filter(l => (l.st || []).includes(st.n));
+          for (let t = o.s; t + o.len <= o.e; t += 30) {
+            const e = t + o.len;
+            if (mine.some(l => l.s < e && t < l.e)) continue;
+            const free = [...o.rooms].filter(r => !day.some(l => l.rm === r && l.s < e && t < l.e));
+            if (!free.length) continue;
+            const load = day.filter(l => isP(l) && l.s < e && t < l.e).length;
+            const gap = mine.length ? Math.min(...mine.map(l => Math.max(0, l.s - e, t - l.e))) : (t - o.s);
+            const score = load * 60 + gap / 10 + (mine.some(l => isP(l) && Math.max(l.s - e, t - l.e) < 30) ? 40 : 0);
+            if (!best || score < best.score) best = { t, score, room: free.sort((a, b) => (roomUse[a] || 0) - (roomUse[b] || 0))[0] };
+          }
+          if (!best) { miss.push(`${DAYS[d]} ${st.n}`); break; }
+          roomUse[best.room] = (roomUse[best.room] || 0) + 1;
+          const l = { id: uid() + 'p' + d, c: +o.c, d, s: best.t, e: best.t + o.len, sub: pianoSub, lv: '', tc: '', rm: best.room, st: [st.n], m: '', g: '', ...(o.ex ? { ex: 1 } : {}) };
+          day.push(l); add.push(l);
+        }
+      }
+    }
+    return { add, miss };
+  }
+  $('#au-form').addEventListener('submit', e => {
+    e.preventDefault();
+    const s = parseT($('#au-s').value), en = parseT($('#au-e').value);
+    if (!(s < en)) { $('#au-msg').textContent = '시간 범위를 확인해 주세요.'; return; }
+    const { add, miss } = autoFill({ c: V.camp, days: A.days, len: A.len, n: A.n, rooms: A.rooms, t: A.t, s, e: en });
+    if (!add.length) { $('#au-msg').textContent = miss.length ? `넣을 자리가 없어요: ${miss.slice(0, 6).join(', ')}` : '이미 모두 채워져 있어요.'; return; }
+    $('#au').close();
+    apply({ up: add }, `피아노 연습 ${add.length}개를 넣었어요${miss.length ? ` · 자리가 없어 못 넣은 ${miss.length}건: ${miss.slice(0, 3).join(', ')}${miss.length > 3 ? ' …' : ''}` : ''}`);
+  });
+  $('#b-auto').addEventListener('click', openAuto);
+
+  // ---------- 학생·설정 ----------
+  let W = null, seTab = 'st';
+  function openSet() {
+    W = { students: S.cfg.students.map(x => ({ ...x, o: x.n })), teachers: S.cfg.teachers.join('\n'), rooms: S.cfg.rooms.join('\n'), subjects: S.cfg.subjects.map(x => ({ ...x, o: x.n })), paste: false };
+    $('#se-msg').textContent = ''; drawSet(); $('#se').showModal();
+  }
+  function drawSet() {
+    $$('#se-tabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === seTab));
+    const opt = (list, v, none) => (none ? `<option value="">${none}</option>` : '') + list.map(x => `<option${x === v ? ' selected' : ''}>${esc(x)}</option>`).join('');
+    let h = '';
+    if (seTab === 'st') {
+      h = `<p class="note" style="margin-top:0">구분과 청음 반을 정해 두면 수업에 학생을 넣을 때 ‘초급 반 학생 모두’처럼 한 번에 넣을 수 있어요. 이름을 고치면 시간표에도 같이 바뀌어요.</p>
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"><button type="button" id="se-add">+ 학생 한 명</button><button type="button" id="se-paste-t">${W.paste ? '붙여넣기 닫기' : '여러 명 붙여넣기'}</button><span class="note" style="margin:0;align-self:center">${W.students.length}명</span></div>
+${W.paste ? `<div class="fl"><textarea id="se-paste" placeholder="한 줄에 한 명 · 엑셀에서 복사해도 돼요&#10;김하늘	초등~고2	초급&#10;이도윤, 예비고3, 입시"></textarea><div class="note">순서: 이름, 구분, 청음 반. 구분은 ‘고3·N수·재수’가 들어가면 예비고3·N수생, 아니면 초등~고2로 넣어요.</div><button type="button" id="se-paste-go">명단에 넣기</button></div>` : ''}
+<table class="stt"><thead><tr><th>이름</th><th>구분</th><th>청음 반</th><th>메모</th><th></th></tr></thead><tbody>${W.students.map((x, i) => `<tr><td><input data-i="${i}" data-f="n" value="${esc(x.n)}" maxlength="20" aria-label="이름"></td><td><select data-i="${i}" data-f="t" aria-label="구분">${opt(TG, x.t, '정하지 않음')}</select></td><td><select data-i="${i}" data-f="lv" aria-label="청음 반">${opt(LV, x.lv, '없음')}</select></td><td><input data-i="${i}" data-f="m" value="${esc(x.m || '')}" maxlength="100" aria-label="메모"></td><td><button type="button" data-rmst="${i}">빼기</button></td></tr>`).join('')}</tbody></table>`;
+    } else if (seTab === 'tr') {
+      h = `<div class="row2"><div class="fl"><label for="se-tc">선생님 <span class="mute" style="font-weight:500">· 한 줄에 한 명</span></label><textarea id="se-tc" style="min-height:220px">${esc(W.teachers)}</textarea></div>
+<div class="fl"><label for="se-rm">강의실 <span class="mute" style="font-weight:500">· 한 줄에 하나</span></label><textarea id="se-rm" style="min-height:220px" placeholder="청음 1&#10;피아노 1&#10;피아노 2">${esc(W.rooms)}</textarea></div></div>
+<p class="note">이름에 ‘피아노’가 들어간 강의실은 피아노 자동 채우기에서 먼저 골라져요.</p>`;
+    } else if (seTab === 'sb') {
+      h = `<p class="note" style="margin-top:0">과목 이름과 색이에요. 이름에 ‘청음’이 들어가면 초급·중급·고급·입시 반을, ‘서울대’가 들어가면 예비고3·N수생·초등~고2 반을 고를 수 있어요.</p>
+${W.subjects.map((x, i) => `<div class="subj"><input data-si="${i}" data-f="n" value="${esc(x.n)}" maxlength="20" aria-label="과목 이름"><select data-si="${i}" data-f="c" aria-label="색">${Object.keys(HEX).map(c => `<option value="${c}"${c === x.c ? ' selected' : ''}>${HEXN[c]}</option>`).join('')}</select><button type="button" data-rmsb="${i}">빼기</button></div>`).join('')}
+<button type="button" id="sb-add">+ 과목 추가</button>`;
+    } else {
+      const ex = S.cfg.students.some(x => x.ex) || S.lessons.some(l => l.ex);
+      h = `<div class="fl"><label for="pw-me">내 이름 <span class="mute" style="font-weight:500">· 누가 고쳤는지 시트에 남아요</span></label><input id="pw-me" value="${esc(ME)}" maxlength="20"></div>
+<div class="fl"><div class="lb">비밀번호 바꾸기 <small>원장님께도 새 비밀번호를 알려 주세요</small></div><div class="row2"><input id="pw-new" type="password" placeholder="새 비밀번호 (4글자 이상)" autocomplete="new-password"><input id="pw-new2" type="password" placeholder="한 번 더" autocomplete="new-password"></div><button type="button" id="pw-go" style="margin-top:8px">비밀번호 바꾸기</button></div>
+<div class="fl"><div class="lb">예시</div><p class="note" style="margin-top:0">지어낸 학생 24명과 수업으로 어떻게 보이는지 볼 수 있어요. 예시는 [예시 지우기]로 한 번에 없어져요.</p>
+<button type="button" id="ex-go"${S.lessons.some(l => inCamp(l) && !l.ex) ? ' disabled title="이 캠프에 이미 수업이 있어요"' : ''}>예시로 채워 보기 (${CAMPS[V.camp].name})</button> <button type="button" id="ex-del"${ex ? '' : ' disabled'}>예시 지우기</button></div>
+<div class="fl"><div class="lb">지우기·잠그기</div><button type="button" class="danger" id="wipe">${CAMPS[V.camp].name} 수업 모두 지우기</button> <button type="button" id="lock-me">이 기기에서 잠그기</button></div>`;
+    }
+    $('#se-body').innerHTML = h;
+    $('#se-ok').hidden = seTab === 'pw';
+  }
+  const tgOf = s => /고3|n수|N수|재수|삼수|수능/.test(s) ? TG[0] : s ? TG[1] : '';
+  $('#se').addEventListener('input', e => {
+    const t = e.target;
+    if (t.dataset.i != null) W.students[+t.dataset.i][t.dataset.f] = t.value;
+    else if (t.dataset.si != null) W.subjects[+t.dataset.si][t.dataset.f] = t.value;
+    else if (t.id === 'se-tc') W.teachers = t.value;
+    else if (t.id === 'se-rm') W.rooms = t.value;
+  });
+  $('#se').addEventListener('change', e => { const t = e.target; if (t.dataset.i != null) W.students[+t.dataset.i][t.dataset.f] = t.value; if (t.dataset.si != null) W.subjects[+t.dataset.si][t.dataset.f] = t.value; });
+  $('#se').addEventListener('click', async e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.t) { seTab = b.dataset.t; drawSet(); return; }
+    if (b.id === 'se-add') { W.students.push({ n: '', t: '', lv: '', m: '' }); drawSet(); const ins = $$('#se-body input[data-f=n]'); ins[ins.length - 1]?.focus(); return; }
+    if (b.id === 'se-paste-t') { W.paste = !W.paste; drawSet(); if (W.paste) $('#se-paste').focus(); return; }
+    if (b.id === 'se-paste-go') {
+      let n = 0;
+      $('#se-paste').value.split(/\r?\n/).forEach(line => {
+        const p = line.split(/\t|,|\s+/).map(x => x.trim()).filter(Boolean);
+        if (!p[0] || W.students.some(x => x.n === p[0])) return;
+        const rest = p.slice(1).join(' ');
+        W.students.push({ n: p[0].slice(0, 20), t: TG.includes(p[1]) ? p[1] : tgOf(rest), lv: LV.find(v => rest.includes(v)) || '', m: '' }); n++;
+      });
+      W.paste = false; drawSet(); $('#se-msg').textContent = `${n}명을 넣었어요. [저장]을 눌러 주세요.`; return;
+    }
+    if (b.dataset.rmst) { W.students.splice(+b.dataset.rmst, 1); drawSet(); return; }
+    if (b.dataset.rmsb) { W.subjects.splice(+b.dataset.rmsb, 1); drawSet(); return; }
+    if (b.id === 'sb-add') { W.subjects.push({ n: '', c: 'gray' }); drawSet(); return; }
+    if (b.id === 'pw-go') {
+      const a = $('#pw-new').value, c = $('#pw-new2').value;
+      if (a.length < 4) { $('#se-msg').textContent = '새 비밀번호는 4글자 이상이에요.'; return; }
+      if (a !== c) { $('#se-msg').textContent = '두 칸이 달라요.'; return; }
+      $('#se-msg').textContent = '바꾸는 중…';
+      await post({ action: 'tbPass', key: KEY, newKey: a });
+      await sleep(1200);
+      const r = await jp({ action: 'tbRead', key: a }).catch(() => ({}));
+      if (r.ok) { KEY = a; store.set('elmu-tb-key', a, !!localStorage.getItem('elmu-tb-key')); $('#se-msg').textContent = '비밀번호를 바꿨어요.'; $('#pw-new').value = $('#pw-new2').value = ''; }
+      else $('#se-msg').textContent = '바뀌지 않았어요. 잠시 후 다시 해 주세요.';
+      return;
+    }
+    if (b.id === 'ex-go') { sample(); $('#se').close(); return; }
+    if (b.id === 'ex-del') {
+      const ids = S.lessons.filter(l => l.ex).map(l => l.id);
+      S.cfg.students = S.cfg.students.filter(x => !x.ex);
+      S.cfg.teachers = S.cfg.teachers.filter(x => !EX.teachers.includes(x) || S.lessons.some(l => !l.ex && l.tc === x));
+      S.cfg.rooms = S.cfg.rooms.filter(x => !EX.rooms.includes(x) || S.lessons.some(l => !l.ex && l.rm === x));
+      queue({ cfg: true }); $('#se').close();
+      apply({ del: ids }, `예시를 지웠어요`, true); return;
+    }
+    if (b.id === 'wipe') {
+      if (!b.dataset.arm) { b.dataset.arm = 1; b.textContent = '정말 지울까요? 한 번 더 누르면 지워져요'; return; }
+      const ids = S.lessons.filter(inCamp).map(l => l.id);
+      $('#se').close(); apply({ del: ids }, `${CAMPS[V.camp].name} 수업 ${ids.length}개를 지웠어요`); return;
+    }
+    if (b.id === 'lock-me') { store.del('elmu-tb-key'); KEY = ''; $('#se').close(); showLock('key'); return; }
+  });
+  $('#se').addEventListener('change', e => { if (e.target.id === 'pw-me') { ME = e.target.value.trim(); store.set('elmu-name', ME); $('#se-msg').textContent = '이름을 바꿨어요.'; } });
+  $('#se-ok').addEventListener('click', () => {
+    const names = W.students.map(x => x.n.trim()).filter(Boolean);
+    const dup = names.find((n, i) => names.indexOf(n) !== i);
+    if (dup) { $('#se-msg').textContent = `‘${dup}’ 이름이 두 번 있어요. 하나는 ‘${dup}2’처럼 바꿔 주세요.`; return; }
+    const ren = {}, keep = new Set(names);
+    W.students.forEach(x => { if (x.o && x.n.trim() && x.o !== x.n.trim()) ren[x.o] = x.n.trim(); });
+    const gone = S.cfg.students.map(x => x.n).filter(n => !keep.has(n) && !ren[n]);
+    const subRen = {};
+    W.subjects.forEach(x => { if (x.o && x.n.trim() && x.o !== x.n.trim()) subRen[x.o] = x.n.trim(); });
+    S.cfg.students = W.students.filter(x => x.n.trim()).map(x => { const o = { n: x.n.trim(), t: x.t || '', lv: x.lv || '', m: (x.m || '').trim() }; if (x.ex) o.ex = 1; return o; });
+    const lines = s => [...new Set(s.split(/\r?\n|,/).map(x => x.trim()).filter(Boolean))];
+    S.cfg.teachers = lines(W.teachers); S.cfg.rooms = lines(W.rooms);
+    const subs = W.subjects.filter(x => x.n.trim()).map(x => ({ n: x.n.trim(), c: x.c || 'gray' }));
+    S.cfg.subjects = subs.length ? subs : defCfg().subjects;
+    const up = [];
+    S.lessons.forEach(l => {
+      let ch = false; const st = (l.st || []).map(n => ren[n] ? (ch = true, ren[n]) : n).filter(n => gone.includes(n) ? (ch = true, false) : true);
+      const sub = subRen[l.sub] ? (ch = true, subRen[l.sub]) : l.sub;
+      if (ch) up.push({ ...l, st, sub });
+    });
+    queue({ cfg: true });
+    if (up.length) apply({ up }, `학생·설정을 저장했어요 · 수업 ${up.length}개에 반영`, true); else { render(); toast('학생·설정을 저장했어요'); }
+    $('#se').close();
+  });
+  $('#b-set').addEventListener('click', openSet);
+
+  // ---------- 예시 ----------
+  const EX = {
+    teachers: ['김선생', '이선생', '박선생', '최선생'],
+    rooms: ['청음 1', '청음 2', '청음 3', '큰 강의실', '피아노 1', '피아노 2', '피아노 3', '피아노 4', '피아노 5', '피아노 6'],
+    students: [['김하늘', 0, '입시'], ['이도윤', 0, '입시'], ['박서연', 0, '고급'], ['최지우', 0, '입시'], ['정하준', 0, '고급'], ['강민서', 0, '입시'], ['조예린', 0, '고급'], ['윤시우', 0, '입시'], ['장서아', 1, '중급'], ['임도현', 1, '초급'], ['한지안', 1, '중급'], ['오하윤', 1, '초급'], ['서준우', 1, '고급'], ['신유나', 1, '중급'], ['권태오', 1, '초급'], ['황보은', 1, '중급'], ['안지호', 1, '고급'], ['송하린', 1, '초급'], ['전우진', 1, '중급'], ['홍나연', 1, '고급'], ['고은찬', 1, '초급'], ['문채아', 1, '중급'], ['양시온', 0, '고급'], ['배수아', 1, '초급']]
+  };
+  function sample() {
+    const c = +V.camp;
+    EX.teachers.forEach(t => { if (!S.cfg.teachers.includes(t)) S.cfg.teachers.push(t); });
+    EX.rooms.forEach(r => { if (!S.cfg.rooms.includes(r)) S.cfg.rooms.push(r); });
+    EX.students.forEach(([n, t, lv]) => { if (!stuOf(n)) S.cfg.students.push({ n, t: TG[t], lv, m: '', ex: 1 }); });
+    const ofLv = lv => S.cfg.students.filter(x => x.ex && x.lv === lv).map(x => x.n);
+    const ofT = t => S.cfg.students.filter(x => x.ex && x.t === t).map(x => x.n);
+    const up = [];
+    const ear = [['초급', 600, '청음 1', '김선생'], ['중급', 610, '청음 2', '이선생'], ['고급', 780, '청음 1', '박선생'], ['입시', 790, '청음 2', '최선생']];
+    ear.forEach(([lv, s, rm, tc], i) => { const g = 'gx' + i + uid(); for (let d = 0; d < 5; d++) { const ss = d === 2 && lv === '고급' ? s + 60 : s; up.push({ id: uid() + 'e' + i + d, c, d, s: ss, e: ss + 60, sub: '그룹 청음', lv, tc, rm, st: ofLv(lv), m: '', g, ex: 1 }); } });
+    const sg = 'gs' + uid(), sg2 = 'gt' + uid();
+    [0, 4].forEach(d => {
+      up.push({ id: uid() + 's' + d, c, d, s: 960, e: 1080, sub: '서울대·한예종', lv: TG[0], tc: '박선생', rm: '큰 강의실', st: ofT(TG[0]), m: '', g: sg, ex: 1 });
+      up.push({ id: uid() + 't' + d, c, d, s: 1110, e: 1200, sub: '서울대·한예종', lv: TG[1], tc: '이선생', rm: '큰 강의실', st: ofT(TG[1]), m: '', g: sg2, ex: 1 });
+    });
+    up.push({ id: uid() + 'h', c, d: 1, s: 1110, e: 1230, sub: '화성', lv: '', tc: '김선생', rm: '청음 3', st: ofT(TG[0]).slice(0, 5), m: '', g: '', ex: 1 });
+    up.forEach(l => { const i = S.lessons.findIndex(x => x.id === l.id); if (i < 0) S.lessons.push(l); });
+    const { add } = autoFill({ c, days: new Set([0, 1, 2, 3, 4]), len: 60, n: 1, rooms: new Set(EX.rooms.filter(r => /피아노/.test(r))), t: '모두', s: 600, e: 1260, ex: true });
+    S.lessons = S.lessons.filter(l => !up.includes(l));
+    up.push(...add);
+    up.push({ id: uid() + 'x', c, d: 0, s: 630, e: 690, sub: '시창', lv: '', tc: '최선생', rm: '청음 3', st: ['임도현'], m: '예시 · 일부러 겹치게', g: '', ex: 1 });
+    queue({ cfg: true });
+    V.view = 'mx'; V.day = 0;
+    apply({ up }, `예시 수업 ${up.length}개를 넣었어요 · 빨간 곳이 겹치는 곳이에요`);
+  }
+
+  // ---------- 내보내기 ----------
+  async function copyText(t) {
+    try { await navigator.clipboard.writeText(t); }
+    catch (e) { const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); }
+  }
+  function personText(kind, name) {
+    const L = S.lessons.filter(l => inCamp(l) && match(l, kind, name)).sort((a, b) => a.d - b.d || a.s - b.s);
+    const c = CAMPS[V.camp];
+    const lines = [`${name}${kind === 'tc' ? ' 선생님' : ''} 시간표 · ${c.name} ${c.range}`];
+    for (let d = 0; d < 5; d++) {
+      const day = L.filter(l => +l.d === d);
+      if (!day.length) continue;
+      day.forEach((l, i) => {
+        const who = kind === 'st' ? '' : (l.st || []).length === 1 ? l.st[0] + ' · ' : '';
+        lines.push(`${i ? '　 ' : DAYS[d] + ' '} ${fmtK(l.s)}–${fmt(l.e)} ${who}${title(l)}${l.rm ? ' · ' + l.rm : ''}${kind !== 'tc' && l.tc ? ' · ' + l.tc : ''}`);
+      });
+    }
+    if (lines.length === 1) lines.push('아직 수업이 없어요.');
+    lines.push('※ 강의실은 바뀔 수 있어요. 수업 전에 꼭 확인해 주세요.');
+    return lines.join('\n');
+  }
+  function dayText(d) {
+    const c = CAMPS[V.camp], day = S.lessons.filter(l => inCamp(l) && +l.d === d);
+    const lines = [`${DAYS[d]}요일 학생 시간표 · ${c.name} (${datesTxt(V.camp, d)})`];
+    sortedStudents().forEach(x => {
+      const L = day.filter(l => (l.st || []).includes(x.n)).sort((a, b) => a.s - b.s);
+      lines.push(`${x.n}: ${L.length ? L.map(l => `${fmtK(l.s)} ${short(l.sub)}${l.lv ? ' ' + l.lv : ''}${l.rm ? '(' + l.rm + ')' : ''}`).join(' · ') : '수업 없음'}`);
+    });
+    return lines.join('\n');
+  }
+  $('#b-text').addEventListener('click', async () => {
+    if (V.view === 'mx') await copyText(dayText(V.day));
+    else { if (!V.who[V.view]) return; await copyText(personText(V.view, V.who[V.view])); }
+    toast('문자로 복사했어요. 카톡에 붙여 넣으면 돼요');
+  });
+
+  const FONT = '"Pretendard Variable", Pretendard, "Noto Sans KR", sans-serif';
+  function rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+  function fit(g, t, w) { if (g.measureText(t).width <= w) return t; while (t.length > 1 && g.measureText(t + '…').width > w) t = t.slice(0, -1); return t + '…'; }
+  function drawWeek(kind, name) {
+    const Wd = 1600, PX = 60, AX = 110, HHc = 100, top0 = 330, H = 13 * HHc;
+    const cv = document.createElement('canvas'); cv.width = Wd; cv.height = top0 + H + 120;
+    const g = cv.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
+    g.fillStyle = '#111'; g.fillRect(0, 0, Wd, 14);
+    const c = CAMPS[V.camp], L = S.lessons.filter(l => inCamp(l) && match(l, kind, name));
+    g.textBaseline = 'alphabetic';
+    g.font = `800 66px ${FONT}`; g.fillText(`${name}${kind === 'tc' ? ' 선생님' : ''} 시간표`, PX, 118);
+    g.fillStyle = '#666'; g.font = `500 30px ${FONT}`; g.fillText(`${c.name} · ${c.range} · ELMU 작곡입시`, PX, 172);
+    const cnt = {}; L.forEach(l => { cnt[l.sub] = (cnt[l.sub] || 0) + 1; });
+    let x = PX; g.font = `700 28px ${FONT}`;
+    Object.entries(cnt).forEach(([k, n]) => { g.fillStyle = col(k)[0]; rr(g, x, 210, 22, 22, 5); g.fill(); g.fillStyle = '#111'; const t = `${short(k)} ${n}`; g.fillText(t, x + 32, 231); x += 32 + g.measureText(t).width + 30; });
+    const min = L.reduce((a, l) => a + l.e - l.s, 0);
+    g.fillStyle = '#444'; g.font = `600 28px ${FONT}`; g.fillText(`한 주 ${L.length}건 · ${durTxt(min)}`, x + 6, 231);
+    const cw = (Wd - PX * 2 - AX) / 5, gx = PX + AX;
+    DAYS.forEach((d, i) => { g.fillStyle = '#111'; g.font = `800 36px ${FONT}`; g.fillText(d, gx + i * cw + 14, 282); g.fillStyle = '#666'; g.font = `500 22px ${FONT}`; g.fillText(datesTxt(V.camp, i), gx + i * cw + 14, 314); });
+    g.fillStyle = '#111'; g.fillRect(PX, top0 - 4, Wd - PX * 2, 4);
+    g.strokeStyle = '#e6e6e3'; g.lineWidth = 2;
+    for (let h = 0; h <= 13; h++) { g.beginPath(); g.moveTo(gx, top0 + h * HHc); g.lineTo(gx + 5 * cw, top0 + h * HHc); g.stroke(); g.fillStyle = '#666'; g.font = `500 24px ${FONT}`; g.textAlign = 'right'; if (h < 13) g.fillText(axLabel(9 + h), gx - 14, top0 + h * HHc + (h ? 9 : 26)); g.textAlign = 'left'; }
+    for (let i = 0; i <= 5; i++) { g.beginPath(); g.moveTo(gx + i * cw, top0); g.lineTo(gx + i * cw, top0 + H); g.stroke(); }
+    for (let d = 0; d < 5; d++) {
+      const day = L.filter(l => +l.d === d), ln = lanes(day);
+      day.forEach(l => {
+        const { k, n } = ln.get(l.id), [a, f, t] = col(l.sub), one = (l.st || []).length === 1;
+        const bx = gx + d * cw + 4 + k * (cw - 8) / n, bw = (cw - 8) / n - 4;
+        const by = top0 + (Math.max(l.s, T0) - T0) / 60 * HHc + 3, bh = Math.max(30, (Math.min(l.e, T1) - Math.max(l.s, T0)) / 60 * HHc - 6);
+        g.fillStyle = f; rr(g, bx, by, bw, bh, 12); g.fill();
+        g.fillStyle = a; g.save(); rr(g, bx, by, bw, bh, 12); g.clip(); g.fillRect(bx, by, 8, bh); g.restore();
+        if (CL.bad.has(l.id)) { g.strokeStyle = '#e4002b'; g.lineWidth = 4; rr(g, bx + 2, by + 2, bw - 4, bh - 4, 10); g.stroke(); g.strokeStyle = '#e6e6e3'; g.lineWidth = 2; }
+        g.save(); rr(g, bx, by, bw, bh, 12); g.clip();
+        g.fillStyle = t; const tw = bw - 30;
+        let tt, sub;
+        if (kind === 'st') { tt = titleSt(l); sub = [l.rm, l.tc].filter(Boolean).join(' · '); }
+        else { tt = one ? l.st[0] : title(l); sub = [kind === 'tc' ? l.rm : l.tc, one ? short(l.sub) : (l.st || []).length ? `학생 ${l.st.length}명` : ''].filter(Boolean).join(' · '); }
+        const tm = `${fmt(l.s)}–${fmt(l.e)}`;
+        g.font = `800 29px ${FONT}`; g.fillText(fit(g, tt, tw), bx + 20, by + 38);
+        if (bh >= 120) {
+          if (sub) { g.font = `500 24px ${FONT}`; g.fillText(fit(g, sub, tw), bx + 20, by + 74); }
+          g.font = `600 24px ${FONT}`; g.fillText(fit(g, tm, tw), bx + 20, by + (sub ? 106 : 74));
+        } else if (bh >= 66) {
+          g.font = `600 24px ${FONT}`; const tw0 = g.measureText(tm).width; g.fillText(tm, bx + 20, by + 74);
+          if (sub && tw - tw0 > 60) { g.font = `500 24px ${FONT}`; g.fillText(fit(g, ' · ' + sub, tw - tw0), bx + 20 + tw0, by + 74); }
+        }
+        g.restore();
+      });
+    }
+    g.font = `700 28px ${FONT}`; g.fillStyle = '#e4002b'; g.fillText('※ 강의실은 바뀔 수 있어요. 수업 전에 꼭 확인해 주세요.', PX, top0 + H + 70);
+    const now = new Date(); g.textAlign = 'right'; g.fillStyle = '#888'; g.font = `500 24px ${FONT}`;
+    g.fillText(`${now.getMonth() + 1}/${now.getDate()} ${now.getHours() < 12 ? '오전' : '오후'} ${((now.getHours() + 11) % 12) + 1}:${pad(now.getMinutes())} 기준`, Wd - PX, top0 + H + 70); g.textAlign = 'left';
+    return cv;
+  }
+  const toBlob = cv => new Promise(r => cv.toBlob(r, 'image/jpeg', 0.92));
+  function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }
+  const fontsReady = () => Promise.race([Promise.all([document.fonts.load(`800 66px ${FONT}`, '가'), document.fonts.load(`500 24px ${FONT}`, '가')]), sleep(2500)]).catch(() => {});
+  $('#b-jpg').addEventListener('click', async () => {
+    const name = V.who[V.view]; if (!name) return;
+    await fontsReady(); computeClashes();
+    download(await toBlob(drawWeek(V.view, name)), `${name}${V.view === 'tc' ? ' 선생님' : ''} 시간표 ${CAMPS[V.camp].name}.jpg`);
+  });
+  $('#b-zip').addEventListener('click', async e => {
+    const b = e.currentTarget;
+    const st = sortedStudents().map(x => x.n).filter(n => S.lessons.some(l => inCamp(l) && (l.st || []).includes(n)));
+    if (!st.length) { toast('수업이 있는 학생이 아직 없어요'); return; }
+    if (!window.JSZip) { toast('ZIP 도구를 불러오지 못했어요. 새로 고침 해 주세요'); return; }
+    b.disabled = true; await fontsReady(); computeClashes();
+    const zip = new JSZip();
+    for (let i = 0; i < st.length; i++) { b.textContent = `만드는 중 ${i + 1}/${st.length}`; zip.file(`${st[i]} 시간표.jpg`, await toBlob(drawWeek('st', st[i]))); await sleep(0); }
+    download(await zip.generateAsync({ type: 'blob' }), `${CAMPS[V.camp].name} 학생 시간표 ${st.length}명.zip`);
+    b.disabled = false; b.textContent = '학생 시간표 한꺼번에';
+  });
+
+  // ---------- 잠금 ----------
+  let lockMode = 'key';
+  function showLock(need) {
+    lockMode = need === 'set' ? 'set' : 'key';
+    $('#app').hidden = true; $('#lock').hidden = false;
+    $('#lk-msg').textContent = lockMode === 'set' ? '처음 여는 거예요. 원장님과 함께 쓸 비밀번호를 정해 주세요. 학생 이름이 들어가서 잠가 둬요.' : '학생 이름이 들어 있어서 비밀번호로 잠가 뒀어요.';
+    $('#lk-pw2-w').hidden = lockMode !== 'set';
+    $('#lk-go').textContent = lockMode === 'set' ? '비밀번호 정하고 들어가기' : '들어가기';
+    $('#lk-name').value = ME; $('#lk-err').textContent = '';
+    setTimeout(() => $('#lk-pw').focus(), 50);
+  }
+  $('#lk-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const pw = $('#lk-pw').value, err = $('#lk-err');
+    if (pw.length < 4) { err.textContent = '비밀번호는 4글자 이상이에요.'; return; }
+    if (lockMode === 'set' && pw !== $('#lk-pw2').value) { err.textContent = '두 칸의 비밀번호가 달라요.'; return; }
+    ME = $('#lk-name').value.trim(); if (ME) store.set('elmu-name', ME);
+    $('#lk-go').disabled = true; err.textContent = '';
+    try {
+      if (lockMode === 'set') { await post({ action: 'tbSetPass', key: pw }); await sleep(1200); }
+      const r = await jp({ action: 'tbRead', key: pw });
+      if (r.ok) {
+        KEY = pw; store.set('elmu-tb-key', pw, $('#lk-keep').checked); $('#lk-pw').value = $('#lk-pw2').value = '';
+        adopt(r); openApp();
+      } else err.textContent = r.need === 'set' ? '비밀번호가 아직 저장되지 않았어요. 한 번 더 눌러 주세요.' : '비밀번호가 맞지 않아요.';
+    } catch (x) { err.textContent = '구글 시트에 연결하지 못했어요. 잠시 후 다시 해 주세요.'; }
+    $('#lk-go').disabled = false;
+  });
+  function openApp() { $('#lock').hidden = true; $('#app').hidden = false; setState('', `자동 저장 · ${S.at || ''} 불러옴`); render(); }
+
+  async function boot() {
+    try {
+      const r = await jp({ action: 'tbRead', key: KEY || '' });
+      if (r.ok) { adopt(r); openApp(); } else showLock(r.need);
+    } catch (e) { showLock(KEY ? 'key' : 'key'); $('#lk-err').textContent = '구글 시트에 연결하지 못했어요. 새로 고침 해 주세요.'; }
+  }
+  setInterval(() => poll(), 25000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
+  window.addEventListener('resize', () => { clearTimeout(window.__rz); window.__rz = setTimeout(render, 150); });
+  window.addEventListener('beforeunload', e => { if (!pendEmpty() || saving) { e.preventDefault(); e.returnValue = ''; } });
+  window.__tb = { S, V, apply, render, computeClashes: () => (computeClashes(), CL), drawWeek, autoFill };
+  boot();
+})();
