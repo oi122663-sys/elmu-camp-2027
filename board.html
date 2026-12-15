@@ -61,6 +61,7 @@ textarea{width:100%;min-height:110px;resize:vertical}
 .blk b{display:block;font-size:13.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .blk span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .blk .tm{font-variant-numeric:tabular-nums}
+.blk span.te{display:inline}
 .blk.bad{outline:2px solid var(--red);outline-offset:-2px}
 .blk .tag{position:absolute;right:4px;top:4px;background:var(--red);color:#fff;font-size:10.5px;font-weight:800;border-radius:4px;padding:0 4px;line-height:16px}
 .blk.drag{opacity:.9;box-shadow:0 8px 24px rgb(0 0 0/.18);z-index:5}
@@ -177,7 +178,7 @@ dialog::backdrop{background:rgb(17 17 17/.42)}
   .blk{padding:3px 4px 3px 5px;font-size:11px;border-left-width:3px}
   .blk b{font-size:11.5px;white-space:normal;line-height:1.2;max-height:2.4em}
   .blk .rm{display:none}
-  .blk .te{display:none}
+  .blk span.te{display:none}
   .wk-h small{display:none}
   .mx-row{grid-template-columns:96px minmax(0,1fr)}
   .mx-n small{display:none}
