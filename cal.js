@@ -12,6 +12,11 @@
   };
   const CAMP = [['2027-01-04', '2027-01-29'], ['2027-02-15', '2027-02-26']];
   const HOLI = { '2027-01-01': '신정', '2027-02-06': '설 연휴', '2027-02-07': '설날', '2027-02-08': '설 연휴', '2027-02-09': '대체공휴일' };
+  const TARGETS = ['전체', '예비고3·N수생', '그 외'];
+  const LV = ['초급', '중급', '고급', '입시'];
+  const lvRank = t => { const i = LV.findIndex(l => String(t).endsWith(l)); return i < 0 ? 9 : i; };
+  const byTime = (x, y) => (x.s || '').localeCompare(y.s || '') || lvRank(x.t) - lvRank(y.t) || x.t.localeCompare(y.t);
+  const TSHORT = { '예비고3·N수생': '고3·N', '그 외': '그 외' };
   const MONTHS = [[2027, 1, 'JANUARY', '1/4 – 1/29 · 4주'], [2027, 2, 'FEBRUARY', '2/15 – 2/26 · 2주']];
   const WD = ['월', '화', '수', '목', '금', '토', '일'];
   const $ = s => document.querySelector(s);
@@ -25,15 +30,32 @@
   const store = { get: k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
   const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   let EV = [], cur = null, editing = null, busy = false, live = true;
+  let VT = TARGETS.includes(store.get('elmu-cal-t')) ? store.get('elmu-cal-t') : '전체';
+  const vis = e => VT === '전체' || !e.w || e.w === '전체' || e.w === VT;
 
   function campDays(filter) {
     const out = [];
     for (const [a, b] of CAMP) for (let d = fromIso(a); iso(d) <= b; d.setDate(d.getDate() + 1)) { const s = iso(d); if (isCamp(s) && (!filter || filter(s))) out.push(s); }
     return out;
   }
-  const dayEvents = s => EV.filter(e => e.d === s).sort((x, y) => (x.s || '') .localeCompare(y.s || '') || x.t.localeCompare(y.t));
+  const dayEvents = s => EV.filter(e => e.d === s && vis(e)).sort(byTime);
 
+  // 같은 날 '그룹 청음 · 반' 일정이 여럿이면 한 줄로: 그룹 청음 초급·중급·고급·입시
+  function collapse(evs) {
+    const ear = evs.filter(e => e.k === '청음' && /^그룹 청음/.test(e.t)).sort((x, y) => lvRank(x.t) - lvRank(y.t));
+    if (ear.length < 2) return evs;
+    const lv = ear.map(e => e.t.replace(/^그룹 청음\s*[·:\-]?\s*/, '').trim()).filter(Boolean);
+    const times = [...new Set(ear.map(e => e.s).filter(Boolean))];
+    const one = { k: '청음', lv, t: '그룹 청음 ' + lv.join('·'), s: times.length === 1 ? times[0] : '', w: ear.every(e => e.w === ear[0].w) ? ear[0].w : '' };
+    const out = []; let put = false;
+    for (const e of evs) { if (ear.includes(e)) { if (!put) { out.push(one); put = true; } } else out.push(e); }
+    return out;
+  }
+  function renderTg() {
+    $('#cal-tg').innerHTML = TARGETS.map(t => `<button type="button" data-tg="${t}" aria-pressed="${t === VT}">${t === '전체' ? '전체 보기' : t}</button>`).join('');
+  }
   function render() {
+    renderTg();
     const legend = Object.entries(KINDS).map(([k, [c]]) => `<span><i style="background:${c}"></i>${k}</span>`).join('');
     $('#cal-legend').innerHTML = `<span><i class="campi"></i>캠프 하는 날</span>${legend}`;
     $('#cal-months').innerHTML = MONTHS.map(([y, m, en, note]) => {
@@ -43,7 +65,8 @@
         const s = iso(d), inm = d.getMonth() === m - 1, we = d.getDay() === 0 || d.getDay() === 6;
         if (!inm) { cells += `<span class="cd out${we ? ' we' : ''}"></span>`; continue; }
         const evs = dayEvents(s), camp = isCamp(s), hol = HOLI[s];
-        const chips = evs.slice(0, 3).map(e => { const [c, b] = KINDS[e.k] || KINDS['기타']; return `<span class="ce" style="--c:${c};--b:${b}">${e.s ? `<b>${short(e.s)}</b> ` : ''}${esc(e.t)}</span>`; }).join('') + (evs.length > 3 ? `<span class="more">+${evs.length - 3}</span>` : '');
+        const shown = collapse(evs);
+        const chips = shown.slice(0, 3).map(e => { const [c, b] = KINDS[e.k] || KINDS['기타']; const tw = VT === '전체' && e.w && e.w !== '전체' ? `<i class="tw">${esc(TSHORT[e.w] || e.w)}</i>` : ''; if (e.lv) return `<span class="ce ear" style="--c:${c};--b:${b}"><span class="et">${tw}${e.s ? `<b>${short(e.s)}</b> ` : ''}그룹 청음</span><span class="lvs">${e.lv.map(l => `<i>${esc(l)}</i>`).join('')}</span></span>`; return `<span class="ce" style="--c:${c};--b:${b}">${tw}${e.s ? `<b>${short(e.s)}</b> ` : ''}${esc(e.t)}</span>`; }).join('') + (shown.length > 3 ? `<span class="more">+${shown.length - 3}</span>` : '');
         cells += `<button type="button" class="cd${camp ? ' camp' : ''}${we ? ' we' : ''}${hol ? ' hol' : ''}" data-d="${s}" aria-label="${m}월 ${d.getDate()}일 ${WD[(d.getDay() + 6) % 7]}요일${hol ? ', ' + hol : ''}${camp ? ', 캠프' : ''}, 일정 ${evs.length}개"><span class="n">${d.getDate()}</span>${hol ? `<span class="ht">${hol}</span>` : ''}<span class="evs">${chips}</span></button>`;
       }
       return `<div class="cal-m"><div class="cal-mh"><div><span class="mn">${m}월</span><span class="en">${en}</span></div><span class="note">${note}</span></div>
@@ -63,12 +86,12 @@
     setTimeout(() => $('#cf-t').focus(), 50);
   }
   function fillList() {
-    const evs = dayEvents(cur);
+    const evs = EV.filter(e => e.d === cur).sort(byTime);
     $('#cal-list').innerHTML = evs.length ? evs.map(e => {
       const [c, b] = KINDS[e.k] || KINDS['기타'];
       const n = e.g ? EV.filter(x => x.g === e.g).length : 0;
       return `<li style="--c:${c};--b:${b}"><div class="li-main"><span class="li-t">${e.s ? `<b>${short(e.s)}${e.e ? '–' + short(e.e) : ''}</b> ` : ''}${esc(e.t)}</span>
-<span class="li-m">${esc(e.k || '기타')}${n > 1 ? ` · 같은 묶음 ${n}개` : ''}${e.by ? ` · ${esc(e.by)}` : ''}</span>${e.m ? `<span class="li-memo">${esc(e.m)}</span>` : ''}</div>
+<span class="li-m">${esc(e.k || '기타')} · ${esc(e.w || '전체')}${n > 1 ? ` · 같은 묶음 ${n}개` : ''}${e.by ? ` · ${esc(e.by)}` : ''}</span>${e.m ? `<span class="li-memo">${esc(e.m)}</span>` : ''}</div>
 <div class="li-act"><button type="button" data-edit="${esc(e.id)}">고치기</button><button type="button" data-del="${esc(e.id)}">지우기</button>${n > 1 ? `<button type="button" data-delg="${esc(e.g)}">묶음 모두 지우기</button>` : ''}</div></li>`;
     }).join('') : '<li class="empty">아직 일정이 없어요. 아래에서 넣어 주세요.</li>';
   }
@@ -77,6 +100,7 @@
     $('#cal-form').reset();
     $('#cf-n').value = store.get('elmu-name');
     $('#cf-k').value = '특강';
+    $('#cf-w').value = VT;
     $('#cf-rep-row').hidden = false; $('#cf-all-row').hidden = true;
     $('#cf-go').textContent = '일정 넣기'; $('#cf-cancel').hidden = true;
     $('#cf-rep').innerHTML = [['one', '이 날만'], ['month', `${fromIso(cur).getMonth() + 1}월 캠프 날 매일`], ['all', '1·2월 캠프 날 매일'], ['week', `캠프 기간 매주 ${WD[wdOf(cur)]}요일`]].map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
@@ -85,7 +109,7 @@
   function startEdit(id) {
     const e = EV.find(x => x.id === id); if (!e) return;
     editing = e;
-    $('#cf-t').value = e.t; $('#cf-k').value = KINDS[e.k] ? e.k : '기타'; $('#cf-s').value = e.s || ''; $('#cf-e').value = e.e || ''; $('#cf-m').value = e.m || '';
+    $('#cf-t').value = e.t; $('#cf-k').value = KINDS[e.k] ? e.k : '기타'; $('#cf-w').value = TARGETS.includes(e.w) ? e.w : '전체'; $('#cf-s').value = e.s || ''; $('#cf-e').value = e.e || ''; $('#cf-m').value = e.m || '';
     const n = e.g ? EV.filter(x => x.g === e.g).length : 0;
     $('#cf-rep-row').hidden = true; $('#cf-all-row').hidden = n < 2; $('#cf-all-n').textContent = n;
     $('#cf-all').checked = false;
@@ -140,6 +164,8 @@
   }
 
   document.addEventListener('click', e => {
+    const tg = e.target.closest('[data-tg]');
+    if (tg) { VT = tg.dataset.tg; store.set('elmu-cal-t', VT); render(); return; }
     const cell = e.target.closest('#cal-months button.cd');
     if (cell) { openDay(cell.dataset.d); return; }
     const ed = e.target.closest('[data-edit]'); if (ed) { startEdit(ed.dataset.edit); return; }
@@ -168,7 +194,7 @@
     if (!t) { msg('제목을 적어 주세요.', 'err'); $('#cf-t').focus(); return; }
     if (!live) { msg('구글 시트와 연결되지 않아 저장할 수 없어요.', 'err'); return; }
     if (name) store.set('elmu-name', name);
-    const base = { t, k: $('#cf-k').value, s: $('#cf-s').value, e: $('#cf-e').value, m: $('#cf-m').value.trim() };
+    const base = { t, k: $('#cf-k').value, w: $('#cf-w').value, s: $('#cf-s').value, e: $('#cf-e').value, m: $('#cf-m').value.trim() };
     let list;
     if (editing) {
       const targets = $('#cf-all').checked && editing.g ? EV.filter(x => x.g === editing.g) : [editing];
@@ -182,8 +208,8 @@
       EV = EV.concat(list);
     }
     render(); fillList();
-    const ids = list.map(x => x.id), sig = JSON.stringify(list.map(x => [x.id, x.t, x.k, x.s, x.e, x.m]));
-    expect = evs => { const got = evs.filter(x => ids.includes(x.id)); return got.length === ids.length && JSON.stringify(ids.map(id => { const x = got.find(y => y.id === id); return [x.id, x.t, x.k, x.s, x.e, x.m]; })) === sig; };
+    const ids = list.map(x => x.id), sig = JSON.stringify(list.map(x => [x.id, x.t, x.k, x.s, x.e, x.m, x.w]));
+    expect = evs => { const got = evs.filter(x => ids.includes(x.id)); return got.length === ids.length && JSON.stringify(ids.map(id => { const x = got.find(y => y.id === id); return [x.id, x.t, x.k, x.s, x.e, x.m, x.w || '전체']; })) === sig; };
     const text = editing ? (list.length > 1 ? `${list.length}개를 고쳤어요.` : '고쳤어요.') : (list.length > 1 ? `${list.length}일에 넣었어요.` : '넣었어요.');
     resetForm();
     sync({ action: 'calSave', name: name || '선생님', data: JSON.stringify(list) }, text);

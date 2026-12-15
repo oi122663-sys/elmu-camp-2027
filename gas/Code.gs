@@ -168,7 +168,7 @@ function toggleLike_(p) {
 }
 
 // ----- 캘린더 (사이트에서 날짜를 눌러 일정 넣기) -----
-const CAL = ['아이디', '날짜', '시작', '끝', '제목', '종류', '메모', '묶음', '쓴 사람', '고친 시각'];
+const CAL = ['아이디', '날짜', '시작', '끝', '제목', '종류', '메모', '묶음', '쓴 사람', '고친 시각', '대상'];
 function calSheet_() {
   let sh = sheet_('캘린더');
   if (!sh) {
@@ -176,6 +176,8 @@ function calSheet_() {
     sh.getRange(1, 1, 1, CAL.length).setValues([CAL]).setFontWeight('bold').setBackground('#5b4b8a').setFontColor('#ffffff');
     sh.setFrozenRows(1);
     sh.getRange(1, 1, 1000, CAL.length).setNumberFormat('@');
+  } else if (sh.getRange(1, CAL.length).getDisplayValue() !== CAL[CAL.length - 1]) {
+    sh.getRange(1, 1, 1, CAL.length).setValues([CAL]).setFontWeight('bold').setBackground('#5b4b8a').setFontColor('#ffffff');
   }
   return sh;
 }
@@ -183,7 +185,7 @@ function calList_() {
   const sh = sheet_('캘린더');
   if (!sh || sh.getLastRow() < 2) return [];
   return sh.getRange(2, 1, sh.getLastRow() - 1, CAL.length).getDisplayValues().filter(function (r) { return r[0]; })
-    .map(function (r) { return { id: r[0], d: r[1], s: r[2], e: r[3], t: r[4], k: r[5], m: r[6], g: r[7], by: r[8], at: r[9] }; });
+    .map(function (r) { return { id: r[0], d: r[1], s: r[2], e: r[3], t: r[4], k: r[5], m: r[6], g: r[7], by: r[8], at: r[9], w: r[10] || '전체' }; });
 }
 function calSave_(list, name) {
   const sh = calSheet_(), now = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm');
@@ -192,7 +194,7 @@ function calSave_(list, name) {
   list.slice(0, 400).forEach(function (ev) {
     const id = clip_(ev.id, 40);
     if (!id || !/^\d{4}-\d{2}-\d{2}$/.test(String(ev.d))) return;
-    const row = [id, ev.d, clip_(ev.s, 5), clip_(ev.e, 5), safe_(clip_(ev.t, 80)), clip_(ev.k, 12), safe_(clip_(ev.m, 300)), clip_(ev.g, 40), safe_(name || '선생님'), now];
+    const row = [id, ev.d, clip_(ev.s, 5), clip_(ev.e, 5), safe_(clip_(ev.t, 80)), clip_(ev.k, 12), safe_(clip_(ev.m, 300)), clip_(ev.g, 40), safe_(name || '선생님'), now, safe_(clip_(ev.w || '전체', 20))];
     const i = ids.indexOf(id);
     if (i >= 0) sh.getRange(i + 2, 1, 1, CAL.length).setNumberFormat('@').setValues([row]);
     else fresh.push(row);

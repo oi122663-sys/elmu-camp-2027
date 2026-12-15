@@ -151,10 +151,16 @@ button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);ba
 .cd .ht{font-size:11px;font-weight:700;color:#B4533A;white-space:nowrap}
 .evs{display:flex;flex-direction:column;gap:3px;min-width:0}
 .ce{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;background:var(--b);border-left:3px solid var(--c);border-radius:5px;padding:2px 5px;font-size:11.5px;line-height:1.35;overflow:hidden;word-break:keep-all;overflow-wrap:anywhere;color:#1f2328}
-.ce b{font-family:'Outfit',sans-serif;font-weight:600;margin-right:2px}
+.ce b{font-family:'Outfit',sans-serif;font-weight:600;margin-right:2px;white-space:nowrap}
 .more{font-size:11px;color:var(--sub);padding-left:4px}
 @media(max-width:560px){.cal-m{padding:16px 10px}.cd{min-height:78px;padding:5px 4px}.ce{font-size:10.5px;padding:1px 3px}.cd .n{font-size:15px}.cal-g{gap:3px}}
 .cal-state{margin:14px 0 0;font-size:14px}
+.cal-tg{display:inline-flex;flex-wrap:wrap;gap:0;margin-top:18px;background:#fff;border:1px solid #e3dccd;border-radius:12px;padding:3px}
+.cal-tg button{border:0;background:transparent;border-radius:9px;padding:8px 14px;min-height:40px;font:inherit;font-size:14.5px;font-weight:700;color:var(--sub);cursor:pointer}
+.cal-tg button[aria-pressed=true]{background:var(--acc);color:#fff}
+.ce.ear{display:block;-webkit-line-clamp:unset;overflow:visible}.ce.ear .et{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lvs{display:flex;flex-wrap:wrap;gap:2px;margin-top:3px}.lvs i{font-style:normal;font-size:10.5px;font-weight:700;background:#fff;color:var(--c);border-radius:4px;padding:0 4px;line-height:1.5}
+.ce .tw{white-space:nowrap;font-style:normal;font-size:10px;font-weight:700;background:#fff;border-radius:4px;padding:0 3px;margin-right:3px;color:var(--c)}
 .drafts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:16px}
 @media(max-width:860px){.drafts{grid-template-columns:1fr}}
 .draft{background:#fff;border-radius:16px;overflow:hidden;border:1px solid #e8e2d6;display:flex;flex-direction:column}
@@ -193,7 +199,8 @@ button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);ba
 .cf-msg{font-size:14px;color:var(--sub)}.cf-msg.ok{color:var(--ok);font-weight:700}.cf-msg.err{color:var(--hot);font-weight:700}
 </style>
 <section id="calendar" class="band cal-band"><div class="wrap">
-<div class="shead"><div><h2>캘린더</h2><p>날짜를 누르면 일정을 넣고 고칠 수 있어요. 넣은 일정은 구글 시트에 저장돼서 원장님 화면에도 바로 보여요. 디자인은 시안 B(두 달 나란히)예요.</p></div><div class="cal-legend" id="cal-legend"></div></div>
+<div class="shead"><div><h2>캘린더</h2><p>날짜를 누르면 일정을 넣고 고칠 수 있어요. 넣은 일정은 구글 시트에 저장돼서 원장님 화면에도 바로 보여요. 학생은 ‘예비고3·N수생’과 ‘그 외’로 나눠 볼 수 있어요. 디자인은 시안 B(두 달 나란히)예요.</p></div><div class="cal-legend" id="cal-legend"></div></div>
+<div class="cal-tg" id="cal-tg" role="group" aria-label="학생 구분으로 보기"></div>
 <div class="cal-months" id="cal-months"></div>
 <p class="cal-state sub" id="cal-state">불러오는 중…</p>
 <h3 class="gh">캘린더 시안 3개</h3>
@@ -208,7 +215,8 @@ button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);ba
 <ul id="cal-list"></ul>
 <form id="cal-form" autocomplete="off">
 <label class="full">제목<input id="cf-t" maxlength="80" placeholder="예: 사보 특강"></label>
-<label>종류<select id="cf-k"><option>청음</option><option>피아노</option><option>특강</option><option>행사·시험</option><option>쉬는 날·공지</option><option>기타</option></select></label>
+<label class="full">종류<select id="cf-k"><option>청음</option><option>피아노</option><option>특강</option><option>행사·시험</option><option>쉬는 날·공지</option><option>기타</option></select></label>
+<label>대상<select id="cf-w"><option>전체</option><option>예비고3·N수생</option><option>그 외</option></select></label>
 <label>쓴 사람<input id="cf-n" maxlength="30" placeholder="이름"></label>
 <label>시작<input id="cf-s" type="time"></label>
 <label>끝<input id="cf-e" type="time"></label>
