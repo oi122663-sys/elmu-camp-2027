@@ -170,14 +170,19 @@
   const SEEDS = [{
     id: 'seed-20261216',
     events: () => [
-      ...['2027-01-18', '2027-01-19', '2027-01-20', '2027-01-21', '2027-01-22'].map(d => ({ id: 'orch27' + mmdd(d), d, s: '', e: '', t: '관현악법', k: '특강', w: '전체', g: 'orch27', m: '1월 셋째 주 특강 · 날짜·시간·강사는 정해지면 채워요' })),
+      { id: 'orch270120', d: '2027-01-20', s: '', e: '', t: '관현악법', k: '특강', w: '전체', g: '', m: '1월 셋째 주 수요일 특강 · 시간·강사는 정해지면 채워요' },
       ...campDays().map(d => ({ id: 'pianoa27' + mmdd(d), d, s: '09:30', e: '12:30', t: '피아노 연습', k: '피아노', w: '예비고3·N수생', g: 'pianoa27', m: '5층 · 오전 세 타임(9:30·10:30·11:30) 연달아 · 작년과 같아요' })),
       ...campDays().map(d => ({ id: 'pianob27' + mmdd(d), d, s: '14:00', e: '16:00', t: '피아노 연습', k: '피아노', w: '초등~고2', g: 'pianob27', m: '5층 · 오후 두 타임(2:00·3:00) · 작년과 같아요' }))
     ],
     sheet: [
-      { action: 'itemAdd', tab: '프로그램', data: { '프로그램': '관현악법 특강', '종류': '특강', '1월': 'O', '2월': '', '횟수·시간': '1월 셋째 주 (1/18–1/22)', '상태': '확정', '출처': '2027 새로', '메모': '날짜·시간·강사는 정해지면 채우기' } },
+      { action: 'itemAdd', tab: '프로그램', data: { '프로그램': '관현악법 특강', '종류': '특강', '1월': 'O', '2월': '', '횟수·시간': '1/20(수) 하루', '상태': '확정', '출처': '2027 새로', '메모': '시간·강사는 정해지면 채우기' } },
       { action: 'itemEdit', tab: '프로그램', key: '피아노 연습 · 매일', data: { '메모': '작년처럼: 예비고3·N수생은 오전 세 타임 연달아, 초등~고2는 오후 두 타임 · 5층 501~518호' } }
     ]
+  }, {
+    id: 'seed-20261216b',
+    del: ['orch270118', 'orch270119', 'orch270121', 'orch270122'],
+    events: () => [{ id: 'orch270120', d: '2027-01-20', s: '', e: '', t: '관현악법', k: '특강', w: '전체', g: '', m: '1월 셋째 주 수요일 특강 · 시간·강사는 정해지면 채워요' }],
+    sheet: [{ action: 'itemEdit', tab: '프로그램', key: '관현악법 특강', data: { '횟수·시간': '1/20(수) 하루', '메모': '시간·강사는 정해지면 채우기' } }]
   }];
   let seeding = false;
   async function maybeSeed(raw) {
@@ -188,7 +193,8 @@
     try {
       for (const x of todo) {
         sessionStorage.setItem(x.id, '1');
-        const evs = x.events().filter(e => !raw.some(r => r.id === e.id));
+        if (x.del && x.del.length) await post({ action: 'calDelete', ids: JSON.stringify(x.del) });
+        const evs = x.events().filter(e => x.del || !raw.some(r => r.id === e.id));
         evs.push({ id: x.id, d: '2000-01-01', s: '', e: '', t: '자동 추가 기록', k: '기타', w: '전체', g: '', m: x.id });
         await post({ action: 'calSave', name: '창민', data: JSON.stringify(evs) });
         for (const op of x.sheet || []) await post({ ...op, data: JSON.stringify(op.data) });
