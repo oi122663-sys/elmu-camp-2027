@@ -45,8 +45,7 @@
     const ear = evs.filter(e => e.k === '청음' && /^그룹 청음/.test(e.t)).sort((x, y) => lvRank(x.t) - lvRank(y.t));
     if (ear.length < 2) return evs;
     const lv = ear.map(e => e.t.replace(/^그룹 청음\s*[·:\-]?\s*/, '').trim()).filter(Boolean);
-    const times = [...new Set(ear.map(e => e.s).filter(Boolean))];
-    const one = { k: '청음', lv, t: '그룹 청음 ' + lv.join('·'), s: times.length === 1 ? times[0] : '', w: ear.every(e => e.w === ear[0].w) ? ear[0].w : '' };
+    const one = { k: '청음', lv, t: '그룹 청음 ' + lv.join('·'), s: ear.every(e => e.s && e.s === ear[0].s) ? ear[0].s : '', w: ear.every(e => e.w === ear[0].w) ? ear[0].w : '' };
     const out = []; let put = false;
     for (const e of evs) { if (ear.includes(e)) { if (!put) { out.push(one); put = true; } } else out.push(e); }
     return out;
@@ -60,14 +59,15 @@
     $('#cal-legend').innerHTML = `<span><i class="campi"></i>캠프 하는 날</span>${legend}`;
     $('#cal-months').innerHTML = MONTHS.map(([y, m, en, note]) => {
       const first = new Date(y, m - 1, 1), start = new Date(first); start.setDate(1 - ((first.getDay() + 6) % 7));
-      let cells = '';
+      let cells = '', thin = false;
       for (let d = new Date(start); d.getMonth() === m - 1 || iso(d) < iso(first) || d.getDay() !== 1; d.setDate(d.getDate() + 1)) {
         const s = iso(d), inm = d.getMonth() === m - 1, we = d.getDay() === 0 || d.getDay() === 6;
-        if (!inm) { cells += `<span class="cd out${we ? ' we' : ''}"></span>`; continue; }
+        if (d.getDay() === 1) { const wk = [...Array(7)].map((_, i) => { const x = new Date(d); x.setDate(x.getDate() + i); return iso(x); }); thin = !wk.some(x => isCamp(x) || dayEvents(x).length); }
+        if (!inm) { cells += `<span class="cd out${we ? ' we' : ''}${thin ? ' thin' : ''}"></span>`; continue; }
         const evs = dayEvents(s), camp = isCamp(s), hol = HOLI[s];
         const shown = collapse(evs);
-        const chips = shown.slice(0, 3).map(e => { const [c, b] = KINDS[e.k] || KINDS['기타']; const tw = VT === '전체' && e.w && e.w !== '전체' ? `<i class="tw">${esc(TSHORT[e.w] || e.w)}</i>` : ''; if (e.lv) return `<span class="ce ear" style="--c:${c};--b:${b}"><span class="et">${tw}${e.s ? `<b>${short(e.s)}</b> ` : ''}그룹 청음</span><span class="lvs">${e.lv.map(l => `<i>${esc(l)}</i>`).join('')}</span></span>`; return `<span class="ce" style="--c:${c};--b:${b}">${tw}${e.s ? `<b>${short(e.s)}</b> ` : ''}${esc(e.t)}</span>`; }).join('') + (shown.length > 3 ? `<span class="more">+${shown.length - 3}</span>` : '');
-        cells += `<button type="button" class="cd${camp ? ' camp' : ''}${we ? ' we' : ''}${hol ? ' hol' : ''}" data-d="${s}" aria-label="${m}월 ${d.getDate()}일 ${WD[(d.getDay() + 6) % 7]}요일${hol ? ', ' + hol : ''}${camp ? ', 캠프' : ''}, 일정 ${evs.length}개"><span class="n">${d.getDate()}</span>${hol ? `<span class="ht">${hol}</span>` : ''}<span class="evs">${chips}</span></button>`;
+        const chips = shown.slice(0, 3).map(e => { const [c, b] = KINDS[e.k] || KINDS['기타']; const tw = VT === '전체' && e.w && e.w !== '전체' ? `<i class="tw">${esc(TSHORT[e.w] || e.w)}</i>` : ''; if (e.lv) return `<span class="ce" style="--c:${c};--b:${b}">${tw}${e.s ? `<b>${short(e.s)}</b> ` : ''}그룹 청음</span>`; return `<span class="ce" style="--c:${c};--b:${b}">${tw}${e.s ? `<b>${short(e.s)}</b> ` : ''}${esc(e.t)}</span>`; }).join('') + (shown.length > 3 ? `<span class="more">+${shown.length - 3}</span>` : '');
+        cells += `<button type="button" class="cd${camp ? ' camp' : ''}${we ? ' we' : ''}${hol ? ' hol' : ''}${thin ? ' thin' : ''}" data-d="${s}" aria-label="${m}월 ${d.getDate()}일 ${WD[(d.getDay() + 6) % 7]}요일${hol ? ', ' + hol : ''}${camp ? ', 캠프' : ''}, 일정 ${evs.length}개"><span class="n">${d.getDate()}</span>${hol ? `<span class="ht">${hol}</span>` : ''}<span class="evs">${chips}</span></button>`;
       }
       return `<div class="cal-m"><div class="cal-mh"><div><span class="mn">${m}월</span><span class="en">${en}</span></div><span class="note">${note}</span></div>
 <div class="cal-g">${WD.map((w, i) => `<span class="wh${i > 4 ? ' we' : ''}">${w}</span>`).join('')}${cells}</div></div>`;
@@ -81,20 +81,29 @@
     $('#cal-badge').textContent = hol || (camp ? '캠프 하는 날' : '캠프 없는 날');
     $('#cal-badge').className = 'badge' + (hol ? ' hol' : camp ? ' camp' : '');
     fillList(); resetForm();
+    const has = EV.some(e => e.d === s);
+    showForm(!has);
     const dlg = $('#cal-dlg');
     if (!dlg.open) dlg.showModal();
-    setTimeout(() => $('#cf-t').focus(), 50);
+    setTimeout(() => (has ? $('#cf-open') : $('#cf-t')).focus(), 50);
   }
+  const isEar = e => e.k === '청음' && /^그룹 청음/.test(e.t);
   function fillList() {
-    const evs = EV.filter(e => e.d === cur).sort(byTime);
-    $('#cal-list').innerHTML = evs.length ? evs.map(e => {
+    const all = EV.filter(e => e.d === cur).sort(byTime);
+    const ear = all.filter(isEar).sort((x, y) => lvRank(x.t) - lvRank(y.t)), evs = all.filter(e => !isEar(e));
+    const [ec, eb] = KINDS['청음'];
+    const same = ear.length > 1 && ear.every(e => e.m === ear[0].m) ? ear[0].m : '';
+    const earHtml = ear.length ? `<li class="grp" style="--c:${ec};--b:${eb}"><div class="li-main"><span class="li-t">그룹 청음</span><span class="li-m">${ear.length}개 반${same ? ' · ' + esc(same) : ''}</span>
+<ul class="lvl">${ear.map(e => `<li><span class="lv-n">${esc(e.t.replace(/^그룹 청음\s*[·:\-]?\s*/, '') || e.t)}</span><span class="lv-d">${e.s ? `<b>${short(e.s)}${e.e ? '–' + short(e.e) : ''}</b>` : '<span class="mute">시간 미정</span>'}${e.w && e.w !== '전체' ? ` · ${esc(e.w)}` : ''}${e.m && !same ? ` · ${esc(e.m)}` : ''}</span><span class="lv-a"><button type="button" data-edit="${esc(e.id)}">고치기</button><button type="button" data-del="${esc(e.id)}">지우기</button></span></li>`).join('')}</ul></div></li>` : '';
+    $('#cal-list').innerHTML = (ear.length || evs.length) ? earHtml + evs.map(e => {
       const [c, b] = KINDS[e.k] || KINDS['기타'];
       const n = e.g ? EV.filter(x => x.g === e.g).length : 0;
       return `<li style="--c:${c};--b:${b}"><div class="li-main"><span class="li-t">${e.s ? `<b>${short(e.s)}${e.e ? '–' + short(e.e) : ''}</b> ` : ''}${esc(e.t)}</span>
 <span class="li-m">${esc(e.k || '기타')} · ${esc(e.w || '전체')}${n > 1 ? ` · 같은 묶음 ${n}개` : ''}${e.by ? ` · ${esc(e.by)}` : ''}</span>${e.m ? `<span class="li-memo">${esc(e.m)}</span>` : ''}</div>
-<div class="li-act"><button type="button" data-edit="${esc(e.id)}">고치기</button><button type="button" data-del="${esc(e.id)}">지우기</button>${n > 1 ? `<button type="button" data-delg="${esc(e.g)}">묶음 모두 지우기</button>` : ''}</div></li>`;
+<div class="li-act"><button type="button" data-edit="${esc(e.id)}">고치기</button><button type="button" data-del="${esc(e.id)}">지우기</button></div></li>`;
     }).join('') : '<li class="empty">아직 일정이 없어요. 아래에서 넣어 주세요.</li>';
   }
+  function showForm(on) { $('#cal-form').hidden = !on; $('#cf-open').hidden = on; }
   function resetForm() {
     editing = null;
     $('#cal-form').reset();
@@ -102,7 +111,7 @@
     $('#cf-k').value = '특강';
     $('#cf-w').value = VT;
     $('#cf-rep-row').hidden = false; $('#cf-all-row').hidden = true;
-    $('#cf-go').textContent = '일정 넣기'; $('#cf-cancel').hidden = true;
+    $('#cf-go').textContent = '일정 넣기'; $('#cf-cancel').hidden = true; $('#cf-delg').hidden = true;
     $('#cf-rep').innerHTML = [['one', '이 날만'], ['month', `${fromIso(cur).getMonth() + 1}월 캠프 날 매일`], ['all', '1·2월 캠프 날 매일'], ['week', `캠프 기간 매주 ${WD[wdOf(cur)]}요일`]].map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
     msg('');
   }
@@ -113,7 +122,9 @@
     const n = e.g ? EV.filter(x => x.g === e.g).length : 0;
     $('#cf-rep-row').hidden = true; $('#cf-all-row').hidden = n < 2; $('#cf-all-n').textContent = n;
     $('#cf-all').checked = false;
+    showForm(true);
     $('#cf-go').textContent = '고친 내용 저장'; $('#cf-cancel').hidden = false;
+    $('#cf-delg').hidden = n < 2; $('#cf-delg').dataset.delg = e.g || ''; $('#cf-delg').textContent = `같은 묶음 ${n}개 모두 지우기`;
     $('#cf-t').focus();
   }
   function msg(t, k) { const m = $('#cf-msg'); m.textContent = t; m.className = 'cf-msg' + (k ? ' ' + k : ''); }
@@ -183,7 +194,8 @@
       expect = evs => !evs.some(x => ids.includes(x.id));
       sync({ action: 'calDelete', ids: JSON.stringify(ids) }, `${ids.length}개를 지웠어요.`); return;
     }
-    if (e.target.closest('#cf-cancel')) { resetForm(); return; }
+    if (e.target.closest('#cf-open')) { resetForm(); showForm(true); $('#cf-cancel').hidden = false; $('#cf-t').focus(); return; }
+    if (e.target.closest('#cf-cancel')) { resetForm(); if (EV.some(x => x.d === cur)) showForm(false); return; }
     if (e.target.closest('#cal-x')) { $('#cal-dlg').close(); }
   });
   $('#cal-dlg').addEventListener('click', e => { if (e.target === $('#cal-dlg')) $('#cal-dlg').close(); });

@@ -161,7 +161,18 @@ button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);ba
 .cal-tg button[aria-pressed=true]{background:var(--acc);color:#fff}
 .ce.ear{display:block;-webkit-line-clamp:unset;overflow:visible}.ce.ear .et{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lvs{display:flex;flex-wrap:wrap;gap:2px;margin-top:3px}.lvs i{font-style:normal;font-size:10.5px;font-weight:700;background:#fff;color:var(--c);border-radius:4px;padding:0 4px;line-height:1.5}
+.cd.thin{min-height:40px;padding-top:4px;padding-bottom:4px}.cd.thin .n{font-size:14px}
+#cal-list li.grp{flex-direction:column;align-items:stretch}
+.lvl{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
+.lvl li{display:grid!important;grid-template-columns:52px minmax(0,1fr) auto;align-items:center;gap:10px;background:#fff!important;border:0!important;border-radius:8px!important;padding:8px 10px!important}
+.lv-n{font-weight:700;color:var(--c)}.lv-d{font-size:13.5px}.lv-d b{font-family:'Outfit',sans-serif}.lv-d .mute{color:var(--sub)}
+.lv-a{display:flex;gap:6px}.lv-a button{border:1px solid var(--line);background:#fff;border-radius:8px;font-size:13px;padding:4px 10px;min-height:34px;cursor:pointer;color:var(--ink)}
+.cf-open{align-self:flex-start;border:1px dashed #cfc4ea;background:#fff;color:var(--acc);font-weight:700;border-radius:10px;padding:10px 16px;min-height:44px;cursor:pointer;font-size:15px}
+#cal-form[hidden]{display:none}
+#cf-delg{border:1px solid #f1c9bd;background:#fff;color:#b4533a;border-radius:10px;padding:8px 14px;min-height:44px;cursor:pointer}
+@media(max-width:480px){.lvl li{grid-template-columns:44px minmax(0,1fr)}.lv-a{grid-column:1/-1;justify-content:flex-end}}
 .ce .tw{white-space:nowrap;font-style:normal;font-size:10px;font-weight:700;background:#fff;border-radius:4px;padding:0 3px;margin-right:3px;color:var(--c)}
+.dr-box{margin-top:26px}.dr-box>summary{cursor:pointer;font-weight:700;font-size:16px;list-style:none;display:inline-flex;align-items:center;gap:10px;padding:10px 16px;border-radius:12px;background:#fff;border:1px solid #e3dccd;min-height:44px}.dr-box>summary::-webkit-details-marker{display:none}.dr-box>summary::after{content:"＋";color:var(--acc)}.dr-box[open]>summary::after{content:"－"}.dr-box>summary small{font-weight:500;color:var(--sub);font-size:13.5px}
 .drafts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:16px}
 @media(max-width:860px){.drafts{grid-template-columns:1fr}}
 .draft{background:#fff;border-radius:16px;overflow:hidden;border:1px solid #e8e2d6;display:flex;flex-direction:column}
@@ -204,16 +215,18 @@ button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);ba
 <div class="cal-tg" id="cal-tg" role="group" aria-label="학생 구분으로 보기"></div>
 <div class="cal-months" id="cal-months"></div>
 <p class="cal-state sub" id="cal-state">불러오는 중…</p>
-<h3 class="gh">캘린더 시안 3개</h3>
+<details class="dr-box"><summary>캘린더 시안 3개 보기 <small>지금은 B를 써요</small></summary>
 <div class="drafts">
 <div class="draft"><img src="img/t/cal27-a-sheet.webp" alt="캘린더 시안 A · 한 장 6주 표" loading="lazy"><div class="dx"><b>A · 한 장 6주 표</b><span>흰 바탕 표 한 장에 1월 4주와 2월 2주</span><a href="img/f/cal27-a-sheet.webp" target="_blank" rel="noopener">크게 보기 →</a></div></div>
 <div class="draft on"><img src="img/t/cal27-b-months.webp" alt="캘린더 시안 B · 두 달 나란히" loading="lazy"><div class="dx"><span class="use">지금 쓰는 디자인</span><b>B · 두 달 나란히</b><span>1월·2월 월간 캘린더, 캠프 날만 색칠</span><a href="img/f/cal27-b-months.webp" target="_blank" rel="noopener">크게 보기 →</a></div></div>
 <div class="draft"><img src="img/t/cal27-c-strips.webp" alt="캘린더 시안 C · 주간 띠" loading="lazy"><div class="dx"><b>C · 주간 띠</b><span>네이비 옆판과 주마다 한 줄</span><a href="img/f/cal27-c-strips.webp" target="_blank" rel="noopener">크게 보기 →</a></div></div>
 </div>
+</details>
 </div></section>
 <dialog id="cal-dlg" aria-labelledby="cal-dt"><div class="dlg-in">
 <div class="dlg-h"><h3 id="cal-dt"></h3><span class="badge" id="cal-badge"></span><button type="button" id="cal-x" aria-label="닫기">닫기</button></div>
 <ul id="cal-list"></ul>
+<button type="button" id="cf-open" class="cf-open" hidden>+ 이 날에 일정 넣기</button>
 <form id="cal-form" autocomplete="off">
 <label class="full">제목<input id="cf-t" maxlength="80" placeholder="예: 사보 특강"></label>
 <label class="full">종류<select id="cf-k"><option>청음</option><option>피아노</option><option>특강</option><option>행사·시험</option><option>쉬는 날·공지</option><option>기타</option></select></label>
@@ -224,7 +237,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);ba
 <label class="full">메모<textarea id="cf-m" maxlength="300" placeholder="강사, 장소, 준비물 등"></textarea></label>
 <label class="full" id="cf-rep-row">반복<select id="cf-rep"></select></label>
 <label class="full chk" id="cf-all-row" hidden><input type="checkbox" id="cf-all"> 같은 묶음 <span id="cf-all-n"></span>개 모두 바꾸기</label>
-<div class="cf-row"><button type="submit" class="cf-go" id="cf-go">일정 넣기</button><button type="button" id="cf-cancel" hidden>새로 쓰기</button><span class="cf-msg" id="cf-msg" aria-live="polite"></span></div>
+<div class="cf-row"><button type="submit" class="cf-go" id="cf-go">일정 넣기</button><button type="button" id="cf-cancel" hidden>취소</button><button type="button" id="cf-delg" hidden></button><span class="cf-msg" id="cf-msg" aria-live="polite"></span></div>
 </form>
 </div></dialog>
 <style>
