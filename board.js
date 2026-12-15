@@ -25,8 +25,8 @@
   const HEXN = { blue: '파랑', pink: '분홍', teal: '청록', amber: '노랑', purple: '보라', green: '초록', coral: '주황', gray: '회색' };
   const DEF_SUB = [['그룹 청음', 'blue'], ['피아노 연습', 'pink'], ['서울대·한예종', 'coral'], ['화성', 'green'], ['특강', 'purple'], ['시창', 'amber'], ['기타', 'gray']];
   const DEF_SLOTS = [[570, 630], [630, 690], [690, 750], [840, 900], [900, 960]];
-  const ROOMS_V = 2;
-  const DEF_ROOMS = [['3층', 'ABCDEFG'.split('').map(x => x + '방')], ['5층', Array.from({ length: 18 }, (_, i) => `${501 + i}호`)]];
+  const ROOMS_V = 3;
+  const DEF_ROOMS = [['1층', Array.from({ length: 18 }, (_, i) => `${101 + i}호`)], ['3층', 'ABCDEFG'.split('').map(x => x + '방')], ['5층', Array.from({ length: 18 }, (_, i) => `${501 + i}호`)]];
   const DEF_GRAND = ['501호', '509호', '510호', '511호', '512호', '513호'];
   const defRooms = () => DEF_ROOMS.flatMap(([, l]) => l);
   const defFloor = () => Object.fromEntries(DEF_ROOMS.flatMap(([f, l]) => l.map(r => [r, f])));
@@ -159,7 +159,7 @@
     if (!Array.isArray(S.cfg.grand)) S.cfg.grand = [];
     reapplyPend();
   }
-  // 도면 방 이름(3층 A~G방, 5층 501~518호)을 한 번 넣어요. 예전 예시 방은 새 방으로 바꿔요.
+  // 방 이름(1층 101~118호, 3층 A~G방, 5층 501~518호)을 한 번 넣어요. 예전 예시 방은 새 방으로 바꿔요.
   function migrateRooms(old) {
     const oldRooms = Array.isArray(old.rooms) ? old.rooms : [];
     const fix = [];
@@ -202,7 +202,23 @@
     }
     if (!pendEmpty() && ok) { clearTimeout(flushT); flushT = setTimeout(flush, 300); }
   }
+  const BUILD = '20261215e';
+  let buildAt = 0;
+  async function checkBuild() {
+    if (Date.now() - buildAt < 60000) return;
+    buildAt = Date.now();
+    try {
+      const v = await (await fetch('version.json?nc=' + Date.now(), { cache: 'no-store' })).json();
+      if (!v.board || v.board === BUILD || !pendEmpty() || saving || $$('dialog').some(d => d.open)) return;
+      const k = 'tb-reload-' + v.board;
+      if (sessionStorage.getItem(k)) return;
+      sessionStorage.setItem(k, '1');
+      const q = new URLSearchParams(location.search); q.set('v', v.board);
+      location.replace(location.pathname + '?' + q + location.hash);
+    } catch (e) {}
+  }
   async function poll(force) {
+    checkBuild();
     if (!KEY || saving || !pendEmpty() || document.hidden) return;
     if (!force && $$('dialog').some(d => d.open)) return;
     try {
