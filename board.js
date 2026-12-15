@@ -25,7 +25,13 @@
   const HEXN = { blue: '파랑', pink: '분홍', teal: '청록', amber: '노랑', purple: '보라', green: '초록', coral: '주황', gray: '회색' };
   const DEF_SUB = [['그룹 청음', 'blue'], ['피아노 연습', 'pink'], ['서울대·한예종', 'coral'], ['화성', 'green'], ['특강', 'purple'], ['시창', 'amber'], ['기타', 'gray']];
   const DEF_SLOTS = [[570, 630], [630, 690], [690, 750], [840, 900], [900, 960]];
-  const defCfg = () => ({ students: [], teachers: [], rooms: [], subjects: DEF_SUB.map(([n, c]) => ({ n, c })), slots: DEF_SLOTS.map(x => x.slice()) });
+  const ROOMS_V = 2;
+  const DEF_ROOMS = [['3층', 'ABCDEFG'.split('').map(x => x + '방')], ['5층', Array.from({ length: 18 }, (_, i) => `${501 + i}호`)]];
+  const DEF_GRAND = ['501호', '509호', '510호', '511호', '512호', '513호'];
+  const defRooms = () => DEF_ROOMS.flatMap(([, l]) => l);
+  const defFloor = () => Object.fromEntries(DEF_ROOMS.flatMap(([f, l]) => l.map(r => [r, f])));
+  const OLD_EX = { '청음 1': 'A방', '청음 2': 'B방', '청음 3': 'E방', '큰 강의실': 'C방', '피아노 1': '502호', '피아노 2': '503호', '피아노 3': '504호', '피아노 4': '505호', '피아노 5': '506호', '피아노 6': '507호' };
+  const defCfg = () => ({ students: [], teachers: [], rooms: defRooms(), floor: defFloor(), grand: DEF_GRAND.slice(), roomsV: ROOMS_V, subjects: DEF_SUB.map(([n, c]) => ({ n, c })), slots: DEF_SLOTS.map(x => x.slice()) });
 
   const EMB = new URLSearchParams(location.search).has('embed') || window.self !== window.top;
   if (EMB) document.documentElement.classList.add('emb');
@@ -44,6 +50,10 @@
   const SL = () => (S.cfg.slots || DEF_SLOTS).filter(x => x[0] < x[1]).slice().sort((a, b) => a[0] - b[0]);
   const slotTxt = (x, i) => `${i + 1}타임 ${fmt(x[0])}–${fmt(x[1])}`;
   const parseSlot = line => { const ts = (line.match(/\d{1,2}(?::\d{2})?/g) || []).map(t => { let [h, m] = t.split(':').map(Number); m = m || 0; if (h >= 1 && h <= 8) h += 12; return h * 60 + m; }); if (!ts.length) return null; return [ts[0], ts[1] > ts[0] ? ts[1] : ts[0] + 60]; };
+  const floorOf = r => (S.cfg.floor || {})[r] || '';
+  const isGrand = r => (S.cfg.grand || []).includes(r);
+  const roomL = r => !r ? '' : /^\d{3}/.test(r) || !floorOf(r) ? r : `${floorOf(r)} ${r}`;
+  const byFloor = list => { const g = new Map(); list.forEach(r => { const f = floorOf(r) || '그 밖'; if (!g.has(f)) g.set(f, []); g.get(f).push(r); }); return [...g.entries()].sort((a, b) => (a[0] === '그 밖') - (b[0] === '그 밖') || a[0].localeCompare(b[0], 'ko', { numeric: true })); };
   const durTxt = m => m >= 60 ? `${Math.floor(m / 60)}시간${m % 60 ? ' ' + (m % 60) + '분' : ''}` : m + '분';
   function campDates(c, d) {
     const [y, mo, da] = CAMPS[c].start, out = [];
@@ -138,10 +148,28 @@
   function adopt(r, keepCfg) {
     S.rev = r.rev; S.at = r.at || '';
     S.lessons = (r.lessons || []).filter(l => l && l.id);
-    if (!keepCfg && r.cfg) S.cfg = Object.assign(defCfg(), r.cfg);
+    if (!keepCfg && r.cfg) {
+      S.cfg = Object.assign(defCfg(), r.cfg);
+      if (r.cfg.roomsV !== ROOMS_V) migrateRooms(r.cfg);
+    }
     if (!S.cfg.subjects || !S.cfg.subjects.length) S.cfg.subjects = defCfg().subjects;
     if (!Array.isArray(S.cfg.slots)) S.cfg.slots = DEF_SLOTS.map(x => x.slice());
+    if (!Array.isArray(S.cfg.rooms)) S.cfg.rooms = [];
+    if (!S.cfg.floor || typeof S.cfg.floor !== 'object') S.cfg.floor = {};
+    if (!Array.isArray(S.cfg.grand)) S.cfg.grand = [];
     reapplyPend();
+  }
+  // 도면 방 이름(3층 A~G방, 5층 501~518호)을 한 번 넣어요. 예전 예시 방은 새 방으로 바꿔요.
+  function migrateRooms(old) {
+    const oldRooms = Array.isArray(old.rooms) ? old.rooms : [];
+    const fix = [];
+    S.lessons.forEach((l, i) => { if (l.ex && OLD_EX[l.rm]) { S.lessons[i] = { ...l, rm: OLD_EX[l.rm] }; fix.push(S.lessons[i]); } });
+    const keep = oldRooms.filter(r => !OLD_EX[r] || S.lessons.some(l => l.rm === r));
+    S.cfg.rooms = [...defRooms(), ...keep.filter(r => !defRooms().includes(r))];
+    S.cfg.floor = { ...defFloor(), ...(old.floor || {}) };
+    S.cfg.grand = [...new Set([...DEF_GRAND, ...(old.grand || [])])];
+    S.cfg.roomsV = ROOMS_V;
+    if (KEY) setTimeout(() => queue({ cfg: true, up: fix }), 0);
   }
   async function flush() {
     if (saving) { clearTimeout(flushT); flushT = setTimeout(flush, 800); return; }
@@ -260,8 +288,8 @@
         const one = (l.st || []).length === 1;
         const top = (Math.max(l.s, T0) - T0) / 60 * HH, ht = Math.max(18, (Math.min(l.e, T1) - Math.max(l.s, T0)) / 60 * HH - 2);
         let tt, sub;
-        if (kind === 'st') { tt = titleSt(l); sub = [l.rm, l.tc].filter(Boolean).join(' · '); }
-        else { tt = one ? l.st[0] : title(l); sub = [kind === 'tc' ? l.rm : l.tc, one ? short(l.sub) : (l.st || []).length ? `학생 ${l.st.length}명` : ''].filter(Boolean).join(' · '); }
+        if (kind === 'st') { tt = titleSt(l); sub = [roomL(l.rm), l.tc].filter(Boolean).join(' · '); }
+        else { tt = one ? l.st[0] : title(l); sub = [kind === 'tc' ? roomL(l.rm) : l.tc, one ? short(l.sub) : (l.st || []).length ? `학생 ${l.st.length}명` : ''].filter(Boolean).join(' · '); }
         return `<div class="blk${bad ? ' bad' : ''}" data-id="${esc(l.id)}" style="top:${top + 1}px;height:${ht}px;left:calc(${k} * 100% / ${n} + 2px);width:calc(100% / ${n} - 4px);--a:${a};--f:${f};--t:${t}" title="${esc(title(l) + ' · ' + fmtK(l.s) + '–' + fmt(l.e) + (l.st && l.st.length > 1 ? ' · ' + l.st.join(', ') : ''))}">${bad ? '<i class="tag">겹침</i>' : ''}<b>${esc(tt)}</b>${sub ? `<span class="rm">${esc(sub)}</span>` : ''}<span class="tm">${fmt(l.s)}<span class="te">–${fmt(l.e)}</span></span></div>`;
       }).join('')}</div>`;
     }
@@ -301,7 +329,7 @@ ${!name ? `<div class="empty-wk">${kind === 'st' ? '[학생·설정]에서 학�
     const tcs = people('tc').filter(n => day.some(l => l.tc === n));
     if (tcs.length) h += `<div class="mx-g">선생님<small>이날 수업이 있는 ${tcs.length}명</small></div>` + tcs.map(n => row('tc', n)).join('');
     const rms = people('rm');
-    if (rms.length) h += `<div class="mx-g">강의실<small>${rms.length}곳</small></div>` + rms.map(n => row('rm', n)).join('');
+    byFloor(rms).forEach(([f, list]) => { h += `<div class="mx-g">강의실 · ${esc(f)}<small>${list.length}곳 · 이날 쓰는 곳 ${list.filter(n => day.some(l => l.rm === n)).length}곳</small></div>` + list.map(n => row('rm', n, n, isGrand(n) ? '<span class="lvt">그랜드</span>' : '')).join(''); });
     $('#main').innerHTML = `<div class="mx"><div class="mx-sc"><div class="mx-in">${head}${h}</div></div><p class="mx-tip">빈 곳을 누르면 그 시간에 수업이 추가되고, 막대를 누르면 고칠 수 있어요. 컴퓨터에서는 막대를 옆으로 끌어 시간을 옮길 수 있어요.</p></div>`;
   }
 
@@ -446,10 +474,10 @@ ${!name ? `<div class="empty-wk">${kind === 'st' ? '[학생·설정]에서 학�
     // 강의실
     const days = edDays();
     const rooms = people('rm');
-    $('#ed-rm').innerHTML = rooms.map(r => {
+    $('#ed-rm').innerHTML = byFloor(rooms).map(([f, list]) => `<div class="stg">${esc(f)}</div>` + list.map(r => {
       const use = days.flatMap(d => others(d).filter(o => o.rm === r));
-      return `<button type="button" class="chip room${use.length ? ' busy' : ''}" data-rm="${esc(r)}" aria-pressed="${r === E.rm}">${esc(r)}<small>${use.length ? '사용 중 · ' + esc((use[0].st || []).length === 1 ? use[0].st[0] : title(use[0])) : days.length ? '비어 있음' : ''}</small></button>`;
-    }).join('') || '<span class="note" style="margin:0">강의실은 위 칸에 적거나 [학생·설정]에서 한 번에 넣을 수 있어요.</span>';
+      return `<button type="button" class="chip room${use.length ? ' busy' : ''}" data-rm="${esc(r)}" aria-pressed="${r === E.rm}">${esc(r)}${isGrand(r) ? ' · 그랜드' : ''}<small>${use.length ? '사용 중 · ' + esc((use[0].st || []).length === 1 ? use[0].st[0] : title(use[0])) : days.length ? '비어 있음' : ''}</small></button>`;
+    }).join('')).join('') || '<span class="note" style="margin:0">강의실은 위 칸에 적거나 [학생·설정]에서 한 번에 넣을 수 있어요.</span>';
     // 학생
     const busy = new Set(days.flatMap(d => others(d).flatMap(o => o.st || [])));
     const q = E.q.trim();
@@ -539,7 +567,7 @@ ${!name ? `<div class="empty-wk">${kind === 'st' ? '[학생·설정]에서 학�
   const A = { days: new Set([0, 1, 2, 3, 4]), len: 60, n: 1, rooms: new Set(), t: '모두', mode: 'slot', slots: null };
   function openAuto() {
     const rooms = people('rm');
-    if (!A.rooms.size) rooms.filter(r => /피아노|연습/.test(r)).forEach(r => A.rooms.add(r));
+    if (!A.rooms.size) rooms.filter(r => floorOf(r) === '5층' || /피아노|연습|그랜드/.test(r)).forEach(r => A.rooms.add(r));
     [...A.rooms].forEach(r => { if (!rooms.includes(r)) A.rooms.delete(r); });
     drawAuto(); $('#au').showModal();
   }
@@ -553,7 +581,7 @@ ${!name ? `<div class="empty-wk">${kind === 'st' ? '[학생·설정]에서 학�
     $('#au-slots').innerHTML = sl.map((x, i) => `<button type="button" class="chip" data-as="${x[0]}-${x[1]}" aria-pressed="${A.slots.has(x[0] + '-' + x[1])}">${slotTxt(x, i)}</button>`).join('') || '<span class="note" style="margin:0">피아노 타임이 없어요.</span>';
     $('#au-n').innerHTML = [1, 2].map(n => `<button type="button" class="chip" data-an="${n}" aria-pressed="${A.n === n}">${n}번</button>`).join('');
     const rooms = people('rm');
-    $('#au-rm').innerHTML = rooms.map(r => `<button type="button" class="chip" data-ar="${esc(r)}" aria-pressed="${A.rooms.has(r)}">${esc(r)}</button>`).join('') || '<span class="note" style="margin:0">[학생·설정] → 선생님·강의실에서 피아노실을 먼저 넣어 주세요.</span>';
+    $('#au-rm').innerHTML = (rooms.length ? byFloor(rooms).map(([f, list]) => `<div class="stg">${esc(f)} <button type="button" class="chip" style="min-height:26px;font-size:12px;padding:0 8px;margin-left:6px" data-arf="${esc(f)}">${list.every(r => A.rooms.has(r)) ? '모두 빼기' : '모두 고르기'}</button>${list.some(isGrand) ? ` <button type="button" class="chip" style="min-height:26px;font-size:12px;padding:0 8px" data-arg="${esc(f)}">그랜드방 ${list.filter(isGrand).every(r => A.rooms.has(r)) ? '빼기' : '넣기'}</button>` : ''}</div>` + list.map(r => `<button type="button" class="chip" data-ar="${esc(r)}" aria-pressed="${A.rooms.has(r)}">${esc(r)}${isGrand(r) ? ' <small>그랜드</small>' : ''}</button>`).join('')).join('') + `<div class="note" style="width:100%;margin:6px 0 0">${A.rooms.size}곳 골랐어요 · 한 타임에 최대 ${A.rooms.size}명</div>` : '') || '<span class="note" style="margin:0">[학생·설정] → 선생님·강의실에서 피아노실을 먼저 넣어 주세요.</span>';
     $('#au-t').innerHTML = ['모두', ...TG].map(t => `<button type="button" class="chip" data-at="${esc(t)}" aria-pressed="${A.t === t}">${t === '모두' ? '학생 모두' : esc(t)}</button>`).join('');
     const ok = A.days.size && A.rooms.size && S.cfg.students.length && (A.mode !== 'slot' || A.slots.size);
     $('#au-ok').disabled = !ok;
@@ -564,6 +592,8 @@ ${!name ? `<div class="empty-wk">${kind === 'st' ? '[학생·설정]에서 학�
     if (b.dataset.ad) { const i = +b.dataset.ad; A.days.has(i) ? A.days.delete(i) : A.days.add(i); }
     else if (b.dataset.al) A.len = +b.dataset.al;
     else if (b.dataset.an) A.n = +b.dataset.an;
+    else if (b.dataset.arf) { const list = people('rm').filter(r => (floorOf(r) || '그 밖') === b.dataset.arf); const all = list.every(r => A.rooms.has(r)); list.forEach(r => all ? A.rooms.delete(r) : A.rooms.add(r)); }
+    else if (b.dataset.arg) { const list = people('rm').filter(r => (floorOf(r) || '그 밖') === b.dataset.arg && isGrand(r)); const all = list.every(r => A.rooms.has(r)); list.forEach(r => all ? A.rooms.delete(r) : A.rooms.add(r)); }
     else if (b.dataset.ar != null) { const r = b.dataset.ar; A.rooms.has(r) ? A.rooms.delete(r) : A.rooms.add(r); }
     else if (b.dataset.at) A.t = b.dataset.at;
     else if (b.dataset.am) A.mode = b.dataset.am;
@@ -623,7 +653,7 @@ ${!name ? `<div class="empty-wk">${kind === 'st' ? '[학생·설정]에서 학�
   // ---------- 학생·설정 ----------
   let W = null, seTab = 'st';
   function openSet() {
-    W = { students: S.cfg.students.map(x => ({ ...x, o: x.n })), teachers: S.cfg.teachers.join('\n'), rooms: S.cfg.rooms.join('\n'), slots: SL().map(x => `${hhmm(x[0])}-${hhmm(x[1])}`).join('\n'), subjects: S.cfg.subjects.map(x => ({ ...x, o: x.n })), paste: false };
+    W = { students: S.cfg.students.map(x => ({ ...x, o: x.n })), teachers: S.cfg.teachers.join('\n'), rooms: byFloor(S.cfg.rooms).map(([f, l]) => (f === '그 밖' ? '' : `[${f}]\n`) + l.map(r => r + (isGrand(r) ? ' (그랜드)' : '')).join('\n')).join('\n'), slots: SL().map(x => `${hhmm(x[0])}-${hhmm(x[1])}`).join('\n'), subjects: S.cfg.subjects.map(x => ({ ...x, o: x.n })), paste: false };
     $('#se-msg').textContent = ''; drawSet(); $('#se').showModal();
   }
   function drawSet() {
@@ -637,8 +667,8 @@ ${W.paste ? `<div class="fl"><textarea id="se-paste" placeholder="한 줄에 한
 <table class="stt"><thead><tr><th>이름</th><th>구분</th><th>청음 반</th><th>메모</th><th></th></tr></thead><tbody>${W.students.map((x, i) => `<tr><td><input data-i="${i}" data-f="n" value="${esc(x.n)}" maxlength="20" aria-label="이름"></td><td><select data-i="${i}" data-f="t" aria-label="구분">${opt(TG, x.t, '정하지 않음')}</select></td><td><select data-i="${i}" data-f="lv" aria-label="청음 반">${opt(LV, x.lv, '없음')}</select></td><td><input data-i="${i}" data-f="m" value="${esc(x.m || '')}" maxlength="100" aria-label="메모"></td><td><button type="button" data-rmst="${i}">빼기</button></td></tr>`).join('')}</tbody></table>`;
     } else if (seTab === 'tr') {
       h = `<div class="row2"><div class="fl"><label for="se-tc">선생님 <span class="mute" style="font-weight:500">· 한 줄에 한 명</span></label><textarea id="se-tc" style="min-height:220px">${esc(W.teachers)}</textarea></div>
-<div class="fl"><label for="se-rm">강의실 <span class="mute" style="font-weight:500">· 한 줄에 하나</span></label><textarea id="se-rm" style="min-height:220px" placeholder="청음 1&#10;피아노 1&#10;피아노 2">${esc(W.rooms)}</textarea></div></div>
-<p class="note">이름에 ‘피아노’가 들어간 강의실은 피아노 자동 채우기에서 먼저 골라져요.</p>
+<div class="fl"><label for="se-rm">강의실 <span class="mute" style="font-weight:500">· 한 줄에 하나. [3층]처럼 적으면 그 아래 방이 그 층, 뒤에 (그랜드)를 붙이면 그랜드방</span></label><textarea id="se-rm" style="min-height:320px" placeholder="[3층]&#10;A방&#10;[5층]&#10;501호 (그랜드)&#10;502호">${esc(W.rooms)}</textarea></div></div>
+<p class="note">피아노 자동 채우기는 5층 방을 먼저 골라 둬요. 학생에게 보내는 사진과 문자에는 ‘3층 A방’, ‘501호’처럼 적혀요.</p>
 <div class="fl"><label for="se-sl">피아노 타임 <span class="mute" style="font-weight:500">· 한 줄에 하나, 예: 9:30-10:30 / 2:00-3:00 (1~8시는 오후로 읽어요)</span></label><textarea id="se-sl" style="min-height:130px">${esc(W.slots)}</textarea></div>`;
     } else if (seTab === 'sb') {
       h = `<p class="note" style="margin-top:0">과목 이름과 색이에요. 이름에 ‘청음’이 들어가면 초급·중급·고급·입시 반을, ‘서울대’가 들어가면 예비고3·N수생·초등~고2 반을 고를 수 있어요.</p>
@@ -723,7 +753,8 @@ ${W.subjects.map((x, i) => `<div class="subj"><input data-si="${i}" data-f="n" v
     W.subjects.forEach(x => { if (x.o && x.n.trim() && x.o !== x.n.trim()) subRen[x.o] = x.n.trim(); });
     S.cfg.students = W.students.filter(x => x.n.trim()).map(x => { const o = { n: x.n.trim(), t: x.t || '', lv: x.lv || '', m: (x.m || '').trim() }; if (x.ex) o.ex = 1; return o; });
     const lines = s => [...new Set(s.split(/\r?\n|,/).map(x => x.trim()).filter(Boolean))];
-    S.cfg.teachers = lines(W.teachers); S.cfg.rooms = lines(W.rooms);
+    S.cfg.teachers = lines(W.teachers);
+    { let f = ''; const rs = [], fl = {}, gr = []; W.rooms.split(/\r?\n/).map(x => x.trim()).filter(Boolean).forEach(x => { const m = /^\[?\s*((?:지하\s*)?\d+\s*층|B\d+)\s*\]?$/.exec(x); if (m) { f = m[1].replace(/\s+/g, ''); return; } const g = /\(?\s*그랜드\s*\)?\s*$/.test(x); const n = x.replace(/\(?\s*그랜드\s*\)?\s*$/, '').trim(); if (!n || rs.includes(n)) return; rs.push(n); if (f) fl[n] = f; if (g) gr.push(n); }); S.cfg.rooms = rs; S.cfg.floor = fl; S.cfg.grand = gr; S.cfg.roomsV = ROOMS_V; }
     const sl = W.slots.split(/\r?\n|,/).map(parseSlot).filter(x => x && x[0] >= 360 && x[1] <= 1440).sort((a, b) => a[0] - b[0]);
     S.cfg.slots = sl; A.slots = null;
     const subs = W.subjects.filter(x => x.n.trim()).map(x => ({ n: x.n.trim(), c: x.c || 'gray' }));
@@ -743,28 +774,28 @@ ${W.subjects.map((x, i) => `<div class="subj"><input data-si="${i}" data-f="n" v
   // ---------- 예시 ----------
   const EX = {
     teachers: ['김선생', '이선생', '박선생', '최선생'],
-    rooms: ['청음 1', '청음 2', '청음 3', '큰 강의실', '피아노 1', '피아노 2', '피아노 3', '피아노 4', '피아노 5', '피아노 6'],
+    rooms: [],
     students: [['김하늘', 0, '입시'], ['이도윤', 0, '입시'], ['박서연', 0, '고급'], ['최지우', 0, '입시'], ['정하준', 0, '고급'], ['강민서', 0, '입시'], ['조예린', 0, '고급'], ['윤시우', 0, '입시'], ['장서아', 1, '중급'], ['임도현', 1, '초급'], ['한지안', 1, '중급'], ['오하윤', 1, '초급'], ['서준우', 1, '고급'], ['신유나', 1, '중급'], ['권태오', 1, '초급'], ['황보은', 1, '중급'], ['안지호', 1, '고급'], ['송하린', 1, '초급'], ['전우진', 1, '중급'], ['홍나연', 1, '고급'], ['고은찬', 1, '초급'], ['문채아', 1, '중급'], ['양시온', 0, '고급'], ['배수아', 1, '초급']]
   };
   function sample() {
     const c = +V.camp;
     EX.teachers.forEach(t => { if (!S.cfg.teachers.includes(t)) S.cfg.teachers.push(t); });
-    EX.rooms.forEach(r => { if (!S.cfg.rooms.includes(r)) S.cfg.rooms.push(r); });
+    defRooms().forEach(r => { if (!S.cfg.rooms.includes(r)) { S.cfg.rooms.push(r); S.cfg.floor[r] = defFloor()[r]; } });
     EX.students.forEach(([n, t, lv]) => { if (!stuOf(n)) S.cfg.students.push({ n, t: TG[t], lv, m: '', ex: 1 }); });
     const ofLv = lv => S.cfg.students.filter(x => x.ex && x.lv === lv).map(x => x.n);
     const ofT = t => S.cfg.students.filter(x => x.ex && x.t === t).map(x => x.n);
     const up = [];
-    const ear = [['초급', 570, '청음 1', '김선생'], ['중급', 630, '청음 2', '이선생'], ['고급', 690, '청음 1', '박선생'], ['입시', 840, '청음 2', '최선생']];
+    const ear = [['초급', 570, 'A방', '김선생'], ['중급', 630, 'B방', '이선생'], ['고급', 690, 'A방', '박선생'], ['입시', 840, 'B방', '최선생']];
     ear.forEach(([lv, s, rm, tc], i) => { const g = 'gx' + i + uid(); for (let d = 0; d < 5; d++) { const ss = d === 2 && lv === '고급' ? 900 : s; up.push({ id: uid() + 'e' + i + d, c, d, s: ss, e: ss + 60, sub: '그룹 청음', lv, tc, rm, st: ofLv(lv), m: '', g, ex: 1 }); } });
     const sg = 'gs' + uid(), sg2 = 'gt' + uid();
     [0, 4].forEach(d => {
-      up.push({ id: uid() + 's' + d, c, d, s: 960, e: 1080, sub: '서울대·한예종', lv: TG[0], tc: '박선생', rm: '큰 강의실', st: ofT(TG[0]), m: '', g: sg, ex: 1 });
-      up.push({ id: uid() + 't' + d, c, d, s: 1110, e: 1200, sub: '서울대·한예종', lv: TG[1], tc: '이선생', rm: '큰 강의실', st: ofT(TG[1]), m: '', g: sg2, ex: 1 });
+      up.push({ id: uid() + 's' + d, c, d, s: 960, e: 1080, sub: '서울대·한예종', lv: TG[0], tc: '박선생', rm: 'C방', st: ofT(TG[0]), m: '', g: sg, ex: 1 });
+      up.push({ id: uid() + 't' + d, c, d, s: 1110, e: 1200, sub: '서울대·한예종', lv: TG[1], tc: '이선생', rm: 'C방', st: ofT(TG[1]), m: '', g: sg2, ex: 1 });
     });
-    up.push({ id: uid() + 'h', c, d: 1, s: 1110, e: 1230, sub: '화성', lv: '', tc: '김선생', rm: '청음 3', st: ofT(TG[0]).slice(0, 5), m: '', g: '', ex: 1 });
-    up.push({ id: uid() + 'x', c, d: 0, s: 600, e: 660, sub: '시창', lv: '', tc: '최선생', rm: '청음 3', st: ['임도현'], m: '예시 · 일부러 겹치게', g: '', ex: 1 });
+    up.push({ id: uid() + 'h', c, d: 1, s: 1110, e: 1230, sub: '화성', lv: '', tc: '김선생', rm: 'D방', st: ofT(TG[0]).slice(0, 5), m: '', g: '', ex: 1 });
+    up.push({ id: uid() + 'x', c, d: 0, s: 600, e: 660, sub: '시창', lv: '', tc: '최선생', rm: 'E방', st: ['임도현'], m: '예시 · 일부러 겹치게', g: '', ex: 1 });
     up.forEach(l => { const i = S.lessons.findIndex(x => x.id === l.id); if (i < 0) S.lessons.push(l); });
-    const { add } = autoFill({ c, days: new Set([0, 1, 2, 3, 4]), len: 60, n: 1, rooms: new Set(EX.rooms.filter(r => /피아노/.test(r))), t: '모두', s: 600, e: 1260, slots: SL(), ex: true });
+    const { add } = autoFill({ c, days: new Set([0, 1, 2, 3, 4]), len: 60, n: 1, rooms: new Set(defRooms().filter(r => /^5\d\d호$/.test(r))), t: '모두', s: 600, e: 1260, slots: SL(), ex: true });
     S.lessons = S.lessons.filter(l => !up.includes(l));
     up.push(...add);
     queue({ cfg: true });
@@ -786,7 +817,7 @@ ${W.subjects.map((x, i) => `<div class="subj"><input data-si="${i}" data-f="n" v
       if (!day.length) continue;
       day.forEach((l, i) => {
         const who = kind === 'st' ? '' : (l.st || []).length === 1 ? l.st[0] + ' · ' : '';
-        lines.push(`${i ? '　 ' : DAYS[d] + ' '} ${fmtK(l.s)}–${fmt(l.e)} ${who}${title(l)}${l.rm ? ' · ' + l.rm : ''}${kind !== 'tc' && l.tc ? ' · ' + l.tc : ''}`);
+        lines.push(`${i ? '　 ' : DAYS[d] + ' '} ${fmtK(l.s)}–${fmt(l.e)} ${who}${title(l)}${l.rm ? ' · ' + roomL(l.rm) : ''}${kind !== 'tc' && l.tc ? ' · ' + l.tc : ''}`);
       });
     }
     if (lines.length === 1) lines.push('아직 수업이 없어요.');
@@ -798,7 +829,7 @@ ${W.subjects.map((x, i) => `<div class="subj"><input data-si="${i}" data-f="n" v
     const lines = [`${DAYS[d]}요일 학생 시간표 · ${c.name} (${datesTxt(V.camp, d)})`];
     sortedStudents().forEach(x => {
       const L = day.filter(l => (l.st || []).includes(x.n)).sort((a, b) => a.s - b.s);
-      lines.push(`${x.n}: ${L.length ? L.map(l => `${fmtK(l.s)} ${short(l.sub)}${l.lv ? ' ' + l.lv : ''}${l.rm ? '(' + l.rm + ')' : ''}`).join(' · ') : '수업 없음'}`);
+      lines.push(`${x.n}: ${L.length ? L.map(l => `${fmtK(l.s)} ${short(l.sub)}${l.lv ? ' ' + l.lv : ''}${l.rm ? '(' + roomL(l.rm) + ')' : ''}`).join(' · ') : '수업 없음'}`);
     });
     return lines.join('\n');
   }
@@ -844,8 +875,8 @@ ${W.subjects.map((x, i) => `<div class="subj"><input data-si="${i}" data-f="n" v
         g.save(); rr(g, bx, by, bw, bh, 12); g.clip();
         g.fillStyle = t; const tw = bw - 30;
         let tt, sub;
-        if (kind === 'st') { tt = titleSt(l); sub = [l.rm, l.tc].filter(Boolean).join(' · '); }
-        else { tt = one ? l.st[0] : title(l); sub = [kind === 'tc' ? l.rm : l.tc, one ? short(l.sub) : (l.st || []).length ? `학생 ${l.st.length}명` : ''].filter(Boolean).join(' · '); }
+        if (kind === 'st') { tt = titleSt(l); sub = [roomL(l.rm), l.tc].filter(Boolean).join(' · '); }
+        else { tt = one ? l.st[0] : title(l); sub = [kind === 'tc' ? roomL(l.rm) : l.tc, one ? short(l.sub) : (l.st || []).length ? `학생 ${l.st.length}명` : ''].filter(Boolean).join(' · '); }
         const tm = `${fmt(l.s)}–${fmt(l.e)}`;
         g.font = `800 29px ${FONT}`; g.fillText(fit(g, tt, tw), bx + 20, by + 38);
         if (bh >= 120) {
