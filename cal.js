@@ -230,4 +230,6 @@
   render();
   load();
   setInterval(() => { if (!busy && !$('#cal-dlg').open) load(true); }, 120000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !busy && !$('#cal-dlg').open) load(true); });
+  window.addEventListener('focus', () => { if (!busy && !$('#cal-dlg').open) load(true); });
 })();
