@@ -165,7 +165,7 @@
   }
   const post = params => fetch(URL0, { method: 'POST', mode: 'no-cors', body: new URLSearchParams(params) });
   // 한 번만 넣을 일정 (컴퓨터 없이 정한 것). 누군가 사이트를 열면 구글 시트에 한 번 들어가고, 'seed-' 표시로 다시 넣지 않아요.
-  const realEv = list => list.filter(e => !String(e.id).startsWith('seed-'));
+  const realEv = list => list.filter(e => !/^(seed|x)-/.test(String(e.id)));
   const mmdd = s => s.slice(5, 7) + s.slice(8, 10);
   const SEEDS = [{
     id: 'seed-20261216',
