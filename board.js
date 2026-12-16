@@ -205,7 +205,7 @@
     }
     if (!pendEmpty() && ok) { clearTimeout(flushT); flushT = setTimeout(flush, 300); }
   }
-  const BUILD = '20261216c';
+  const BUILD = '20261216d';
   let buildAt = 0;
   async function checkBuild() {
     if (Date.now() - buildAt < 60000) return;
@@ -308,8 +308,8 @@
         const top = (Math.max(l.s, T0) - T0) / 60 * HH, ht = Math.max(18, (Math.min(l.e, T1) - Math.max(l.s, T0)) / 60 * HH - 2);
         let tt, sub;
         if (kind === 'st') { tt = titleSt(l); sub = [roomL(l.rm), l.tc].filter(Boolean).join(' · '); }
-        else { tt = one ? l.st[0] : title(l); sub = [kind === 'tc' ? roomL(l.rm) : l.tc, one ? short(l.sub) : (l.st || []).length ? `학생 ${l.st.length}명` : ''].filter(Boolean).join(' · '); }
-        return `<div class="blk${bad ? ' bad' : ''}" data-id="${esc(l.id)}" style="top:${top + 1}px;height:${ht}px;left:calc(${k} * 100% / ${n} + 2px);width:calc(100% / ${n} - 4px);--a:${a};--f:${f};--t:${t}" title="${esc(title(l) + ' · ' + fmtK(l.s) + '–' + fmt(l.e) + (l.st && l.st.length > 1 ? ' · ' + l.st.join(', ') : ''))}">${bad ? '<i class="tag">겹침</i>' : ''}<b>${esc(tt)}</b>${sub ? `<span class="rm">${esc(sub)}</span>` : ''}<span class="tm">${fmt(l.s)}<span class="te">–${fmt(l.e)}</span></span></div>`;
+        else { tt = one ? l.st[0] : title(l); sub = [kind === 'tc' ? roomL(l.rm) : l.tc, one ? (l.ot ? (l.lv || short(l.sub)) : short(l.sub)) : (l.st || []).length ? `학생 ${l.st.length}명` : ''].filter(Boolean).join(' · '); }
+        return `<div class="blk${bad ? ' bad' : ''}${l.ot ? ' ot' : ''}" data-id="${esc(l.id)}" style="top:${top + 1}px;height:${ht}px;left:calc(${k} * 100% / ${n} + 2px);width:calc(100% / ${n} - 4px);--a:${a};--f:${f};--t:${t}" title="${esc(title(l) + ' · ' + fmtK(l.s) + '–' + fmt(l.e) + (l.st && l.st.length > 1 ? ' · ' + l.st.join(', ') : ''))}">${bad ? '<i class="tag">겹침</i>' : ''}<b>${esc(tt)}</b>${sub ? `<span class="rm">${esc(sub)}</span>` : ''}<span class="tm">${fmt(l.s)}<span class="te">–${fmt(l.e)}</span></span></div>`;
       }).join('')}</div>`;
     }
     $('#main').innerHTML = `<div class="wk" style="--n:5"><div class="wk-h"><div></div>${DAYS.map((d, i) => `<div>${d}<small>${datesTxt(V.camp, i)}</small></div>`).join('')}</div>
@@ -329,10 +329,10 @@ ${!name ? `<div class="empty-wk">${kind === 'st' ? '[학생·설정]에서 학�
       const bars = L.map(l => {
         const { k, n } = ln.get(l.id), [a, f, t] = col(l.sub), one = (l.st || []).length === 1;
         const left = (Math.max(l.s, T0) - T0) / SPAN * 100, w = (Math.min(l.e, T1) - Math.max(l.s, T0)) / SPAN * 100;
-        const lbl = '<span class="lb">' + (kind === 'st' ? `<b>${esc(short(l.sub))}</b>${l.lv && !TG.includes(l.lv) ? ' ' + esc(l.lv) : ''}${l.rm && l.e - l.s >= 90 ? ` <i>· ${esc(l.rm)}</i>` : ''}`
+        const lbl = l.ot ? `<span class="lb"><b>${esc(kind === 'st' ? (l.lv || '다른 수업') : one ? l.st[0] : (l.lv || '다른 수업'))}</b> <i>${esc(kind === 'st' ? (l.tc || '') : one ? (l.lv || '') : '')}</i></span>` : '<span class="lb">' + (kind === 'st' ? `<b>${esc(short(l.sub))}</b>${l.lv && !TG.includes(l.lv) ? ' ' + esc(l.lv) : ''}${l.rm && l.e - l.s >= 90 ? ` <i>· ${esc(l.rm)}</i>` : ''}`
           : `<b>${esc(one ? l.st[0] : short(l.sub) + (l.lv ? ' ' + lvS(l.lv) : ''))}</b>${!one && (l.st || []).length ? ` <i>${l.st.length}명</i>` : one ? ` <i>${esc(short(l.sub))}</i>` : ''}`) + '</span>';
         const cls = n > 1 ? ` half${k + 1 > 2 ? 2 : k + 1}` : '';
-        return `<div class="bar1${CL.bad.has(l.id) ? ' bad' : ''}${cls}" data-id="${esc(l.id)}" style="left:calc(${left}% + 1px);width:calc(${w}% - 2px);--a:${a};--f:${f};--t:${t}" title="${esc(title(l) + ' · ' + fmtK(l.s) + '–' + fmt(l.e) + (l.rm ? ' · ' + l.rm : '') + (l.tc ? ' · ' + l.tc : ''))}">${lbl}</div>`;
+        return `<div class="bar1${CL.bad.has(l.id) ? ' bad' : ''}${l.ot ? ' ot' : ''}${cls}" data-id="${esc(l.id)}" style="left:calc(${left}% + 1px);width:calc(${w}% - 2px);--a:${a};--f:${f};--t:${t}" title="${esc(title(l) + ' · ' + fmtK(l.s) + '–' + fmt(l.e) + (l.rm ? ' · ' + l.rm : '') + (l.tc ? ' · ' + l.tc : ''))}">${lbl}</div>`;
       }).join('');
       return `<div class="mx-row"><div class="mx-n${bad ? ' bad' : ''}"><b>${esc(name)}</b>${extra || ''}<small>${min ? durTxt(min) : ''}</small></div><div class="mx-t" data-k="${kind}" data-n="${esc(name)}"${band && (kind === 'st' || /피아노|연습/.test(name)) ? ` style="background-image:${band}"` : ''}>${bars}</div></div>`;
     };
@@ -685,6 +685,96 @@ ${!name ? `<div class="empty-wk">${kind === 'st' ? '[학생·설정]에서 학�
   });
   $('#b-auto').addEventListener('click', openAuto);
 
+  // ---------- 다른 수업 불러오기 (학원 시간표 사진을 읽어서 자동으로 넣어요) ----------
+  // 사진에서 읽은 수업은 ot:1 표시를 달고 '다른 수업'으로 넣어요. 같은 선생님 사진을 다시 올리면 그 선생님의 예전 것을 지우고 바꿔요.
+  const I = { camps: null };
+  const otOf = c => S.lessons.filter(l => l.ot && +l.c === +c);
+  function openImp() {
+    if (!I.camps) I.camps = new Set([+V.camp]);
+    drawImp(); $('#im').showModal();
+    if (window.TTRead) window.TTRead.warm().catch(() => {});
+  }
+  function imTable(list) {
+    const rows = list.slice().sort((a, b) => a.d - b.d || a.s - b.s).map(l => {
+      const n = (l.st || [])[0] || '';
+      return `<tr data-id="${esc(l.id)}"><td>${DAYS[l.d]}</td><td class="tm">${fmt(l.s)}–${fmt(l.e)}</td><td>${esc(n || l.m || '—')}${n && stuOf(n) ? ' <i class="in">캠프생</i>' : ''}</td><td>${esc(l.lv || '')}</td><td>${esc(roomL(l.rm) || '—')}</td></tr>`;
+    }).join('');
+    return `<table class="im-t"><thead><tr><th>요일</th><th>시간</th><th>학생</th><th>과목</th><th>강의실</th></tr></thead><tbody>${rows}</tbody></table>`;
+  }
+  function drawImp() {
+    $('#im-c').innerHTML = [[1, '1월 캠프'], [2, '2월 캠프']].map(([c, t]) => `<button type="button" class="chip" data-ic="${c}" aria-pressed="${I.camps.has(c)}">${t}</button>`).join('');
+    const L = otOf(V.camp), by = new Map();
+    L.forEach(l => { const k = l.tc || '선생님 모름'; if (!by.has(k)) by.set(k, []); by.get(k).push(l); });
+    $('#im-cn').textContent = `${CAMPS[V.camp].name} · ${L.length}개`;
+    $('#im-list').innerHTML = by.size ? [...by.entries()].map(([tc, list]) => {
+      const bad = list.filter(l => CL.bad.has(l.id)).length;
+      return `<details class="im-tc"><summary><b>${esc(tc)} 선생님</b><span class="st">${list.length}개${list[0].src ? ' · ' + esc(list[0].src) : ''}${bad ? ` · <em>캠프와 겹침 ${bad}</em>` : ''}</span><button type="button" class="im-x" data-idel="${esc(tc)}">지우기</button></summary>${imTable(list)}<p class="note" style="margin:6px 12px 10px">줄을 누르면 그 수업을 고칠 수 있어요.</p></details>`;
+    }).join('') : '<p class="note" style="margin:0">아직 없어요. 위에서 시간표 사진을 골라 주세요.</p>';
+  }
+  function askTeacher(job, title) {
+    return new Promise(ok => {
+      const w = document.createElement('div'); w.className = 'im-ask';
+      w.innerHTML = `<span>선생님 이름을 못 읽었어요${title ? ` · 읽은 제목: ${esc(title)}` : ''}</span><input placeholder="선생님 이름" maxlength="20" aria-label="선생님 이름"><button type="button" class="pri">넣기</button><button type="button">그만두기</button>`;
+      job.appendChild(w);
+      const inp = w.querySelector('input'), bs = w.querySelectorAll('button'), done = v => { w.remove(); ok(v); };
+      inp.focus();
+      bs[0].addEventListener('click', () => done(inp.value.trim()));
+      bs[1].addEventListener('click', () => done(''));
+      inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); done(inp.value.trim()); } });
+    });
+  }
+  async function runImp(files) {
+    for (const f of files) {
+      const job = document.createElement('div'); job.className = 'im-job';
+      job.innerHTML = `<div class="nm">${esc(f.name)}</div><div class="st">준비 중</div>`;
+      $('#im-log').prepend(job);
+      const st = job.querySelector('.st');
+      try {
+        if (!window.TTRead) throw new Error('사진 읽기 도구를 불러오지 못했어요');
+        const r = await window.TTRead.read(f, { onProgress: t => { st.textContent = t; }, names: S.cfg.students.map(x => x.n), rooms: S.cfg.rooms });
+        let tc = r.teacher;
+        if (!tc) { st.textContent = '읽기는 끝났어요'; tc = await askTeacher(job, r.title); }
+        if (!tc) { job.className = 'im-job err'; st.textContent = '선생님 이름이 없어서 넣지 않았어요'; continue; }
+        const wk = r.lessons.filter(x => x.d >= 0 && x.d < 5), we = r.lessons.length - wk.length;
+        if (!wk.length) { job.className = 'im-job err'; st.textContent = r.lessons.length ? '평일 수업이 없어서 넣을 게 없어요' : '수업 칸을 찾지 못했어요'; continue; }
+        const now = new Date(), stamp = `${now.getMonth() + 1}/${now.getDate()} 사진`, cs = [...I.camps].sort();
+        const up = [], del = [];
+        let old = 0;
+        cs.forEach((c, ci) => {
+          const prev = S.lessons.filter(l => l.ot && +l.c === c && l.tc === tc);
+          if (!ci) old = prev.length;
+          prev.forEach(l => del.push(l.id));
+          const g0 = 'ot' + uid();
+          wk.forEach((x, i) => up.push({ id: uid() + 'o' + c + i, c, d: x.d, s: x.s, e: x.e, sub: '다른 수업', lv: x.subject || '', tc, rm: x.room || '', st: x.name ? [x.name] : [], m: x.name ? '' : String(x.text || '').slice(0, 80), g: g0, ot: 1, src: stamp }));
+        });
+        const camp = cs.map(c => CAMPS[c].name).join('·');
+        apply({ up, del }, `${tc} 선생님 다른 수업 ${wk.length}개를 ${camp}에 넣었어요`);
+        const mine = up.filter(l => l.c === cs[0]), hit = mine.filter(l => CL.bad.has(l.id)).length;
+        job.className = 'im-job ok';
+        st.innerHTML = `<b>${esc(tc)} 선생님</b> · 평일 수업 <b>${wk.length}</b>개를 ${esc(camp)}에 넣었어요${old ? ` · 예전 것 ${old}개는 바꿨어요` : ''}${we ? ` · 토·일 ${we}개는 뺐어요` : ''}${hit ? ` · <em>캠프 수업과 겹치는 칸 ${hit}개</em>` : ''}`;
+        job.insertAdjacentHTML('beforeend', `<details><summary>읽은 내용 보기</summary>${imTable(mine)}</details>`);
+        drawImp();
+      } catch (err) {
+        job.className = 'im-job err';
+        st.textContent = `읽지 못했어요 (${err.message}). 학원 프로그램의 시간표 화면을 그대로 캡처한 사진인지 확인해 주세요.`;
+      }
+    }
+  }
+  $('#b-imp').addEventListener('click', openImp);
+  $('#im').addEventListener('click', e => {
+    const c = e.target.closest('[data-ic]');
+    if (c) { const v = +c.dataset.ic; if (I.camps.has(v)) { if (I.camps.size > 1) I.camps.delete(v); } else I.camps.add(v); drawImp(); return; }
+    const x = e.target.closest('[data-idel]');
+    if (x) { e.preventDefault(); const tc = x.dataset.idel, ids = otOf(V.camp).filter(l => (l.tc || '선생님 모름') === tc).map(l => l.id); apply({ del: ids }, `${tc} 선생님 다른 수업 ${ids.length}개를 지웠어요`); drawImp(); return; }
+    const tr = e.target.closest('tr[data-id]');
+    if (tr) { const l = byId(tr.dataset.id); if (l) { $('#im').close(); openEd(l); } }
+  });
+  $('#im-file').addEventListener('change', e => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) runImp(fs); });
+  { const dz = $('#im-drop');
+    ['dragenter', 'dragover'].forEach(t => dz.addEventListener(t, e => { e.preventDefault(); dz.classList.add('on'); }));
+    ['dragleave', 'drop'].forEach(t => dz.addEventListener(t, e => { e.preventDefault(); dz.classList.remove('on'); }));
+    dz.addEventListener('drop', e => { const fs = [...(e.dataTransfer && e.dataTransfer.files || [])].filter(f => /^image\//.test(f.type)); if (fs.length) runImp(fs); }); }
+
   // ---------- 학생·설정 ----------
   let W = null, seTab = 'st';
   function openSet() {
@@ -911,7 +1001,7 @@ ${W.subjects.map((x, i) => `<div class="subj"><input data-si="${i}" data-f="n" v
         g.fillStyle = t; const tw = bw - 30;
         let tt, sub;
         if (kind === 'st') { tt = titleSt(l); sub = [roomL(l.rm), l.tc].filter(Boolean).join(' · '); }
-        else { tt = one ? l.st[0] : title(l); sub = [kind === 'tc' ? roomL(l.rm) : l.tc, one ? short(l.sub) : (l.st || []).length ? `학생 ${l.st.length}명` : ''].filter(Boolean).join(' · '); }
+        else { tt = one ? l.st[0] : title(l); sub = [kind === 'tc' ? roomL(l.rm) : l.tc, one ? (l.ot ? (l.lv || short(l.sub)) : short(l.sub)) : (l.st || []).length ? `학생 ${l.st.length}명` : ''].filter(Boolean).join(' · '); }
         const tm = `${fmt(l.s)}–${fmt(l.e)}`;
         g.font = `800 29px ${FONT}`; g.fillText(fit(g, tt, tw), bx + 20, by + 38);
         if (bh >= 120) {

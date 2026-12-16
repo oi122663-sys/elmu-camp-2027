@@ -192,6 +192,26 @@ dialog::backdrop{background:rgb(17 17 17/.42)}
 }
 .emb .top{border-top:0;padding-top:12px}.emb .brand,.emb .home{display:none}.emb .lock{border-top:0}
 @media print{.top .acts,.bar,.state,.home,.toast{display:none!important}.blk{box-shadow:none}}
+.blk.ot,.bar1.ot{background:repeating-linear-gradient(135deg,#f1f2f4 0 6px,#e6e8ec 6px 12px);color:#3a414b;border-left-color:#8a929c}
+.im-drop{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;border:2px dashed var(--line);border-radius:14px;padding:20px 16px;cursor:pointer;text-align:center;background:#fafaf8}
+.im-drop:hover,.im-drop.on{border-color:var(--ink);background:#f4f4f1}
+.im-drop b{font-size:16px}.im-drop span{font-size:13px;color:var(--mute)}
+.im-drop input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.im-job{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:10px;font-size:14px}
+.im-job .nm{font-size:12.5px;color:var(--mute);word-break:break-all}
+.im-job.ok{border-color:#bfe3cf;background:#f3fbf6}.im-job.err{border-color:#f3c2c9;background:#fff5f6}
+.im-job em,.im-tc em{font-style:normal;color:var(--red);font-weight:700}
+.im-job details{margin-top:6px}.im-job summary{cursor:pointer;font-size:13px;color:var(--mute)}
+.im-ask{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}.im-ask span{flex-basis:100%;font-size:13px}.im-ask input{flex:1;min-width:120px;min-height:38px;border:1px solid var(--line);border-radius:10px;padding:6px 10px;font:inherit}
+.im-t{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
+.im-t td,.im-t th{padding:5px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+.im-t th{color:var(--mute);font-weight:600}.im-t .tm{font-variant-numeric:tabular-nums}
+.im-t tbody tr{cursor:pointer}.im-t tbody tr:hover{background:#f4f4f1}
+.im-t .in{font-style:normal;font-size:11px;background:#e3eefc;color:#0c447c;border-radius:999px;padding:1px 6px}
+.im-tc{border:1px solid var(--line);border-radius:12px;margin-top:8px;overflow:auto}
+.im-tc summary{display:flex;gap:8px;align-items:center;padding:10px 12px;cursor:pointer;font-size:14px}
+.im-tc summary b{flex:none}.im-tc .st{flex:1;color:var(--mute);font-size:13px}
+.im-x{min-height:30px;font-size:12.5px;padding:2px 10px}
 </style>
 </head>
 <body>
@@ -223,6 +243,7 @@ dialog::backdrop{background:rgb(17 17 17/.42)}
     <div class="acts">
       <button type="button" class="pri" id="b-add">+ 수업 추가</button>
       <button type="button" id="b-auto">피아노 자동 채우기</button>
+      <button type="button" id="b-imp">다른 수업 불러오기</button>
       <button type="button" id="b-set">학생·설정</button>
     </div>
     <div class="state" id="state"><i></i><span>불러오는 중</span></div>
@@ -302,8 +323,21 @@ dialog::backdrop{background:rgb(17 17 17/.42)}
   </form>
 </dialog>
 
+<dialog id="im" aria-labelledby="im-h">
+  <div class="dh"><h2 id="im-h">다른 수업 불러오기</h2><button type="button" class="x" data-close>닫기</button></div>
+  <div class="db">
+    <p class="note" style="margin-top:0">학원 프로그램에서 뽑은 선생님 시간표 사진을 올리면 요일·시간·학생·과목·강의실을 읽어서 ‘다른 수업’으로 바로 넣어요. 같은 선생님 사진을 다시 올리면 예전 것을 지우고 새로 바꿔 넣어요. 토·일 수업은 캠프가 없어서 빼요. 사진은 이 기기 안에서만 읽고 밖으로 보내지 않아요.</p>
+    <div class="fl"><div class="lb">어느 캠프에 넣을까요</div><div class="chips" id="im-c"></div></div>
+    <label class="im-drop" id="im-drop"><input type="file" id="im-file" accept="image/*" multiple><b>시간표 사진 고르기</b><span>JPG·PNG · 여러 장을 한 번에 골라도 되고, 여기로 끌어다 놓아도 돼요</span></label>
+    <div id="im-log"></div>
+    <div class="fl" style="margin-top:18px"><div class="lb">지금 들어 있는 다른 수업 <small id="im-cn"></small></div><div id="im-list"></div></div>
+  </div>
+  <div class="df"><span class="sp"></span><button type="button" data-close>닫기</button></div>
+</dialog>
+
 <div class="toast" id="toast" hidden role="status"><span id="toast-t"></span><button type="button" id="toast-u">되돌리기</button></div>
 <script src="lib/jszip.min.js"></script>
-<script src="board.js?v=20261216c"></script>
+<script src="ttread.js?v=20261216a"></script>
+<script src="board.js?v=20261216d"></script>
 </body>
 </html>
