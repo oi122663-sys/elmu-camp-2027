@@ -11,12 +11,12 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Noto+Serif+KR:wght@400;600&family=Outfit:wght@400;500;600&display=swap">
 <style>
-:root{color-scheme:light;--bg:#ffffff;--ink:#1f2328;--sub:#5f6470;--line:#e3e5ea;--soft:#faf9fd;--card:#ffffff;--deep:#2a2148;--acc:#5b4b8a;--hot:#e8663a;--ok:#22704f;--okbg:#e5f3ec;--hotbg:#fdece4}
+:root{color-scheme:light;--bg:#ffffff;--ink:#1f2328;--sub:#5a6573;--line:#dbe6f0;--soft:#eaf4fd;--card:#ffffff;--deep:#3c91d6;--acc:#2474b8;--page:#f4f9fe;--hot:#e8663a;--ok:#22704f;--okbg:#e5f3ec;--hotbg:#fdece4}
 /* 캘린더 칸과 날짜 창은 바탕이 밝게 고정돼 있어서, 다크 모드에서도 글씨를 어둡게 둬요 */
-.cal-band,#cal-dlg{color-scheme:light;--bg:#ffffff;--ink:#1f2328;--sub:#5f6470;--line:#e3e5ea;--soft:#faf9fd;--card:#ffffff;--acc:#5b4b8a;--ok:#22704f;--okbg:#e5f3ec;--hotbg:#fdece4;color:var(--ink)}
+.cal-band,#cal-dlg{color-scheme:light;--bg:#ffffff;--ink:#1f2328;--sub:#5a6573;--line:#dbe6f0;--soft:#eaf4fd;--card:#ffffff;--acc:#2474b8;--ok:#22704f;--okbg:#e5f3ec;--hotbg:#fdece4;color:var(--ink)}
 *{box-sizing:border-box;min-width:0}
 html{scroll-behavior:smooth;scroll-padding-top:76px}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 'Noto Sans KR',system-ui,sans-serif;overflow-x:clip;word-break:keep-all}
+body{margin:0;background:var(--page);color:var(--ink);font:16px/1.6 'Noto Sans KR',system-ui,sans-serif;overflow-x:clip;word-break:keep-all}
 .band{padding-block:clamp(28px,4vw,56px);padding-inline:max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
 h1,h2,h3,h4{margin:0;line-height:1.2;letter-spacing:-0.02em}h2{font-size:clamp(24px,3vw,32px)}
 a{color:inherit}.sub{color:var(--sub)}.num{font-family:'Outfit',sans-serif}
@@ -35,9 +35,9 @@ button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);ba
 .nav .wrap{display:flex;align-items:center;gap:18px;min-height:60px;flex-wrap:wrap;padding-block:6px}
 .brand{font-weight:700;font-size:15px;white-space:nowrap}
 .links{display:flex;gap:2px;flex:1;overflow-x:auto}
-.links a{color:#d6d0f0;text-decoration:none;padding:10px 12px;border-radius:10px;font-size:15px;white-space:nowrap}
-.links a:hover{background:#3d3366;color:#fff}
-.src{font-size:13px;color:#c9c2e6;white-space:nowrap}
+.links a{color:#eef7ff;text-decoration:none;padding:10px 12px;border-radius:10px;font-size:15px;white-space:nowrap}
+.links a:hover{background:#2c7fc3;color:#fff}
+.src{font-size:13px;color:#e3f1fc;white-space:nowrap}
 @media(min-width:900px){.nav{position:sticky;top:0;z-index:5}}
 </style>
 <nav class="nav" aria-label="사이트 메뉴"><div class="wrap">
@@ -53,10 +53,10 @@ button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);ba
 .empty{border:1px dashed var(--line);border-radius:16px;padding:22px;color:var(--sub);text-align:center;margin-top:20px}
 </style>
 <style>
-.cal-band{background:#FCFAF6}
+.cal-band{background:#E9F4FE}
 .cal-legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13.5px;color:var(--sub)}
 .cal-legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px}
-.cal-legend i.campi{width:16px;height:13px;border-radius:4px;background:#EFEAF8;border:1px solid #D9CFF0}
+.cal-legend i.campi{width:16px;height:13px;border-radius:4px;background:#E6F2FD;border:1px solid #C3DEF5}
 .cal-months{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin-top:22px}
 @media(max-width:980px){.cal-months{grid-template-columns:1fr}}
 .cal-m{background:#fff;border-radius:22px;padding:24px 22px 20px}
@@ -68,10 +68,10 @@ button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);ba
 .cal-g .wh{text-align:center;font-size:13px;font-weight:700;color:var(--sub);padding-bottom:4px}.cal-g .wh.we{color:#a3a8b0}
 .cd{all:unset;box-sizing:border-box;min-height:104px;border-radius:11px;padding:7px 5px 6px;display:flex;flex-direction:column;gap:3px;cursor:pointer;background:transparent;overflow:hidden;color:#1f2328}
 .cd.out{cursor:default}
-.cd:hover{outline:2px solid #cfc4ea}
+.cd:hover{outline:2px solid #BCDAF4}
 .cd:focus-visible{outline:2px solid var(--acc)}
 .cd .n{font-family:'Noto Serif KR',serif;font-size:17px;color:#b5b9c0;line-height:1.2}
-.cd.camp{background:#EFEAF8}.cd.camp .n{color:#1f2328;font-weight:600}
+.cd.camp{background:#EEF6FE}.cd.camp .n{color:#1f2328;font-weight:600}
 .cd.we .n{font-size:14px}
 .cd.hol .n{color:#c9a59a}
 .cd .ht{font-size:11px;font-weight:700;color:#B4533A;line-height:1.2;word-break:keep-all}
@@ -81,7 +81,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);ba
 .more{font-size:11px;color:var(--sub);padding-left:4px}
 @media(max-width:560px){.cal-m{padding:16px 10px}.cd{min-height:78px;padding:5px 4px}.ce{font-size:10.5px;padding:1px 3px}.cd .n{font-size:15px}.cal-g{gap:3px}}
 .cal-state{margin:14px 0 0;font-size:14px}
-.cal-tg{display:inline-flex;flex-wrap:wrap;gap:0;margin-top:18px;background:#fff;border:1px solid #e3dccd;border-radius:12px;padding:3px}
+.cal-tg{display:inline-flex;flex-wrap:wrap;gap:0;margin-top:18px;background:#fff;border:1px solid #D3E5F5;border-radius:12px;padding:3px}
 .cal-tg button{border:0;background:transparent;border-radius:9px;padding:8px 14px;min-height:40px;font:inherit;font-size:14.5px;font-weight:700;color:var(--sub);cursor:pointer}
 .cal-tg button[aria-pressed=true]{background:var(--acc);color:#fff}
 .ce.ear{display:block;-webkit-line-clamp:unset;overflow:visible}.ce.ear .et{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -92,7 +92,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);ba
 .lvl li{display:grid!important;grid-template-columns:52px minmax(0,1fr) auto;align-items:center;gap:10px;background:#fff!important;border:0!important;border-radius:8px!important;padding:8px 10px!important}
 .lv-n{font-weight:700;color:var(--c)}.lv-d{font-size:13.5px}.lv-d b{font-family:'Outfit',sans-serif}.lv-d .mute{color:var(--sub)}
 .lv-a{display:flex;gap:6px}.lv-a button{border:1px solid var(--line);background:#fff;border-radius:8px;font-size:13px;padding:4px 10px;min-height:34px;cursor:pointer;color:var(--ink)}
-.cf-open{align-self:flex-start;border:1px dashed #cfc4ea;background:#fff;color:var(--acc);font-weight:700;border-radius:10px;padding:10px 16px;min-height:44px;cursor:pointer;font-size:15px}
+.cf-open{align-self:flex-start;border:1px dashed #BCDAF4;background:#fff;color:var(--acc);font-weight:700;border-radius:10px;padding:10px 16px;min-height:44px;cursor:pointer;font-size:15px}
 #cal-form[hidden]{display:none}
 #cf-delg{border:1px solid #f1c9bd;background:#fff;color:#b4533a;border-radius:10px;padding:8px 14px;min-height:44px;cursor:pointer}
 .lvl.wide li{grid-template-columns:auto minmax(0,1fr) auto}.lvl.wide .lv-n{white-space:nowrap;min-width:112px}
@@ -104,18 +104,18 @@ button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);ba
 .cal-m{padding:30px 30px 26px;border-radius:24px;box-shadow:0 1px 2px rgba(31,35,40,.04)}
 .cal-mh{align-items:center;margin-bottom:18px}
 .cal-mh .mn{font-size:46px;line-height:1}
-.cal-mh .note{font-size:14.5px;background:#F1ECFA;color:var(--acc);border-radius:999px;padding:7px 14px;font-weight:700}
+.cal-mh .note{font-size:14.5px;background:#E6F2FD;color:var(--acc);border-radius:999px;padding:7px 14px;font-weight:700}
 .cal-g{grid-template-columns:repeat(5,minmax(0,1fr)) repeat(2,minmax(0,.46fr));gap:8px}
-.cal-g .wh{text-align:left;padding:0 4px 8px;font-size:13px;letter-spacing:.02em;border-bottom:1px solid #EEEAF3;margin-bottom:2px}
+.cal-g .wh{text-align:left;padding:0 4px 8px;font-size:13px;letter-spacing:.02em;border-bottom:1px solid #E1ECF6;margin-bottom:2px}
 .cd{min-height:132px;padding:12px 12px 10px;border-radius:14px;gap:6px}
 .cd .n{font-family:'Outfit',sans-serif;font-size:22px;font-weight:500;line-height:1;color:#C3C6CC;letter-spacing:-.01em}
-.cd.camp{background:#F6F3FC;box-shadow:inset 0 0 0 1px #ECE6F7}
+.cd.camp{background:#F2F8FE;box-shadow:inset 0 0 0 1px #DCEBF9}
 .cd.camp .n{color:#1f2328;font-weight:600}
 .cd.we{padding-left:6px;padding-right:6px}
 .cd.we .n{font-size:17px}
 .cd.hol .n{color:#C2533A}
 .cd .ht{font-size:11.5px;margin-top:-2px}
-.cd:hover{outline:2px solid #CFC4EA;outline-offset:-1px}
+.cd:hover{outline:2px solid #BCDAF4;outline-offset:-1px}
 .cd.thin{min-height:54px;padding-top:12px}
 .cd.thin .n{font-size:17px}
 .evs{gap:5px;margin-top:4px}
@@ -135,7 +135,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);ba
 .dlg-in{padding:22px 24px 24px;display:flex;flex-direction:column;gap:14px}
 .dlg-h{display:flex;align-items:center;gap:12px}
 .dlg-h h3{font-size:22px;margin:0;font-family:'Noto Serif KR',serif;font-weight:600}
-.badge{font-size:12.5px;font-weight:700;border-radius:999px;padding:3px 10px;background:#f1f2f4;color:var(--sub)}.badge.camp{background:#EFEAF8;color:var(--acc)}.badge.hol{background:#FBEDE8;color:#B4533A}
+.badge{font-size:12.5px;font-weight:700;border-radius:999px;padding:3px 10px;background:#f1f2f4;color:var(--sub)}.badge.camp{background:#E6F2FD;color:var(--acc)}.badge.hol{background:#FBEDE8;color:#B4533A}
 #cal-x{margin-left:auto;border:0;background:transparent;font-size:15px;color:var(--sub);min-height:40px;padding:6px 10px;cursor:pointer}
 #cal-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
 #cal-list li{display:flex;gap:10px;justify-content:space-between;align-items:flex-start;background:var(--b);border-left:4px solid var(--c);border-radius:10px;padding:10px 12px;flex-wrap:wrap}
@@ -246,7 +246,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);ba
 
 <footer class="band" style="border-top:1px solid var(--line);padding-block:24px;font-size:14px"><div class="wrap sub">엘뮤 뮤직 아카데미 · 2027 겨울 작곡 캠프</div></footer>
 
-<script src="cal.js?v=20261216h"></script>
-<script src="desk.js?v=20261216b"></script>
+<script src="cal.js?v=20261216i"></script>
+<script src="desk.js?v=20261216c"></script>
 </body>
 </html>
