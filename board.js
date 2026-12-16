@@ -205,7 +205,7 @@
     }
     if (!pendEmpty() && ok) { clearTimeout(flushT); flushT = setTimeout(flush, 300); }
   }
-  const BUILD = '20261216b';
+  const BUILD = '20261216c';
   let buildAt = 0;
   async function checkBuild() {
     if (Date.now() - buildAt < 60000) return;
@@ -958,7 +958,7 @@ ${W.subjects.map((x, i) => `<div class="subj"><input data-si="${i}" data-f="n" v
     $('#lk-pw2-w').hidden = lockMode !== 'set';
     $('#lk-go').textContent = lockMode === 'set' ? '비밀번호 정하고 들어가기' : '들어가기';
     $('#lk-name').value = ME; $('#lk-err').textContent = '';
-    setTimeout(() => $('#lk-pw').focus(), 50);
+    if (!EMB) setTimeout(() => $('#lk-pw').focus(), 50); // 사이트 안에 넣었을 때는 페이지가 아래로 내려가지 않게 자동 포커스를 하지 않아요
   }
   $('#lk-form').addEventListener('submit', async e => {
     e.preventDefault();
