@@ -78,7 +78,7 @@
         const evs = dayEvents(s), camp = isCamp(s), hol = HOLI[s];
         const BIG = ['행사·시험', '쉬는 날·공지'];
         const shown = collapse(evs).sort((x, y) => BIG.includes(y.k) - BIG.includes(x.k));
-        const chips = shown.slice(0, 4).map(e => { const [c, b] = KINDS[e.k] || KINDS['기타']; const tw = VT === '전체' && e.w && e.w !== '전체' ? `<i class="tw">${esc(TSHORT[e.w] || e.w)}</i>` : ''; if (e.lv) return `<span class="ce" style="--c:${c};--b:${b}">${tw}${e.s ? `<b>${short(e.s)}</b> ` : ''}그룹 청음</span>`; return `<span class="ce${BIG.includes(e.k) ? ' big' : ''}" style="--c:${c};--b:${b}">${tw}${e.s ? `<b>${short(e.s)}</b> ` : ''}${esc(e.t)}</span>`; }).join('') + (shown.length > 4 ? `<span class="more">+${shown.length - 4}</span>` : '');
+        const chips = shown.slice(0, 4).map(e => { const [c, b] = KINDS[e.k] || KINDS['기타']; const tw = VT === '전체' && e.w && e.w !== '전체' ? `<i class="tw">${esc(TSHORT[e.w] || e.w)}</i>` : ''; if (e.lv) return `<span class="ce" style="--c:${c};--b:${b}">${tw}그룹 청음</span>`; return `<span class="ce${BIG.includes(e.k) ? ' big' : ''}" style="--c:${c};--b:${b}">${tw}${esc(e.t)}</span>`; }).join('') + (shown.length > 4 ? `<span class="more">+${shown.length - 4}</span>` : '');
         cells += `<button type="button" class="cd${camp ? ' camp' : ''}${we ? ' we' : ''}${hol ? ' hol' : ''}${thin ? ' thin' : ''}" data-d="${s}" aria-label="${m}월 ${d.getDate()}일 ${WD[(d.getDay() + 6) % 7]}요일${hol ? ', ' + hol : ''}${camp ? ', 캠프' : ''}, 일정 ${evs.length}개"><span class="n">${d.getDate()}</span>${hol ? `<span class="ht">${hol}</span>` : ''}<span class="evs">${chips}</span></button>`;
       }
       return `<div class="cal-m"><div class="cal-mh"><div><span class="mn">${m}월</span><span class="en">${en}</span></div><span class="note">${note}</span></div>
@@ -101,7 +101,7 @@
   }
   function fillList() {
     const all = EV.filter(e => e.d === cur).sort(byTime);
-    const row = (label, e, showW, memo) => `<li><span class="lv-n">${esc(label)}</span><span class="lv-d">${e.s ? `<b>${short(e.s)}${e.e ? '–' + short(e.e) : ''}</b>` : '<span class="mute">시간 미정</span>'}${showW && e.w && e.w !== '전체' ? ` · ${esc(e.w)}` : ''}${memo && e.m ? ` · ${esc(e.m)}` : ''}</span><span class="lv-a"><button type="button" data-edit="${esc(e.id)}">고치기</button><button type="button" data-del="${esc(e.id)}">지우기</button></span></li>`;
+    const row = (label, e, showW, memo) => `<li><span class="lv-n">${esc(label)}</span><span class="lv-d">${[showW && e.w && e.w !== '전체' ? esc(e.w) : '', memo && e.m ? esc(e.m) : ''].filter(Boolean).join(' · ')}</span><span class="lv-a"><button type="button" data-edit="${esc(e.id)}">고치기</button><button type="button" data-del="${esc(e.id)}">지우기</button></span></li>`;
     const block = (title, k, items, unit, label, showW, wide) => {
       const [c, b] = KINDS[k] || KINDS['기타'];
       const same = items.every(e => e.m === items[0].m) ? items[0].m : '';
@@ -111,7 +111,7 @@
     const single = e => {
       const [c, b] = KINDS[e.k] || KINDS['기타'];
       const n = e.g ? EV.filter(x => x.g === e.g).length : 0;
-      return `<li style="--c:${c};--b:${b}"><div class="li-main"><span class="li-t">${e.s ? `<b>${short(e.s)}${e.e ? '–' + short(e.e) : ''}</b> ` : ''}${esc(e.t)}</span>
+      return `<li style="--c:${c};--b:${b}"><div class="li-main"><span class="li-t">${esc(e.t)}</span>
 <span class="li-m">${esc(e.k || '기타')} · ${esc(e.w || '전체')}${n > 1 ? ` · 같은 묶음 ${n}개` : ''}${e.by ? ` · ${esc(e.by)}` : ''}</span>${e.m ? `<span class="li-memo">${esc(e.m)}</span>` : ''}</div>
 <div class="li-act"><button type="button" data-edit="${esc(e.id)}">고치기</button><button type="button" data-del="${esc(e.id)}">지우기</button></div></li>`;
     };
@@ -170,19 +170,19 @@
   const SEEDS = [{
     id: 'seed-20261216',
     events: () => [
-      { id: 'orch270120', d: '2027-01-20', s: '', e: '', t: '관현악법', k: '특강', w: '전체', g: '', m: '1월 셋째 주 수요일 특강 · 시간·강사는 정해지면 채워요' },
-      ...campDays().map(d => ({ id: 'pianoa27' + mmdd(d), d, s: '09:30', e: '12:30', t: '피아노 연습', k: '피아노', w: '예비고3·N수생', g: 'pianoa27', m: '5층 · 오전 세 타임(9:30·10:30·11:30) 연달아 · 작년과 같아요' })),
-      ...campDays().map(d => ({ id: 'pianob27' + mmdd(d), d, s: '14:00', e: '16:00', t: '피아노 연습', k: '피아노', w: '초등~고2', g: 'pianob27', m: '5층 · 오후 두 타임(2:00·3:00) · 작년과 같아요' }))
+      { id: 'orch270120', d: '2027-01-20', s: '', e: '', t: '관현악법', k: '특강', w: '전체', g: '', m: '1월 셋째 주 수요일 특강 · 강사는 정해지면 채워요' },
+      ...campDays().map(d => ({ id: 'pianoa27' + mmdd(d), d, s: '', e: '', t: '피아노 연습', k: '피아노', w: '예비고3·N수생', g: 'pianoa27', m: '5층 · 오전 세 타임 연달아 · 작년과 같아요' })),
+      ...campDays().map(d => ({ id: 'pianob27' + mmdd(d), d, s: '', e: '', t: '피아노 연습', k: '피아노', w: '초등~고2', g: 'pianob27', m: '5층 · 오후 두 타임 · 작년과 같아요' }))
     ],
     sheet: [
-      { action: 'itemAdd', tab: '프로그램', data: { '프로그램': '관현악법 특강', '종류': '특강', '1월': 'O', '2월': '', '횟수·시간': '1/20(수) 하루', '상태': '확정', '출처': '2027 새로', '메모': '시간·강사는 정해지면 채우기' } },
+      { action: 'itemAdd', tab: '프로그램', data: { '프로그램': '관현악법 특강', '종류': '특강', '1월': 'O', '2월': '', '횟수·시간': '1/20(수) 하루', '상태': '확정', '출처': '2027 새로', '메모': '강사는 정해지면 채우기' } },
       { action: 'itemEdit', tab: '프로그램', key: '피아노 연습 · 매일', data: { '메모': '작년처럼: 예비고3·N수생은 오전 세 타임 연달아, 초등~고2는 오후 두 타임 · 5층 501~518호' } }
     ]
   }, {
     id: 'seed-20261216b',
     del: ['orch270118', 'orch270119', 'orch270121', 'orch270122'],
-    events: () => [{ id: 'orch270120', d: '2027-01-20', s: '', e: '', t: '관현악법', k: '특강', w: '전체', g: '', m: '1월 셋째 주 수요일 특강 · 시간·강사는 정해지면 채워요' }],
-    sheet: [{ action: 'itemEdit', tab: '프로그램', key: '관현악법 특강', data: { '횟수·시간': '1/20(수) 하루', '메모': '시간·강사는 정해지면 채우기' } }]
+    events: () => [{ id: 'orch270120', d: '2027-01-20', s: '', e: '', t: '관현악법', k: '특강', w: '전체', g: '', m: '1월 셋째 주 수요일 특강 · 강사는 정해지면 채워요' }],
+    sheet: [{ action: 'itemEdit', tab: '프로그램', key: '관현악법 특강', data: { '횟수·시간': '1/20(수) 하루', '메모': '강사는 정해지면 채우기' } }]
   }];
   let seeding = false;
   async function maybeSeed(raw) {
@@ -267,7 +267,7 @@
     if (!t) { msg('제목을 적어 주세요.', 'err'); $('#cf-t').focus(); return; }
     if (!live) { msg('구글 시트와 연결되지 않아 저장할 수 없어요.', 'err'); return; }
     if (name) store.set('elmu-name', name);
-    const base = { t, k: $('#cf-k').value, w: $('#cf-w').value, s: $('#cf-s').value, e: $('#cf-e').value, m: $('#cf-m').value.trim() };
+    const base = { t, k: $('#cf-k').value, w: $('#cf-w').value, s: '', e: '', m: $('#cf-m').value.trim() };
     let list;
     if (editing) {
       const targets = $('#cf-all').checked && editing.g ? EV.filter(x => x.g === editing.g) : [editing];

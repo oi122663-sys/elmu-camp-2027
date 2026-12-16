@@ -243,7 +243,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);ba
 .cf-msg{font-size:14px;color:var(--sub)}.cf-msg.ok{color:var(--ok);font-weight:700}.cf-msg.err{color:var(--hot);font-weight:700}
 </style>
 <section id="calendar" class="band cal-band"><div class="wrap">
-<div class="shead"><div><h2>캘린더</h2><p>날짜를 누르면 일정을 넣고 고칠 수 있어요. 넣은 일정은 구글 시트에 저장돼서 원장님 화면에도 바로 보여요. 학생은 ‘예비고3·N수생’과 ‘초등~고2’로 나눠 볼 수 있어요. 시안 B를 바탕으로 한 달씩 크게 보여요.</p></div><div class="cal-legend" id="cal-legend"></div></div>
+<div class="shead"><div><h2>캘린더</h2><p>날짜를 누르면 일정을 넣고 고칠 수 있어요. 넣은 일정은 구글 시트에 저장돼서 원장님 화면에도 바로 보여요. 학생은 ‘예비고3·N수생’과 ‘초등~고2’로 나눠 볼 수 있어요. 시안 B를 바탕으로 한 달씩 크게 보여요. 캘린더에는 시간을 넣지 않아요. 시간은 아래 ‘캠프 시간표’에서 정해요.</p></div><div class="cal-legend" id="cal-legend"></div></div>
 <div class="cal-tg" id="cal-tg" role="group" aria-label="학생 구분으로 보기"></div>
 <div class="cal-months" id="cal-months"></div>
 <p class="cal-state sub" id="cal-state">불러오는 중…</p>
@@ -264,8 +264,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);ba
 <label class="full">종류<select id="cf-k"><option>청음</option><option>피아노</option><option>특강</option><option>행사·시험</option><option>쉬는 날·공지</option><option>기타</option></select></label>
 <label>대상<select id="cf-w"><option>전체</option><option>예비고3·N수생</option><option>초등~고2</option></select></label>
 <label>쓴 사람<input id="cf-n" maxlength="30" placeholder="이름"></label>
-<label>시작<input id="cf-s" type="time"></label>
-<label>끝<input id="cf-e" type="time"></label>
+<input id="cf-s" type="hidden"><input id="cf-e" type="hidden">
 <label class="full">메모<textarea id="cf-m" maxlength="300" placeholder="강사, 장소, 준비물 등"></textarea></label>
 <label class="full" id="cf-rep-row">반복<select id="cf-rep"></select></label>
 <label class="full chk" id="cf-all-row" hidden><input type="checkbox" id="cf-all"> 같은 묶음 <span id="cf-all-n"></span>개 모두 바꾸기</label>
@@ -676,7 +675,7 @@ setInterval(load, 120000);
 </script>
 
 <script src="tt.js?v=20261215c"></script>
-<script src="cal.js?v=20261216c"></script>
+<script src="cal.js?v=20261216d"></script>
 <script>
 {
 const URL0 = 'https://script.google.com/macros/s/AKfycbwqj7bigiiDZiHZFPHU-y6auf8iA6__tobku2qa16cBLJ2dVegI1LcIrt9qLpU2WPIFTA/exec';
