@@ -25,8 +25,9 @@
   const HEXN = { blue: '파랑', pink: '분홍', teal: '청록', amber: '노랑', purple: '보라', green: '초록', coral: '주황', gray: '회색' };
   const DEF_SUB = [['그룹 청음', 'blue'], ['피아노 연습', 'pink'], ['서울대·한예종', 'coral'], ['화성', 'green'], ['특강', 'purple'], ['시창', 'amber'], ['기타', 'gray']];
   const DEF_SLOTS = [[570, 630], [630, 690], [690, 750], [840, 900], [900, 960]];
-  const ROOMS_V = 3;
-  const DEF_ROOMS = [['1층', Array.from({ length: 18 }, (_, i) => `${101 + i}호`)], ['3층', 'ABCDEFG'.split('').map(x => x + '방')], ['5층', Array.from({ length: 18 }, (_, i) => `${501 + i}호`)]];
+  const ROOMS_V = 4;
+  const GONE_ROOMS = Array.from({ length: 7 }, (_, i) => `${112 + i}호`); // 1층은 111호까지만 있어요
+  const DEF_ROOMS = [['1층', Array.from({ length: 11 }, (_, i) => `${101 + i}호`)], ['3층', 'ABCDEFG'.split('').map(x => x + '방')], ['5층', Array.from({ length: 18 }, (_, i) => `${501 + i}호`)]];
   const DEF_GRAND = ['501호', '509호', '510호', '511호', '512호', '513호'];
   const defRooms = () => DEF_ROOMS.flatMap(([, l]) => l);
   const defFloor = () => Object.fromEntries(DEF_ROOMS.flatMap(([f, l]) => l.map(r => [r, f])));
@@ -159,15 +160,17 @@
     if (!Array.isArray(S.cfg.grand)) S.cfg.grand = [];
     reapplyPend();
   }
-  // 방 이름(1층 101~118호, 3층 A~G방, 5층 501~518호)을 한 번 넣어요. 예전 예시 방은 새 방으로 바꿔요.
+  // 방 이름(1층 101~111호, 3층 A~G방, 5층 501~518호)을 한 번 넣어요. 예전 예시 방은 새 방으로 바꾸고, 없는 방(112~118호)은 빼요.
   function migrateRooms(old) {
     const oldRooms = Array.isArray(old.rooms) ? old.rooms : [];
     const fix = [];
     S.lessons.forEach((l, i) => { if (l.ex && OLD_EX[l.rm]) { S.lessons[i] = { ...l, rm: OLD_EX[l.rm] }; fix.push(S.lessons[i]); } });
-    const keep = oldRooms.filter(r => !OLD_EX[r] || S.lessons.some(l => l.rm === r));
+    const used = r => S.lessons.some(l => l.rm === r);
+    const keep = oldRooms.filter(r => (!OLD_EX[r] && !GONE_ROOMS.includes(r)) || used(r));
     S.cfg.rooms = [...defRooms(), ...keep.filter(r => !defRooms().includes(r))];
-    S.cfg.floor = { ...defFloor(), ...(old.floor || {}) };
-    S.cfg.grand = [...new Set([...DEF_GRAND, ...(old.grand || [])])];
+    const fl = { ...defFloor(), ...(old.floor || {}) };
+    S.cfg.floor = Object.fromEntries(Object.entries(fl).filter(([r]) => S.cfg.rooms.includes(r)));
+    S.cfg.grand = [...new Set([...DEF_GRAND, ...(old.grand || [])])].filter(r => S.cfg.rooms.includes(r));
     S.cfg.roomsV = ROOMS_V;
     if (KEY) setTimeout(() => queue({ cfg: true, up: fix }), 0);
   }
@@ -202,7 +205,7 @@
     }
     if (!pendEmpty() && ok) { clearTimeout(flushT); flushT = setTimeout(flush, 300); }
   }
-  const BUILD = '20261216a';
+  const BUILD = '20261216b';
   let buildAt = 0;
   async function checkBuild() {
     if (Date.now() - buildAt < 60000) return;
