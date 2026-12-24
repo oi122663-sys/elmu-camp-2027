@@ -25,9 +25,9 @@
   const HEXN = { blue: '파랑', pink: '분홍', teal: '청록', amber: '노랑', purple: '보라', green: '초록', coral: '주황', gray: '회색' };
   const DEF_SUB = [['그룹 청음', 'blue'], ['피아노 연습', 'pink'], ['서울대·한예종', 'coral'], ['화성', 'green'], ['특강', 'purple'], ['시창', 'amber'], ['기타', 'gray']];
   const DEF_SLOTS = [[570, 630], [630, 690], [690, 750], [840, 900], [900, 960]];
-  const ROOMS_V = 4;
-  const GONE_ROOMS = Array.from({ length: 7 }, (_, i) => `${112 + i}호`); // 1층은 111호까지만 있어요
-  const DEF_ROOMS = [['1층', Array.from({ length: 11 }, (_, i) => `${101 + i}호`)], ['3층', 'ABCDEFG'.split('').map(x => x + '방')], ['5층', Array.from({ length: 18 }, (_, i) => `${501 + i}호`)]];
+  const ROOMS_V = 5;
+  const GONE_ROOMS = Array.from({ length: 18 }, (_, i) => `${101 + i}호`); // 캠프는 3층과 5층만 써요
+  const DEF_ROOMS = [['3층', 'ABCDEFG'.split('').map(x => x + '방')], ['5층', Array.from({ length: 18 }, (_, i) => `${501 + i}호`)]];
   const DEF_GRAND = ['501호', '509호', '510호', '511호', '512호', '513호'];
   const defRooms = () => DEF_ROOMS.flatMap(([, l]) => l);
   const defFloor = () => Object.fromEntries(DEF_ROOMS.flatMap(([f, l]) => l.map(r => [r, f])));
@@ -178,7 +178,7 @@
     if (!Array.isArray(S.cfg.grand)) S.cfg.grand = [];
     reapplyPend();
   }
-  // 방 이름(1층 101~111호, 3층 A~G방, 5층 501~518호)을 한 번 넣어요. 예전 예시 방은 새 방으로 바꾸고, 없는 방(112~118호)은 빼요.
+  // 방 이름(3층 A~G방, 5층 501~518호)을 한 번 넣어요. 예전 예시 방은 새 방으로 바꾸고, 안 쓰는 1층 방은 빼요.
   function migrateRooms(old) {
     const oldRooms = Array.isArray(old.rooms) ? old.rooms : [];
     const fix = [];
@@ -223,7 +223,7 @@
     }
     if (!pendEmpty() && ok) { clearTimeout(flushT); flushT = setTimeout(flush, 300); }
   }
-  const BUILD = '20261216e';
+  const BUILD = '20261224a';
   let buildAt = 0;
   async function checkBuild() {
     if (Date.now() - buildAt < 60000) return;
@@ -283,8 +283,8 @@
     const now = todayCW();
     $('#wk-seg').innerHTML = Array.from({ length: c.weeks }, (_, i) => { const k = i + 1; return `<button type="button" data-w="${k}" aria-pressed="${k === +V.wk}"><b>${k}주</b><small>${wkRange(V.camp, k)}</small>${now && now[0] === +V.camp && now[1] === k ? '<i>이번 주</i>' : ''}</button>`; }).join('');
     $$('#v-seg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === V.view));
-    const mx = V.view === 'mx';
-    $('#d-seg').hidden = !mx; $('#who').hidden = mx; $('#b-jpg').hidden = mx;
+    const rt = V.view === 'rt', mx = V.view === 'mx' || rt;
+    $('#d-seg').hidden = !mx; $('#who').hidden = mx; $('#b-jpg').hidden = mx && !rt; $('#b-text').hidden = rt;
     $('#d-seg').innerHTML = DAYS.map((d, i) => `<button type="button" data-d="${i}" aria-pressed="${i === V.day}">${d}</button>`).join('');
     if (!mx) {
       const list = people(V.view);
@@ -292,7 +292,7 @@
       $('#w-sel').innerHTML = list.length ? list.map(n => { const s = V.view === 'st' && stuOf(n); return `<option value="${esc(n)}"${n === V.who[V.view] ? ' selected' : ''}>${esc(n)}${s && s.lv ? ' · ' + esc(s.lv) : ''}</option>`; }).join('') : `<option value="">${V.view === 'st' ? '학생을 먼저 넣어 주세요' : V.view === 'tc' ? '선생님이 아직 없어요' : '강의실이 아직 없어요'}</option>`;
     }
     renderSum();
-    if (mx) renderMx(); else renderWeek(V.view, V.who[V.view]);
+    if (rt) renderRt(); else if (mx) renderMx(); else renderWeek(V.view, V.who[V.view]);
     saveV();
   }
   function clashBtn() {
@@ -302,7 +302,10 @@
   function renderSum() {
     const L = S.lessons.filter(inCamp);
     let h = '';
-    if (V.view === 'mx') {
+    if (V.view === 'rt') {
+      const m = rtData();
+      h = `<span><b>${DAYS[V.day]}요일</b> · ${datesTxt(V.camp, V.day)}</span><span>쓰는 방 <b>${m.used.length}</b>곳</span><span>빈 방 <b>${m.free.length}</b>곳</span>${m.noRm ? `<span>방을 안 정한 수업 <b>${m.noRm}</b>개</span>` : ''}`;
+    } else if (V.view === 'mx') {
       const day = L.filter(l => +l.d === V.day), st = S.cfg.students;
       const none = st.filter(x => !day.some(l => (l.st || []).includes(x.n))).length;
       h = `<span><b>${DAYS[V.day]}요일</b> · ${datesTxt(V.camp, V.day)}</span><span>학생 <b>${st.length}</b>명</span><span>수업 <b>${day.length}</b>개</span>${st.length ? `<span>수업 없는 학생 <b>${none}</b>명</span>` : ''}`;
@@ -314,6 +317,43 @@
       h = name ? `<span><b>${esc(name)}</b>${V.view === 'tc' ? ' 선생님' : ''}${s ? ` · ${esc(s.t || '구분 없음')}${s.lv ? ' · 청음 ' + esc(s.lv) : ''}` : ''}</span>${Object.entries(cnt).map(([k, n]) => `<span><i class="dot" style="background:${col(k)[0]}"></i>${esc(short(k))} <b>${n}</b></span>`).join('')}<span>한 주 <b>${mine.length}</b>건 · <b>${durTxt(min)}</b></span>` : '';
     }
     $('#sum').innerHTML = h + clashBtn();
+  }
+
+  // ---------- 방 시간표: 하루를 방(줄) × 시간(칸)으로 ----------
+  function rtData() {
+    const L = S.lessons.filter(l => inCamp(l) && +l.d === V.day), W = L.filter(l => l.rm);
+    const cols = [...new Map(W.map(l => [l.s + '-' + l.e, [l.s, l.e]])).values()].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const rooms = people('rm'), used = rooms.filter(r => W.some(l => l.rm === r));
+    return { W, cols, used, free: rooms.filter(r => !used.includes(r)), noRm: L.length - W.length };
+  }
+  const rtTxt = l => { const n = (l.st || []).length; return n === 1 && !/특강|화성/.test(l.sub) ? [l.st[0], short(l.sub) + (l.lv ? ' ' + l.lv : '')] : [title(l).replace('그룹 청음', '청음'), n ? n + '명' : '']; };
+  function renderRt() {
+    const { W, cols, used, free } = rtData();
+    if (!used.length) { $('#main').innerHTML = '<p class="note" style="margin:16px max(3vw,14px)">이날은 방을 정한 수업이 없어요.</p>'; return; }
+    const cell = (r, c) => W.filter(l => l.rm === r && l.s === c[0] && l.e === c[1]).map(l => { const [a, b] = rtTxt(l), k = col(l.sub); return `<button type="button" class="rt-c${CL.bad.has(l.id) ? ' bad' : ''}" data-rt="${esc(l.id)}" style="background:${k[1]};color:${k[2]};border-left-color:${k[0]}" title="${esc((l.st || []).join(', '))}"><b>${esc(a)}</b><small>${esc(b)}</small></button>`; }).join('');
+    $('#main').innerHTML = `<div class="rt-w" style="margin:0 max(3vw,14px)"><table class="rt"><thead><tr><th>방</th>${cols.map(c => `<th>${fmt(c[0])}<small>–${fmt(c[1])}</small></th>`).join('')}</tr></thead><tbody>${byFloor(used).map(([f, rs]) => `<tr class="fl-r"><td colspan="${cols.length + 1}"><span>${esc(f)}</span></td></tr>` + rs.map(r => `<tr><th>${esc(r)}${isGrand(r) ? '<small>그랜드</small>' : ''}</th>${cols.map(c => `<td>${cell(r, c)}</td>`).join('')}</tr>`).join('')).join('')}</tbody></table></div><p class="note" style="margin:12px max(3vw,14px)">하루 종일 빈 방: ${byFloor(free).map(([f, rs]) => `<b>${esc(f)}</b> ${rs.map(esc).join(' · ')}`).join(' &nbsp; ') || '없음'}</p>`;
+  }
+  function drawRooms() {
+    const { W, cols, used } = rtData(), P = 60, rw = 170, cw = Math.max(190, Math.min(260, 1700 / cols.length)), rh = 78, fl = byFloor(used);
+    const cv = document.createElement('canvas'), g = cv.getContext('2d');
+    cv.width = P * 2 + rw + cw * cols.length; cv.height = 330 + used.length * rh + fl.length * 50;
+    g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.fillStyle = '#111'; g.fillRect(0, 0, cv.width, 14);
+    g.font = `800 58px ${FONT}`; g.fillText('방 시간표', P, 105);
+    g.fillStyle = '#666'; g.font = `500 30px ${FONT}`; g.fillText(`${CAMPS[V.camp].name} ${V.wk}주 · ${datesTxt(V.camp, V.day)} (${DAYS[V.day]}) · ELMU 작곡입시`, P, 155);
+    let y = 235; g.fillStyle = '#111'; g.font = `700 26px ${FONT}`; cols.forEach((c, i) => g.fillText(`${fmt(c[0])}–${fmt(c[1])}`, P + rw + i * cw + 8, y - 16)); g.fillRect(P, y, cv.width - P * 2, 3);
+    fl.forEach(([f, rs]) => {
+      g.fillStyle = '#666'; g.font = `700 24px ${FONT}`; g.fillText(f, P, y + 36); y += 50;
+      rs.forEach(r => {
+        g.fillStyle = '#e6e6e3'; g.fillRect(P, y, cv.width - P * 2, 1);
+        g.fillStyle = '#111'; g.font = `800 28px ${FONT}`; g.fillText(r, P, y + 48);
+        cols.forEach((c, i) => W.filter(l => l.rm === r && l.s === c[0] && l.e === c[1]).slice(0, 1).forEach(l => {
+          const k = col(l.sub), [a, b] = rtTxt(l), x = P + rw + i * cw + 3; g.fillStyle = k[1]; rr(g, x, y + 5, cw - 6, rh - 10, 10); g.fill();
+          g.fillStyle = k[2]; g.font = `700 25px ${FONT}`; g.fillText(fit(g, a, cw - 26), x + 12, y + 37); g.font = `500 20px ${FONT}`; g.fillText(fit(g, b, cw - 26), x + 12, y + 62);
+        }));
+        y += rh;
+      });
+    });
+    return cv;
   }
 
   function renderWeek(kind, name) {
@@ -451,6 +491,7 @@ ${!name ? `<div class="empty-wk">${kind === 'st' ? '[학생·설정]에서 학�
   $('#main').addEventListener('pointerup', endDrag);
   $('#main').addEventListener('pointercancel', () => { drag = null; render(); });
   $('#main').addEventListener('click', e => {
+    const rc = e.target.closest('[data-rt]'); if (rc) { const l = byId(rc.dataset.rt); if (l) openEd(l); return; }
     if (justDragged) return;
     const el = e.target.closest('.blk,.bar1');
     if (el) { const l = byId(el.dataset.id); if (l) openEd(l); return; }
@@ -1068,6 +1109,7 @@ ${W.subjects.map((x, i) => `<div class="subj"><input data-si="${i}" data-f="n" v
   function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }
   const fontsReady = () => Promise.race([Promise.all([document.fonts.load(`800 66px ${FONT}`, '가'), document.fonts.load(`500 24px ${FONT}`, '가')]), sleep(2500)]).catch(() => {});
   $('#b-jpg').addEventListener('click', async () => {
+    if (V.view === 'rt') { await fontsReady(); download(await toBlob(drawRooms()), `방 시간표 ${datesTxt(V.camp, V.day).replace('/', '월 ')}일.jpg`); return; }
     const name = V.who[V.view]; if (!name) return;
     await fontsReady(); computeClashes();
     download(await toBlob(drawWeek(V.view, name)), `${name}${V.view === 'tc' ? ' 선생님' : ''} 시간표 ${CAMPS[V.camp].name} ${V.wk}주.jpg`);

@@ -216,6 +216,14 @@ dialog::backdrop{background:rgb(17 17 17/.42)}
 .wks button{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;min-height:46px;padding:4px 16px;position:relative}
 .wks button b{font-size:15px}.wks button small{font-size:11.5px;font-weight:500;color:var(--mute)}
 .wks button i{position:absolute;top:-7px;right:-4px;font-style:normal;font-size:10.5px;font-weight:700;background:var(--red);color:#fff;border-radius:999px;padding:1px 6px}
+.rt-w{overflow-x:auto}.rt{border-collapse:collapse;width:100%;min-width:860px;table-layout:fixed}
+.rt thead th{text-align:left;font-size:15px;padding:8px;border-bottom:2px solid var(--ink);white-space:nowrap}.rt thead th small{font-weight:500;color:var(--mute)}
+.rt th:first-child{width:84px;text-align:left;position:sticky;left:0;background:#fff;z-index:1}
+.rt tbody th{font-size:15px;padding:4px 8px 4px 0}.rt tbody th small{display:block;font-weight:500;font-size:11px;color:var(--mute)}
+.rt tbody tr{border-bottom:1px solid var(--line)}.rt td{padding:3px}
+.rt .fl-r td{padding:16px 0 5px;font-weight:800;font-size:15px}
+.rt-c{display:block;width:100%;min-height:44px;text-align:left;border:0;border-left:4px solid;border-radius:7px;padding:4px 8px;line-height:1.25}
+.rt-c b{display:block;font-size:14px}.rt-c small{font-size:11.5px}.rt-c.bad{outline:2px solid var(--red)}
 </style>
 </head>
 <body>
@@ -260,6 +268,7 @@ dialog::backdrop{background:rgb(17 17 17/.42)}
       <button type="button" data-v="st">학생별</button>
       <button type="button" data-v="tc">선생님별</button>
       <button type="button" data-v="rm">강의실별</button>
+      <button type="button" data-v="rt">방 시간표</button>
     </div>
     <div class="seg" id="d-seg" role="group" aria-label="요일"></div>
     <div class="who" id="who"><button type="button" class="arrow" id="w-prev" aria-label="앞 사람">‹</button><select id="w-sel" aria-label="누구"></select><button type="button" class="arrow" id="w-next" aria-label="다음 사람">›</button></div>
@@ -345,6 +354,6 @@ dialog::backdrop{background:rgb(17 17 17/.42)}
 <div class="toast" id="toast" hidden role="status"><span id="toast-t"></span><button type="button" id="toast-u">되돌리기</button></div>
 <script src="lib/jszip.min.js"></script>
 <script src="ttread.js?v=20261216a"></script>
-<script src="board.js?v=20261216e"></script>
+<script src="board.js?v=20261224a"></script>
 </body>
 </html>
