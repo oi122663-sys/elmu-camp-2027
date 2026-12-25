@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="ko" data-page="admin">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>엘뮤 캠프 시간표 · 관리자용</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1E5B8C">
+<meta name="color-scheme" content="light">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="캠프 관리자">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="admin.webmanifest">
+<link rel="icon" href="icons/admin-icon-192.png">
+<link rel="apple-touch-icon" href="icons/admin-apple-touch-icon.png">
+<meta property="og:title" content="엘뮤 캠프 시간표 (관리자용)">
+<meta property="og:description" content="관리자 비밀번호로 열어요.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css">
+<style>
+:root{color-scheme:light;--ink:#16324A;--navy:#1E5B8C;--sky:#EAF4FB;--soft:#F4F9FD;--line:#D6E4EE;--line2:#B9CFDF;--mute:#5C6B78;--red:#C4002B;--redbg:#FDE8EA;--ok:#17724A;--okbg:#E6F3EC;--ph:80px}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#fff;color:var(--ink);font:15px/1.45 "Pretendard Variable",Pretendard,"Noto Sans KR",system-ui,sans-serif;word-break:keep-all;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%}
+body{overscroll-behavior:none}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+:focus-visible{outline:2px solid var(--navy);outline-offset:2px}
+.btn{height:44px;padding:0 14px;border:1px solid var(--line);background:#fff;border-radius:12px;font-weight:700;font-size:14px;white-space:nowrap}
+.btn.pri{background:var(--navy);border-color:var(--navy);color:#fff}
+.btn.danger{color:var(--red);border-color:#F3B8C2}
+.btn.big{height:52px;font-size:16px}
+.btn:disabled{opacity:.5}
+.sq{width:44px;padding:0;font-size:18px}
+
+/* 처음 화면 */
+#lock{min-height:100%;background:var(--sky);display:flex;flex-direction:column;align-items:center;padding:max(72px,12vh) 28px 32px}
+#lock img{width:190px;height:88px;object-fit:contain}
+#lock .tag{margin-top:20px;font-size:13px;font-weight:800;border-radius:999px;padding:5px 14px;background:#fff;color:var(--navy)}
+#lock h1{margin:12px 0 0;font-size:26px;font-weight:800}
+#lock .sub{margin:6px 0 0;color:#4A5A68}
+#lk-form{margin-top:44px;width:100%;max-width:420px;background:#fff;border-radius:20px;padding:24px 20px;display:flex;flex-direction:column;gap:12px;box-shadow:0 6px 24px rgb(22 50 74/.08)}
+#lk-form label{font-size:14px;font-weight:700}
+#lk-pw{height:52px;border:1px solid var(--line2);border-radius:12px;padding:0 14px;font-size:16px;width:100%}
+#lk-form .keep{display:flex;align-items:center;gap:8px;font-weight:500;color:#4A5A68;min-height:44px}
+#lk-form .keep input{width:20px;height:20px}
+#lk-err{color:var(--red);font-size:14px;min-height:20px;margin:0}
+/* 관리자용은 한눈에 다르게: 위쪽이 남색 */
+[data-page=admin] #lock{border-top:12px solid var(--navy)}
+[data-page=admin] #lock .tag{background:var(--navy);color:#fff}
+[data-page=admin] .top{background:var(--navy);color:#fff;padding-bottom:10px;margin-bottom:8px}
+[data-page=admin] .brand span{color:#CFE3F2}
+[data-page=admin] #state{color:#CFE3F2}
+[data-page=admin] #state.err{color:#FFD9DE}
+[data-page=admin] #role{background:#fff;color:var(--navy)}
+
+/* 앱 */
+#app{height:100vh;height:100dvh;display:flex;flex-direction:column;max-width:900px;margin:0 auto;position:relative}
+.top{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:calc(10px + env(safe-area-inset-top)) 16px 6px}
+.brand{display:flex;align-items:baseline;gap:8px}
+.brand b{font-size:18px;font-weight:800;letter-spacing:.12em}
+.brand span{font-size:14px;color:var(--mute)}
+#state{font-size:12px;color:var(--mute);margin-left:auto;border:0;background:none;padding:0 4px;height:32px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#state.err{color:var(--red);font-weight:700}
+#role{font-size:12px;font-weight:700;color:var(--navy);background:var(--sky);border:0;border-radius:999px;padding:0 12px;height:32px;white-space:nowrap}
+#role.ro{color:var(--mute);background:#F1F4F6}
+.wkbar{display:flex;align-items:center;gap:8px;padding:4px 16px 8px}
+.wkbar h1{flex:1;margin:0;text-align:center;font-size:19px;font-weight:800;white-space:nowrap}
+.wkbar h1 small{display:block;font-size:12px;font-weight:500;color:var(--mute)}
+.days{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;padding:0 16px 8px}
+.days button{height:52px;border-radius:12px;border:1px solid var(--line);background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0;line-height:1.2}
+.days button span{font-size:12px}
+.days button b{font-size:16px;font-weight:800}
+.days button[aria-pressed=true]{background:var(--navy);border-color:var(--navy);color:#fff}
+.days button.today:not([aria-pressed=true]){border-color:var(--navy);color:var(--navy)}
+.days button.none:not([aria-pressed=true]) b{color:#9AA8B3;font-weight:500}
+.sum{display:flex;align-items:center;gap:8px;padding:0 16px 8px;min-height:40px}
+.sum .txt{font-size:13px;color:var(--mute);flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pill{font-size:12px;font-weight:700;border-radius:999px;padding:0 12px;height:32px;border:0;white-space:nowrap}
+.pill.ok{color:var(--ok);background:var(--okbg)}
+.pill.bad{color:var(--red);background:var(--redbg)}
+.sum .btn{height:36px;padding:0 12px;font-size:13px;border-radius:10px}
+.who{display:flex;gap:8px;padding:0 16px 8px}
+.who select{flex:1;height:44px;border:2px solid var(--navy);border-radius:12px;padding:0 10px;font-size:16px;font-weight:800;background:#fff}
+#main{flex:1;overflow:auto;border-top:1px solid var(--line);-webkit-overflow-scrolling:touch;position:relative}
+.empty{text-align:center;color:var(--mute);padding:48px 16px}
+
+/* 전체 시간표 */
+.grid{display:grid;width:max-content;min-width:100%}
+.g-h{position:sticky;top:0;z-index:3;height:34px;background:var(--navy);color:#fff;font-weight:800;font-size:14px;display:flex;align-items:center;justify-content:center;border-right:1px solid rgb(255 255 255/.25)}
+.g-h.c{left:0;z-index:4}
+.g-t{position:sticky;left:0;z-index:2;background:var(--soft);border-right:1px solid var(--line)}
+.g-t span{position:absolute;left:0;right:0;text-align:center;font-size:11px;font-weight:700;color:var(--mute);padding-top:3px}
+.g-c{position:relative;border-right:1px solid var(--line)}
+.blk{position:absolute;border:1px solid var(--a);background:var(--f);color:var(--t);border-radius:8px;padding:4px 6px;text-align:left;overflow:hidden;display:flex;flex-direction:column;gap:1px;line-height:1.25}
+.blk b{font-size:13px;font-weight:700}
+.blk small{font-size:11px}
+.blk.bad{border:2px solid var(--red)}
+
+/* 사람별 목록 */
+.list{display:flex;flex-direction:column;gap:8px;padding:12px 16px 96px;background:var(--soft);min-height:100%}
+.card{display:flex;gap:12px;align-items:center;border:1px solid var(--a);background:var(--f);color:var(--t);border-radius:12px;padding:10px 14px;text-align:left;width:100%}
+.card .tm{width:60px;flex:none;font-size:13px;font-weight:700;line-height:1.35}
+.card b{display:block;font-size:15px}
+.card span{display:block;font-size:13px}
+.card.bad{border:2px solid var(--red)}
+.acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+.acts .btn{border-color:var(--line2)}
+
+/* 아래 */
+.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--line);background:#fff;flex:none;padding-bottom:env(safe-area-inset-bottom)}
+.tabs button{height:60px;border:0;background:none;font-size:13px;color:var(--mute);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.tabs button i{width:28px;height:4px;border-radius:2px}
+.tabs button[aria-pressed=true]{color:var(--navy);font-weight:800}
+.tabs button[aria-pressed=true] i{background:var(--navy)}
+#fab{position:absolute;right:16px;bottom:calc(76px + env(safe-area-inset-bottom));width:56px;height:56px;border-radius:50%;border:0;background:var(--navy);color:#fff;font-size:28px;line-height:1;box-shadow:0 6px 16px rgb(22 50 74/.3);z-index:5}
+#toast{position:absolute;left:16px;right:16px;bottom:calc(76px + env(safe-area-inset-bottom));background:var(--ink);color:#fff;border-radius:12px;padding:12px 14px;font-size:14px;z-index:9;text-align:center}
+
+/* 아래에서 올라오는 창 */
+dialog{border:0;padding:0;margin:auto auto 0;width:100%;max-width:560px;max-height:92%;border-radius:24px 24px 0 0;color:var(--ink);background:#fff}
+dialog::backdrop{background:rgb(22 50 74/.5)}
+.sh{padding:18px 16px calc(20px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px}
+.sh-h{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.sh-h h2{margin:0;font-size:20px;font-weight:800}
+.sh-h button{height:44px;padding:0 8px;border:0;background:none;color:var(--mute);font-size:14px}
+.sh p{margin:0}
+.names{font-size:14px;line-height:1.8;color:var(--ink)}
+.names span{display:inline-block;margin-right:10px}
+.f2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.fld{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:700;color:var(--mute)}
+.fld input,.fld select{height:48px;border:1px solid var(--line2);border-radius:12px;padding:0 10px;font-size:15px;font-weight:500;color:var(--ink);background:#fff;width:100%}
+.seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;background:var(--sky);border-radius:12px;padding:4px}
+.seg button{height:44px;border:0;border-radius:9px;background:none;font-size:15px;font-weight:700;color:#4A5A68}
+.seg button[aria-pressed=true]{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgb(22 50 74/.2)}
+.note{font-size:13px;font-weight:700;border-radius:10px;padding:10px 12px}
+.note.ok{color:var(--ok);background:var(--okbg)}
+.note.bad{color:var(--red);background:var(--redbg)}
+.row{display:flex;gap:10px}
+.row .grow{flex:1}
+.stpick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;max-height:44vh;overflow:auto}
+.stpick button{height:44px;border:1px solid var(--line);border-radius:10px;background:#fff;font-size:14px;padding:0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stpick button[aria-pressed=true]{background:var(--navy);border-color:var(--navy);color:#fff;font-weight:700}
+.menu{display:flex;flex-direction:column;gap:8px}
+a.btn{display:flex;align-items:center;justify-content:center;text-decoration:none}
+.imgbox{max-height:56vh;overflow:auto;border:1px solid var(--line);border-radius:12px}
+.imgbox img{display:block;width:100%}
+.steps{margin:0;padding-left:20px;font-size:14px;line-height:1.7}
+.cl{display:flex;flex-direction:column;gap:8px;max-height:60vh;overflow:auto}
+.cl button{text-align:left;border:1px solid #F3B8C2;background:#fff;border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.5}
+</style>
+</head>
+<body>
+<div id="lock" hidden>
+  <img src="logo.png" alt="ELMU MUSIC ACADEMY">
+  <span class="tag">관리자용</span>
+  <h1>캠프 시간표</h1>
+  <p class="sub">2027 겨울 캠프 · 넣고 고치기</p>
+  <form id="lk-form" autocomplete="off">
+    <label for="lk-pw">비밀번호</label>
+    <input id="lk-pw" type="password" placeholder="관리자 비밀번호" autocomplete="current-password">
+    <label class="keep"><input id="lk-keep" type="checkbox" checked>이 휴대폰에서 기억하기</label>
+    <p id="lk-err" role="alert"></p>
+    <button class="btn pri big" id="lk-go">들어가기</button>
+  </form>
+</div>
+
+<div id="app" hidden>
+  <div class="top">
+    <div class="brand"><b>ELMU</b><span>캠프 시간표</span></div>
+    <button id="state" type="button"></button>
+    <button id="role" type="button">관리자용</button>
+  </div>
+  <div class="wkbar">
+    <button class="btn sq" id="wk-prev" type="button" aria-label="앞 주">‹</button>
+    <h1 id="wk-t"></h1>
+    <button class="btn sq" id="wk-next" type="button" aria-label="다음 주">›</button>
+    <button class="btn" id="b-today" type="button">오늘</button>
+  </div>
+  <div class="who" id="who" hidden>
+    <button class="btn sq" id="who-prev" type="button" aria-label="앞 사람">‹</button>
+    <select id="who-sel" aria-label="고르기"></select>
+    <button class="btn sq" id="who-next" type="button" aria-label="다음 사람">›</button>
+  </div>
+  <div class="days" id="days"></div>
+  <div class="sum" id="sum"></div>
+  <div id="main"></div>
+  <button id="fab" type="button" aria-label="수업 추가" hidden>+</button>
+  <div id="toast" role="status" hidden></div>
+  <nav class="tabs" id="tabs">
+    <button type="button" data-tab="all"><i></i>전체</button>
+    <button type="button" data-tab="st"><i></i>학생별</button>
+    <button type="button" data-tab="tc"><i></i>선생님별</button>
+    <button type="button" data-tab="rm"><i></i>강의실별</button>
+  </nav>
+</div>
+
+<dialog id="dlg"><div class="sh" id="dlg-b"></div></dialog>
+<script src="app.js?v=20261225d"></script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 /* 엘뮤 캠프 시간표 앱 · 앱 화면 파일만 맡아요 (이 폴더 밖과 서버 요청은 건드리지 않아요). */
-const CACHE = 'elmu-camp-app-v1';
-const SHELL = ['./', 'index.html', 'app.js', 'logo.png', 'manifest.webmanifest', 'icons/icon-192.png'];
+const CACHE = 'elmu-camp-app-v2';
+const SHELL = ['./', 'index.html', 'admin.html', 'app.js', 'logo.png', 'manifest.webmanifest', 'admin.webmanifest', 'icons/icon-192.png', 'icons/admin-icon-192.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('elmu-camp-app-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
@@ -12,5 +12,5 @@ self.addEventListener('fetch', e => {
   e.respondWith(fetch(e.request).then(r => {
     if (r.ok) { const copy = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); }
     return r;
-  }).catch(() => caches.match(e.request, { ignoreSearch: true }).then(r => r || caches.match('index.html'))));
+  }).catch(() => caches.match(e.request, { ignoreSearch: true }).then(r => r || caches.match(/admin\.html$/.test(u.pathname) ? 'admin.html' : 'index.html'))));
 });

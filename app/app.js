@@ -3,7 +3,7 @@
 (() => {
   'use strict';
   const URL0 = 'https://script.google.com/macros/s/AKfycbwqj7bigiiDZiHZFPHU-y6auf8iA6__tobku2qa16cBLJ2dVegI1LcIrt9qLpU2WPIFTA/exec';
-  const BUILD = '20261225c'; // index.html 의 app.js?v= 와 version.json 도 같이 바꿔요
+  const BUILD = '20261225d'; // index.html 의 app.js?v= 와 version.json 도 같이 바꿔요
   const DEMO = new URLSearchParams(location.search).get('demo'); // 연습 화면: 가짜 이름, 저장 안 됨
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -14,7 +14,12 @@
     set(k, v, keep = true) { try { (keep ? localStorage : sessionStorage).setItem(k, v); } catch (e) {} },
     del(k) { try { localStorage.removeItem(k); sessionStorage.removeItem(k); } catch (e) {} }
   };
-  const KK = 'elmu-app-key', VK = 'elmu-app-v';
+  // 주소가 둘이에요. admin.html 은 관리자용(고치기), index.html 은 선생님용(보기만). 서로의 비밀번호는 받지 않아요.
+  const ADMIN = document.documentElement.dataset.page === 'admin';
+  const KK = ADMIN ? 'elmu-app-akey' : 'elmu-app-tkey', VK = ADMIN ? 'elmu-app-av' : 'elmu-app-tv';
+  store.del('elmu-app-key'); // 주소를 나누기 전에 저장해 둔 비밀번호는 지워요
+  const WRONG = ADMIN ? '선생님용 비밀번호예요. 여기는 관리자 비밀번호로 들어가요.' : '관리자 비밀번호예요. 선생님용에서는 받지 않아요. 관리자용 주소로 들어가 주세요.';
+  const roleOk = r => (r.role === 'admin') === ADMIN;
 
   const CAMPS = {
     1: { name: '1월 캠프', start: [2027, 0, 4], weeks: 4 },
@@ -139,7 +144,7 @@
   function setState(k, t) { const el = $('#state'); el.className = k || ''; el.textContent = t; }
   const okTxt = () => DEMO ? '연습 화면' : RO ? `${S.at || ''} 불러옴` : `자동 저장 · ${S.at || '방금'}`;
   function adopt(r) {
-    RO = r.role !== 'admin';
+    RO = !ADMIN || r.role !== 'admin';
     S.rev = r.rev; S.at = r.at || '';
     S.lessons = (r.lessons || []).filter(l => l && l.id);
     if (r.cfg) S.cfg = Object.assign({ students: [], teachers: [], rooms: [], floor: {}, subjects: [] }, r.cfg);
@@ -207,6 +212,7 @@
     try {
       const r = await jp({ action: 'tbRead', key: KEY, rev: S.rev });
       if (!r.ok) { if (r.need) showLock(r.need); return; }
+      if (!roleOk(r)) { KEY = ''; store.del(KK); showLock('key'); $('#lk-err').textContent = WRONG; return; }
       if (r.same) return;
       adopt(r); setState('', okTxt()); render();
     } catch (e) {}
@@ -225,7 +231,7 @@
   function render() {
     clampV(); computeClashes();
     const L = cur(), tp = todayPos();
-    $('#role').textContent = RO ? '보기 전용' : '관리자'; $('#role').className = RO ? 'ro' : '';
+    $('#role').textContent = ADMIN ? '관리자용' : '선생님용'; $('#role').className = ADMIN ? '' : 'ro';
     $('#wk-t').innerHTML = `${CAMPS[V.camp].name} · ${V.wk}주<small>${wkRange(V.camp, V.wk)}</small>`;
     const wi = WEEKS.findIndex(([c, k]) => c === +V.camp && k === +V.wk);
     $('#wk-prev').disabled = wi <= 0; $('#wk-next').disabled = wi >= WEEKS.length - 1;
@@ -392,11 +398,12 @@ ${RO ? '' : `<button type="button" class="btn pri big" data-edit="${esc(l.id)}">
   window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEv = e; });
   function openMenu() {
     sheet(`${head('메뉴')}
-<p>${DEMO ? '연습 화면이에요. 이름은 모두 가짜이고 저장되지 않아요.' : RO ? '보기 전용으로 들어와 있어요.' : '관리자로 들어와 있어요.'}</p>
+<p>${ADMIN ? '관리자용이에요. 수업을 넣고 고칠 수 있어요.' : '선생님용이에요. 보기만 돼요.'}${DEMO ? ' 지금은 연습 화면이라 이름은 모두 가짜이고 저장되지 않아요.' : ''}</p>
 <div class="menu">
 ${installEv ? '<button type="button" class="btn big" id="m-inst">홈 화면에 앱으로 넣기</button>' : ''}
 <ol class="steps"><li>아이폰: 사파리 아래의 공유 단추 → 홈 화면에 추가</li><li>안드로이드: 크롬 오른쪽 위 메뉴 → 홈 화면에 추가</li></ol>
-${RO || DEMO ? '' : '<a class="btn big" href="../board.html">관리자 사이트 열기</a>'}
+${ADMIN ? '<button type="button" class="btn big" id="m-copy">선생님용 주소 복사</button>' : ''}
+${ADMIN && !DEMO ? '<a class="btn big" href="../board.html">관리자 사이트 열기</a>' : ''}
 ${DEMO ? '' : '<button type="button" class="btn big" id="m-out">나가기</button>'}
 </div>`);
   }
@@ -536,6 +543,7 @@ ${DEMO ? '' : '<button type="button" class="btn big" id="m-out">나가기</butto
     else if (b.id === 'e-del') edDel(b);
     else if (b.id === 'i-share' && IMG) navigator.share({ files: [IMG.file] }).catch(() => {});
     else if (b.id === 'm-inst' && installEv) { installEv.prompt(); installEv = null; dlg.close(); }
+    else if (b.id === 'm-copy') { copyText(new URL('./', location.href).href).then(() => toast('선생님용 주소를 복사했어요')); dlg.close(); }
     else if (b.id === 'm-out') { KEY = ''; store.del(KK); dlg.close(); showLock('key'); }
     else if (b.dataset.cl != null) { const x = CL.list[+b.dataset.cl]; if (x) { V.day = x.d; dlg.close(); render(); openVi(x.a); } }
   });
@@ -555,7 +563,8 @@ ${DEMO ? '' : '<button type="button" class="btn big" id="m-out">나가기</butto
     $('#lk-go').disabled = true; err.textContent = '';
     try {
       const r = await jp({ action: 'tbRead', key: pw });
-      if (r.ok) { KEY = pw; store.del(KK); store.set(KK, pw, $('#lk-keep').checked); $('#lk-pw').value = ''; adopt(r); openApp(); }
+      if (r.ok && !roleOk(r)) { err.textContent = WRONG; $('#lk-pw').value = ''; }
+      else if (r.ok) { KEY = pw; store.del(KK); store.set(KK, pw, $('#lk-keep').checked); $('#lk-pw').value = ''; adopt(r); openApp(); }
       else err.textContent = r.need === 'set' ? '관리자 비밀번호가 아직 없어요. 관리자 사이트에서 먼저 정해 주세요.' : '비밀번호가 맞지 않아요.';
     } catch (x) { err.textContent = '연결하지 못했어요. 잠시 후 다시 눌러 주세요.'; }
     $('#lk-go').disabled = false;
@@ -587,7 +596,7 @@ ${DEMO ? '' : '<button type="button" class="btn big" id="m-out">나가기</butto
     }
     // 특강 날(2주 화요일)에는 그 시간 피아노를 빼요
     const out = L.map(l => l.sub === '피아노 연습' && l.d === 1 && l.s >= 840 ? { ...l, x: [2] } : l);
-    return { ok: true, role: DEMO === 'view' ? 'view' : 'admin', rev: 1, at: '연습', lessons: out, cfg: { students: stu, teachers: ['김선생', '이선생'], rooms, floor, subjects: [['그룹 청음', 'blue'], ['피아노 연습', 'pink'], ['예종 서울대 대비반', 'coral'], ['코랄 화성', 'green'], ['특강', 'purple']].map(([n, c]) => ({ n, c })) } };
+    return { ok: true, role: ADMIN ? 'admin' : 'view', rev: 1, at: '연습', lessons: out, cfg: { students: stu, teachers: ['김선생', '이선생'], rooms, floor, subjects: [['그룹 청음', 'blue'], ['피아노 연습', 'pink'], ['예종 서울대 대비반', 'coral'], ['코랄 화성', 'green'], ['특강', 'purple']].map(([n, c]) => ({ n, c })) } };
   }
 
   async function boot() {
@@ -595,7 +604,8 @@ ${DEMO ? '' : '<button type="button" class="btn big" id="m-out">나가기</butto
     if (!KEY) return showLock('key');
     try {
       const r = await jp({ action: 'tbRead', key: KEY });
-      if (r.ok) { adopt(r); openApp(); } else { showLock(r.need); if (r.need !== 'set') $('#lk-err').textContent = '비밀번호를 다시 넣어 주세요.'; }
+      if (r.ok && !roleOk(r)) { KEY = ''; store.del(KK); showLock('key'); $('#lk-err').textContent = WRONG; }
+      else if (r.ok) { adopt(r); openApp(); } else { showLock(r.need); if (r.need !== 'set') $('#lk-err').textContent = '비밀번호를 다시 넣어 주세요.'; }
     } catch (e) { showLock('key'); $('#lk-err').textContent = '연결하지 못했어요. 들어가기를 다시 눌러 주세요.'; }
   }
   setInterval(poll, 25000);

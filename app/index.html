@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="ko" data-page="teacher">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>엘뮤 캠프 시간표</title>
+<title>엘뮤 캠프 시간표 · 선생님용</title>
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#1E5B8C">
+<meta name="theme-color" content="#FFFFFF">
 <meta name="color-scheme" content="light">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -14,8 +14,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<meta property="og:title" content="엘뮤 캠프 시간표">
-<meta property="og:description" content="받은 비밀번호로 열어요.">
+<meta property="og:title" content="엘뮤 캠프 시간표 (선생님용)">
+<meta property="og:description" content="보기 전용이에요. 받은 비밀번호로 열어요.">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css">
 <style>
 :root{color-scheme:light;--ink:#16324A;--navy:#1E5B8C;--sky:#EAF4FB;--soft:#F4F9FD;--line:#D6E4EE;--line2:#B9CFDF;--mute:#5C6B78;--red:#C4002B;--redbg:#FDE8EA;--ok:#17724A;--okbg:#E6F3EC;--ph:80px}
@@ -36,7 +36,8 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 /* 처음 화면 */
 #lock{min-height:100%;background:var(--sky);display:flex;flex-direction:column;align-items:center;padding:max(72px,12vh) 28px 32px}
 #lock img{width:190px;height:88px;object-fit:contain}
-#lock h1{margin:24px 0 0;font-size:26px;font-weight:800}
+#lock .tag{margin-top:20px;font-size:13px;font-weight:800;border-radius:999px;padding:5px 14px;background:#fff;color:var(--navy)}
+#lock h1{margin:12px 0 0;font-size:26px;font-weight:800}
 #lock .sub{margin:6px 0 0;color:#4A5A68}
 #lk-form{margin-top:44px;width:100%;max-width:420px;background:#fff;border-radius:20px;padding:24px 20px;display:flex;flex-direction:column;gap:12px;box-shadow:0 6px 24px rgb(22 50 74/.08)}
 #lk-form label{font-size:14px;font-weight:700}
@@ -44,7 +45,14 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 #lk-form .keep{display:flex;align-items:center;gap:8px;font-weight:500;color:#4A5A68;min-height:44px}
 #lk-form .keep input{width:20px;height:20px}
 #lk-err{color:var(--red);font-size:14px;min-height:20px;margin:0}
-#lock .hint{margin:20px 0 0;font-size:13px;color:#4A5A68;text-align:center;line-height:1.6}
+/* 관리자용은 한눈에 다르게: 위쪽이 남색 */
+[data-page=admin] #lock{border-top:12px solid var(--navy)}
+[data-page=admin] #lock .tag{background:var(--navy);color:#fff}
+[data-page=admin] .top{background:var(--navy);color:#fff;padding-bottom:10px;margin-bottom:8px}
+[data-page=admin] .brand span{color:#CFE3F2}
+[data-page=admin] #state{color:#CFE3F2}
+[data-page=admin] #state.err{color:#FFD9DE}
+[data-page=admin] #role{background:#fff;color:var(--navy)}
 
 /* 앱 */
 #app{height:100vh;height:100dvh;display:flex;flex-direction:column;max-width:900px;margin:0 auto;position:relative}
@@ -144,23 +152,23 @@ a.btn{display:flex;align-items:center;justify-content:center;text-decoration:non
 <body>
 <div id="lock" hidden>
   <img src="logo.png" alt="ELMU MUSIC ACADEMY">
+  <span class="tag">선생님용</span>
   <h1>캠프 시간표</h1>
-  <p class="sub">2027 겨울 캠프</p>
+  <p class="sub">2027 겨울 캠프 · 보기 전용</p>
   <form id="lk-form" autocomplete="off">
     <label for="lk-pw">비밀번호</label>
-    <input id="lk-pw" type="password" placeholder="받은 비밀번호" autocomplete="current-password">
+    <input id="lk-pw" type="password" placeholder="선생님용 비밀번호" autocomplete="current-password">
     <label class="keep"><input id="lk-keep" type="checkbox" checked>이 휴대폰에서 기억하기</label>
     <p id="lk-err" role="alert"></p>
     <button class="btn pri big" id="lk-go">들어가기</button>
   </form>
-  <p class="hint">관리자 비밀번호는 고칠 수 있고,<br>선생님용 비밀번호는 보기만 돼요.</p>
 </div>
 
 <div id="app" hidden>
   <div class="top">
     <div class="brand"><b>ELMU</b><span>캠프 시간표</span></div>
     <button id="state" type="button"></button>
-    <button id="role" type="button">관리자</button>
+    <button id="role" type="button" class="ro">선생님용</button>
   </div>
   <div class="wkbar">
     <button class="btn sq" id="wk-prev" type="button" aria-label="앞 주">‹</button>
@@ -187,6 +195,6 @@ a.btn{display:flex;align-items:center;justify-content:center;text-decoration:non
 </div>
 
 <dialog id="dlg"><div class="sh" id="dlg-b"></div></dialog>
-<script src="app.js?v=20261225c"></script>
+<script src="app.js?v=20261225d"></script>
 </body>
 </html>
