@@ -235,7 +235,7 @@
     }
     if (!pendEmpty() && ok) { clearTimeout(flushT); flushT = setTimeout(flush, 300); }
   }
-  const BUILD = '20261225d';
+  const BUILD = '20261225e';
   let buildAt = 0;
   async function checkBuild() {
     if (Date.now() - buildAt < 60000) return;
@@ -1297,6 +1297,7 @@ ${W.subjects.map((x, i) => `<div class="subj"><input data-si="${i}" data-f="n" v
 
   // ---------- 잠금 ----------
   let lockMode = 'key';
+  const ADMIN_PW = '관리자 비밀번호예요. 선생님용은 관리자 화면의 [선생님 공유]에서 따로 정해 주세요.';
   function showLock(need) {
     lockMode = need === 'set' && !TEACHER ? 'set' : 'key';
     $('#lk-name-w').hidden = TEACHER; $('#lk-home').hidden = TEACHER; $('#lk-t').textContent = TEACHER ? '캠프 시간표 · 선생님용' : '캠프 시간표';
@@ -1317,7 +1318,8 @@ ${W.subjects.map((x, i) => `<div class="subj"><input data-si="${i}" data-f="n" v
     try {
       if (lockMode === 'set') { await post({ action: 'tbSetPass', key: pw }); await sleep(1200); }
       const r = await jp({ action: 'tbRead', key: pw });
-      if (r.ok) {
+      if (r.ok && TEACHER && r.role === 'admin') err.textContent = ADMIN_PW;
+      else if (r.ok) {
         KEY = pw; store.set(KK, pw, $('#lk-keep').checked); $('#lk-pw').value = $('#lk-pw2').value = '';
         adopt(r); openApp();
       } else err.textContent = r.need === 'set' ? '비밀번호가 아직 저장되지 않았어요. 한 번 더 눌러 주세요.' : '비밀번호가 맞지 않아요.';
@@ -1329,7 +1331,8 @@ ${W.subjects.map((x, i) => `<div class="subj"><input data-si="${i}" data-f="n" v
   async function boot() {
     try {
       const r = await jp({ action: 'tbRead', key: KEY || '' });
-      if (r.ok) { adopt(r); openApp(); } else showLock(r.need);
+      if (r.ok && TEACHER && r.role === 'admin') { KEY = ''; store.del(KK); showLock('key'); $('#lk-err').textContent = ADMIN_PW; } // 관리자 비밀번호가 선생님들께 나가지 않게
+      else if (r.ok) { adopt(r); openApp(); } else showLock(r.need);
     } catch (e) { showLock(KEY ? 'key' : 'key'); $('#lk-err').textContent = '구글 시트에 연결하지 못했어요. 새로 고침 해 주세요.'; }
   }
   setInterval(() => poll(), 25000);
