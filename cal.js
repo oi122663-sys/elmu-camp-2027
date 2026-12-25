@@ -13,6 +13,7 @@
   const CAMP = [['2027-01-04', '2027-01-29'], ['2027-02-15', '2027-02-26']];
   const HOLI = { '2027-01-01': '신정', '2027-02-06': '설 연휴', '2027-02-07': '설날', '2027-02-08': '설 연휴', '2027-02-09': '대체공휴일' };
   const TARGETS = ['전체', '예비고3·N수생', '초등~고2'];
+  const SUBT = { '고3': '예비고3·N수생', '중3~고2': '초등~고2' }; // 더 좁은 대상 → 보기 단추에서는 이쪽으로
   const LV = ['초급', '중급', '고급', '입시'];
   const lvRank = t => { const i = LV.findIndex(l => String(t).endsWith(l)); return i < 0 ? 9 : i; };
   const byTime = (x, y) => (x.s || '').localeCompare(y.s || '') || lvRank(x.t) - lvRank(y.t) || x.t.localeCompare(y.t);
@@ -31,7 +32,7 @@
   const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   let EV = [], cur = null, editing = null, busy = false, live = true;
   let VT = TARGETS.includes(store.get('elmu-cal-t')) ? store.get('elmu-cal-t') : '전체';
-  const vis = e => VT === '전체' || !e.w || e.w === '전체' || e.w === VT;
+  const vis = e => VT === '전체' || !e.w || e.w === '전체' || e.w === VT || SUBT[e.w] === VT;
 
   function campDays(filter) {
     const out = [];
@@ -141,7 +142,7 @@
   function startEdit(id) {
     const e = EV.find(x => x.id === id); if (!e) return;
     editing = e;
-    $('#cf-t').value = e.t; $('#cf-k').value = KINDS[e.k] ? e.k : '기타'; $('#cf-w').value = TARGETS.includes(e.w) ? e.w : '전체'; $('#cf-s').value = e.s || ''; $('#cf-e').value = e.e || ''; $('#cf-m').value = e.m || '';
+    $('#cf-t').value = e.t; $('#cf-k').value = KINDS[e.k] ? e.k : '기타'; $('#cf-w').value = TARGETS.includes(e.w) || SUBT[e.w] ? e.w : '전체'; $('#cf-s').value = e.s || ''; $('#cf-e').value = e.e || ''; $('#cf-m').value = e.m || '';
     const n = e.g ? EV.filter(x => x.g === e.g).length : 0;
     $('#cf-rep-row').hidden = true; $('#cf-all-row').hidden = n < 2; $('#cf-all-n').textContent = n;
     $('#cf-all').checked = false;

@@ -17,7 +17,8 @@
     1: { name: '1월 캠프', range: '1/4(월) – 1/29(금)', start: [2027, 0, 4], weeks: 4 },
     2: { name: '2월 캠프', range: '2/15(월) – 2/26(금)', start: [2027, 1, 15], weeks: 2 }
   };
-  const DAYS = ['월', '화', '수', '목', '금'];
+  const DAYS = ['월', '화', '수', '목', '금', '토'];
+  const dayN = L => L.some(l => +l.d === 5) ? 6 : 5; // 토요일 칸은 토요일 수업이 있을 때만
   const LV = ['초급', '중급', '고급', '입시'];
   const TG = ['예비고3·N수생', '초등~고2'];
   const T0 = 540, T1 = 1320, SPAN = T1 - T0;
@@ -105,7 +106,7 @@
   let CL = { list: [], bad: new Set(), badSt: new Set() };
   function computeClashes() {
     const list = [], bad = new Set(), badSt = new Set();
-    for (let d = 0; d < 5; d++) {
+    for (let d = 0; d < DAYS.length; d++) {
       const L = S.lessons.filter(l => inCamp(l) && +l.d === d).sort((a, b) => a.s - b.s);
       for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length && L[j].s < L[i].e; j++) {
         const a = L[i], b = L[j];
@@ -223,7 +224,7 @@
     }
     if (!pendEmpty() && ok) { clearTimeout(flushT); flushT = setTimeout(flush, 300); }
   }
-  const BUILD = '20261224a';
+  const BUILD = '20261225a';
   let buildAt = 0;
   async function checkBuild() {
     if (Date.now() - buildAt < 60000) return;
@@ -360,8 +361,9 @@
     const items = S.lessons.filter(l => inCamp(l) && name && match(l, kind, name));
     const hours = []; for (let h = 9; h <= 22; h++) hours.push(h);
     const H = (SPAN / 60) * HH;
+    const N = dayN(items);
     let cols = '';
-    for (let d = 0; d < 5; d++) {
+    for (let d = 0; d < N; d++) {
       const L = items.filter(l => +l.d === d), ln = lanes(L);
       cols += `<div class="col" data-d="${d}" style="height:${H}px">${L.map(l => {
         const { k, n } = ln.get(l.id), [a, f, t] = col(l.sub), bad = CL.bad.has(l.id);
@@ -370,10 +372,10 @@
         let tt, sub;
         if (kind === 'st') { tt = titleSt(l); sub = [roomL(l.rm), l.tc].filter(Boolean).join(' · '); }
         else { tt = one ? l.st[0] : title(l); sub = [kind === 'tc' ? roomL(l.rm) : l.tc, one ? (l.ot ? (l.lv || short(l.sub)) : short(l.sub)) : (l.st || []).length ? `학생 ${l.st.length}명` : ''].filter(Boolean).join(' · '); }
-        return `<div class="blk${bad ? ' bad' : ''}${l.ot ? ' ot' : ''}" data-id="${esc(l.id)}" style="top:${top + 1}px;height:${ht}px;left:calc(${k} * 100% / ${n} + 2px);width:calc(100% / ${n} - 4px);--a:${a};--f:${f};--t:${t}" title="${esc(title(l) + ' · ' + fmtK(l.s) + '–' + fmt(l.e) + (l.st && l.st.length > 1 ? ' · ' + l.st.join(', ') : ''))}">${bad ? '<i class="tag">겹침</i>' : ''}<b>${esc(tt)}</b>${sub ? `<span class="rm">${esc(sub)}</span>` : ''}<span class="tm">${fmt(l.s)}<span class="te">–${fmt(l.e)}</span></span></div>`;
+        return `<div class="blk${bad ? ' bad' : ''}${l.ot ? ' ot' : ''}${l.e - l.s >= 90 ? ' lg' : ''}" data-id="${esc(l.id)}" style="top:${top + 1}px;height:${ht}px;left:calc(${k} * 100% / ${n} + 2px);width:calc(100% / ${n} - 4px);--a:${a};--f:${f};--t:${t}" title="${esc(title(l) + ' · ' + fmtK(l.s) + '–' + fmt(l.e) + (l.st && l.st.length > 1 ? ' · ' + l.st.join(', ') : ''))}">${bad ? '<i class="tag">겹침</i>' : ''}<b>${esc(tt)}</b>${sub ? `<span class="rm">${esc(sub)}</span>` : ''}<span class="tm">${fmt(l.s)}<span class="te">–${fmt(l.e)}</span></span></div>`;
       }).join('')}</div>`;
     }
-    $('#main').innerHTML = `<div class="wk" style="--n:5"><div class="wk-h"><div></div>${DAYS.map((d, i) => `<div>${d}<small>${datesTxt(V.camp, i)}</small></div>`).join('')}</div>
+    $('#main').innerHTML = `<div class="wk" style="--n:${N}"><div class="wk-h"><div></div>${DAYS.slice(0, N).map((d, i) => `<div>${d}<small>${datesTxt(V.camp, i)}</small></div>`).join('')}</div>
 <div class="wk-b"><div class="ax" style="height:${H}px">${hours.map(h => `<span style="top:${(h - 9) * HH}px${h === 9 ? ';transform:none' : ''}">${axLabel(h)}</span>`).join('')}</div>${cols}</div>
 ${!name ? `<div class="empty-wk">${kind === 'st' ? '[학생·설정]에서 학생을 먼저 넣어 주세요.' : '수업을 넣으면 여기에 보여요.'}</div>` : ''}</div>`;
   }
@@ -464,7 +466,7 @@ ${!name ? `<div class="empty-wk">${kind === 'st' ? '[학생·설정]에서 학�
       let dm = Math.round(dy / HH * 6) * 10;
       dm = Math.max(T0 - drag.l.s, Math.min(T1 - drag.l.e, dm));
       let dd = Math.round(dx / drag.box.width);
-      dd = Math.max(-drag.l.d, Math.min(4 - drag.l.d, dd));
+      dd = Math.max(-drag.l.d, Math.min($$('#main .col').length - 1 - drag.l.d, dd));
       drag.dm = dm; drag.dd = dd;
       drag.el.style.transform = `translate(${dd * drag.box.width}px, ${dm / 60 * HH}px)`;
       drag.el.querySelector('.tm').textContent = `${DAYS[+drag.l.d + dd]} ${fmt(drag.l.s + dm)}–${fmt(drag.l.s + dm + len)}`;
@@ -665,7 +667,7 @@ ${!name ? `<div class="empty-wk">${kind === 'st' ? '[학생·설정]에서 학�
     drawAuto(); $('#au').showModal();
   }
   function drawAuto() {
-    $('#au-d').innerHTML = DAYS.map((d, i) => `<button type="button" class="chip" data-ad="${i}" aria-pressed="${A.days.has(i)}">${d}</button>`).join('');
+    $('#au-d').innerHTML = DAYS.slice(0, 5).map((d, i) => `<button type="button" class="chip" data-ad="${i}" aria-pressed="${A.days.has(i)}">${d}</button>`).join('');
     $('#au-len').innerHTML = [[60, '1시간'], [90, '1시간 30분'], [120, '2시간']].map(([m, t]) => `<button type="button" class="chip" data-al="${m}" aria-pressed="${A.len === m}">${t}</button>`).join('');
     const sl = SL();
     if (!A.slots) A.slots = new Set(sl.map(x => x[0] + '-' + x[1]));
@@ -1023,7 +1025,7 @@ ${W.subjects.map((x, i) => `<div class="subj"><input data-si="${i}" data-f="n" v
     const L = S.lessons.filter(l => inCamp(l) && match(l, kind, name)).sort((a, b) => a.d - b.d || a.s - b.s);
     const c = CAMPS[V.camp];
     const lines = [`${name}${kind === 'tc' ? ' 선생님' : ''} 시간표 · ${c.name} ${c.range}`];
-    for (let d = 0; d < 5; d++) {
+    for (let d = 0; d < DAYS.length; d++) {
       const day = L.filter(l => +l.d === d);
       if (!day.length) continue;
       day.forEach((l, i) => {
@@ -1068,13 +1070,13 @@ ${W.subjects.map((x, i) => `<div class="subj"><input data-si="${i}" data-f="n" v
     Object.entries(cnt).forEach(([k, n]) => { g.fillStyle = col(k)[0]; rr(g, x, 210, 22, 22, 5); g.fill(); g.fillStyle = '#111'; const t = `${short(k)} ${n}`; g.fillText(t, x + 32, 231); x += 32 + g.measureText(t).width + 30; });
     const min = L.reduce((a, l) => a + l.e - l.s, 0);
     g.fillStyle = '#444'; g.font = `600 28px ${FONT}`; g.fillText(`한 주 ${L.length}건 · ${durTxt(min)}`, x + 6, 231);
-    const cw = (Wd - PX * 2 - AX) / 5, gx = PX + AX;
-    DAYS.forEach((d, i) => { g.fillStyle = '#111'; g.font = `800 36px ${FONT}`; g.fillText(d, gx + i * cw + 14, 282); g.fillStyle = '#666'; g.font = `500 22px ${FONT}`; g.fillText(datesTxt(V.camp, i), gx + i * cw + 14, 314); });
+    const N = dayN(L), cw = (Wd - PX * 2 - AX) / N, gx = PX + AX;
+    DAYS.slice(0, N).forEach((d, i) => { g.fillStyle = '#111'; g.font = `800 36px ${FONT}`; g.fillText(d, gx + i * cw + 14, 282); g.fillStyle = '#666'; g.font = `500 22px ${FONT}`; g.fillText(datesTxt(V.camp, i), gx + i * cw + 14, 314); });
     g.fillStyle = '#111'; g.fillRect(PX, top0 - 4, Wd - PX * 2, 4);
     g.strokeStyle = '#e6e6e3'; g.lineWidth = 2;
-    for (let h = 0; h <= 13; h++) { g.beginPath(); g.moveTo(gx, top0 + h * HHc); g.lineTo(gx + 5 * cw, top0 + h * HHc); g.stroke(); g.fillStyle = '#666'; g.font = `500 24px ${FONT}`; g.textAlign = 'right'; if (h < 13) g.fillText(axLabel(9 + h), gx - 14, top0 + h * HHc + (h ? 9 : 26)); g.textAlign = 'left'; }
-    for (let i = 0; i <= 5; i++) { g.beginPath(); g.moveTo(gx + i * cw, top0); g.lineTo(gx + i * cw, top0 + H); g.stroke(); }
-    for (let d = 0; d < 5; d++) {
+    for (let h = 0; h <= 13; h++) { g.beginPath(); g.moveTo(gx, top0 + h * HHc); g.lineTo(gx + N * cw, top0 + h * HHc); g.stroke(); g.fillStyle = '#666'; g.font = `500 24px ${FONT}`; g.textAlign = 'right'; if (h < 13) g.fillText(axLabel(9 + h), gx - 14, top0 + h * HHc + (h ? 9 : 26)); g.textAlign = 'left'; }
+    for (let i = 0; i <= N; i++) { g.beginPath(); g.moveTo(gx + i * cw, top0); g.lineTo(gx + i * cw, top0 + H); g.stroke(); }
+    for (let d = 0; d < N; d++) {
       const day = L.filter(l => +l.d === d), ln = lanes(day);
       day.forEach(l => {
         const { k, n } = ln.get(l.id), [a, f, t] = col(l.sub), one = (l.st || []).length === 1;
@@ -1089,10 +1091,14 @@ ${W.subjects.map((x, i) => `<div class="subj"><input data-si="${i}" data-f="n" v
         if (kind === 'st') { tt = titleSt(l); sub = [roomL(l.rm), l.tc].filter(Boolean).join(' · '); }
         else { tt = one ? l.st[0] : title(l); sub = [kind === 'tc' ? roomL(l.rm) : l.tc, one ? (l.ot ? (l.lv || short(l.sub)) : short(l.sub)) : (l.st || []).length ? `학생 ${l.st.length}명` : ''].filter(Boolean).join(' · '); }
         const tm = `${fmt(l.s)}–${fmt(l.e)}`;
-        g.font = `800 29px ${FONT}`; g.fillText(fit(g, tt, tw), bx + 20, by + 38);
+        g.font = `800 29px ${FONT}`; let ty = 0;
+        if (bh >= 160 && tt.includes(' ') && g.measureText(tt).width > tw) { // 긴 이름은 두 줄로
+          const ws = tt.split(' '); let a1 = ws.shift(); while (ws.length > 1 && g.measureText(a1 + ' ' + ws[0]).width <= tw) a1 += ' ' + ws.shift();
+          g.fillText(fit(g, a1, tw), bx + 20, by + 38); g.fillText(fit(g, ws.join(' '), tw), bx + 20, by + 74); ty = 36;
+        } else g.fillText(fit(g, tt, tw), bx + 20, by + 38);
         if (bh >= 120) {
-          if (sub) { g.font = `500 24px ${FONT}`; g.fillText(fit(g, sub, tw), bx + 20, by + 74); }
-          g.font = `600 24px ${FONT}`; g.fillText(fit(g, tm, tw), bx + 20, by + (sub ? 106 : 74));
+          if (sub) { g.font = `500 24px ${FONT}`; g.fillText(fit(g, sub, tw), bx + 20, by + 74 + ty); }
+          g.font = `600 24px ${FONT}`; g.fillText(fit(g, tm, tw), bx + 20, by + (sub ? 106 : 74) + ty);
         } else if (bh >= 66) {
           g.font = `600 24px ${FONT}`; const tw0 = g.measureText(tm).width; g.fillText(tm, bx + 20, by + 74);
           if (sub && tw - tw0 > 60) { g.font = `500 24px ${FONT}`; g.fillText(fit(g, ' · ' + sub, tw - tw0), bx + 20 + tw0, by + 74); }
