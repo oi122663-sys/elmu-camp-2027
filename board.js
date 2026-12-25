@@ -53,6 +53,7 @@
   { const cw = todayCW(); if (cw) { V.camp = cw[0]; V.wk = cw[1]; } }
   const clampWk = () => { V.wk = Math.min(Math.max(1, +V.wk || 1), CAMPS[V.camp].weeks); };
   clampWk();
+  if (!store.get('elmu-tb-all')) { V.view = 'all'; store.set('elmu-tb-all', '1'); } // 새 전체 시간표를 처음 한 번 먼저 보여 줘요
   const saveV = () => store.set('elmu-tb-v', JSON.stringify(V));
 
   // ---------- 시간 ----------
@@ -224,7 +225,7 @@
     }
     if (!pendEmpty() && ok) { clearTimeout(flushT); flushT = setTimeout(flush, 300); }
   }
-  const BUILD = '20261225a';
+  const BUILD = '20261225b';
   let buildAt = 0;
   async function checkBuild() {
     if (Date.now() - buildAt < 60000) return;
@@ -284,8 +285,8 @@
     const now = todayCW();
     $('#wk-seg').innerHTML = Array.from({ length: c.weeks }, (_, i) => { const k = i + 1; return `<button type="button" data-w="${k}" aria-pressed="${k === +V.wk}"><b>${k}주</b><small>${wkRange(V.camp, k)}</small>${now && now[0] === +V.camp && now[1] === k ? '<i>이번 주</i>' : ''}</button>`; }).join('');
     $$('#v-seg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === V.view));
-    const rt = V.view === 'rt', mx = V.view === 'mx' || rt;
-    $('#d-seg').hidden = !mx; $('#who').hidden = mx; $('#b-jpg').hidden = mx && !rt; $('#b-text').hidden = rt;
+    const al = V.view === 'all', rt = V.view === 'rt', mx = V.view === 'mx' || rt || al;
+    $('#d-seg').hidden = !mx; $('#who').hidden = mx; $('#b-jpg').hidden = mx && !rt && !al; $('#b-text').hidden = rt || al;
     $('#d-seg').innerHTML = DAYS.map((d, i) => `<button type="button" data-d="${i}" aria-pressed="${i === V.day}">${d}</button>`).join('');
     if (!mx) {
       const list = people(V.view);
@@ -293,7 +294,7 @@
       $('#w-sel').innerHTML = list.length ? list.map(n => { const s = V.view === 'st' && stuOf(n); return `<option value="${esc(n)}"${n === V.who[V.view] ? ' selected' : ''}>${esc(n)}${s && s.lv ? ' · ' + esc(s.lv) : ''}</option>`; }).join('') : `<option value="">${V.view === 'st' ? '학생을 먼저 넣어 주세요' : V.view === 'tc' ? '선생님이 아직 없어요' : '강의실이 아직 없어요'}</option>`;
     }
     renderSum();
-    if (rt) renderRt(); else if (mx) renderMx(); else renderWeek(V.view, V.who[V.view]);
+    if (al) renderAll(); else if (rt) renderRt(); else if (mx) renderMx(); else renderWeek(V.view, V.who[V.view]);
     saveV();
   }
   function clashBtn() {
@@ -303,7 +304,10 @@
   function renderSum() {
     const L = S.lessons.filter(inCamp);
     let h = '';
-    if (V.view === 'rt') {
+    if (V.view === 'all') {
+      const m = alData();
+      h = `<span>수업 <b>${m.L.length}</b>개</span><span>학생 <b>${m.st}</b>명</span><span>쓰는 방 <b>${m.used}</b>곳</span><span>빈 방 <b>${m.free}</b>곳</span>`;
+    } else if (V.view === 'rt') {
       const m = rtData();
       h = `<span><b>${DAYS[V.day]}요일</b> · ${datesTxt(V.camp, V.day)}</span><span>쓰는 방 <b>${m.used.length}</b>곳</span><span>빈 방 <b>${m.free.length}</b>곳</span>${m.noRm ? `<span>방을 안 정한 수업 <b>${m.noRm}</b>개</span>` : ''}`;
     } else if (V.view === 'mx') {
@@ -354,6 +358,108 @@
         y += rh;
       });
     });
+    return cv;
+  }
+
+  // ---------- 전체 시간표: 하루를 시간(줄) × 방(칸)으로 한 장에 ----------
+  function alData() {
+    const L = S.lessons.filter(l => inCamp(l) && +l.d === V.day), floors = byFloor(people('rm')).map(([f, rs]) => [f, rs.map(r => mkRoom(r, L.filter(l => l.rm === r)))]);
+    const no = L.filter(l => !l.rm); if (no.length) floors.push(['방 미정', [mkRoom('방 미정', no)]]);
+    const t1 = Math.min(T1, Math.max(1020, Math.ceil(Math.max(0, ...L.map(l => l.e)) / 60) * 60));
+    return { L, floors, t0: T0, t1, st: new Set(L.flatMap(l => l.st || [])).size, used: floors.flatMap(x => x[1]).filter(r => r.L.length).length, free: floors.flatMap(x => x[1]).filter(r => !r.L.length).length };
+  }
+  function mkRoom(r, L) {
+    const n = Math.max(0, ...L.map(l => (l.st || []).length));
+    return { r, L, k: !L.length ? 'e' : n > 2 ? 'w' : 's', tc: [...new Set(L.map(l => l.tc).filter(Boolean))] };
+  }
+  const AL_W = { w: [212, 3], s: [60, 1], e: [25, .3] };
+  const alDate = () => { const x = campDates(V.camp, V.day)[+V.wk - 1]; return `${x.getFullYear()}년 ${x.getMonth() + 1}월 ${x.getDate()}일 (${DAYS[V.day]})`; };
+  const alSub = l => [l.tc, l.ot ? (l.lv || short(l.sub)) : short(l.sub) + (l.lv ? ' ' + l.lv : '')].filter(Boolean).join('/');
+  function renderAll() {
+    const D = alData(), PH = window.innerWidth < 1320 ? 94 : 84, H = (D.t1 - D.t0) / 60 * PH, y = m => (m - D.t0) / 60 * PH;
+    const need = D.floors.reduce((a, [, rs]) => a + 46 + rs.reduce((b, r) => b + AL_W[r.k][0], 0), 0), box = window.innerWidth - Math.max(28, window.innerWidth * .06);
+    const hide = V.hideFree == null ? need > box : !!V.hideFree;
+    const fl = D.floors.map(([f, rs]) => [f, hide ? rs.filter(r => r.L.length) : rs]).filter(x => x[1].length);
+    const cols = [], hd = [], bd = [], top = [];
+    const ax = () => { let h = ''; for (let m = D.t0; m < D.t1; m += 30) h += `<span class="${m % 60 ? 'hf' : ''}" style="top:${y(m)}px">${fmt(m)}</span>`; return h; };
+    const axis = ax();
+    fl.forEach(([f, rs], i) => {
+      cols.push('46px', ...rs.map(r => `minmax(${AL_W[r.k][0]}px,${AL_W[r.k][1]}fr)`));
+      top.push(`<div class="al-f" style="grid-column:span ${rs.length + 1}"><b>${esc(f)}</b></div>`);
+      hd.push(`<div class="al-h t${i ? '' : ' st'}">시간</div>`, ...rs.map(r => `<div class="al-h ${r.k}" title="${esc(r.r)}"><b>${esc(r.r.replace(/[호방]$/, ''))}</b>${r.tc.map(t => `<span>${esc(t)}</span>`).join('')}</div>`));
+      bd.push(`<div class="al-t${i ? '' : ' st'}" style="height:${H}px">${axis}</div>`, ...rs.map(r => {
+        const ln = lanes(r.L);
+        return `<div class="al-c ${r.k}" data-alr="${esc(r.r === '방 미정' ? '' : r.r)}" style="height:${H}px;--ph:${PH}px">${r.L.map(l => {
+          const { k, n } = ln.get(l.id), [a, b, t] = col(l.sub), one = (l.st || []).length <= 2, ht = y(l.e) - y(l.s) - 3;
+          const nm = (l.st || []).join(', '), tip = `${title(l)} · ${fmt(l.s)}–${fmt(l.e)}${l.tc ? ' · ' + l.tc : ''}${nm ? ' · ' + nm : ''}`;
+          const body = one ? `<b>${esc(nm || title(l))}</b><small>${esc(alSub(l)).replace('/', '/<wbr>')}</small><em>${fmt(l.s)}<u>–${fmt(l.e)}</u></em>`
+            : `<span class="hd"><b>${esc(title(l).replace('그룹 청음', '청음').replace(/^특강 /, '특강 · '))}</b><i>${l.st.length}명</i><em>${fmt(l.s)}–${fmt(l.e)}</em></span><span class="nm">${l.tc ? `<strong>${esc(l.tc)} 선생님</strong> ` : ''}${l.st.map(x => `<span>${esc(x)}</span>`).join(' ')}</span>`;
+          return `<button type="button" class="al-b${one ? '' : ' g'}${CL.bad.has(l.id) ? ' bad' : ''}${ht < 50 ? ' sm' : ''}" data-rt="${esc(l.id)}" title="${esc(tip)}" style="top:${y(l.s) + 1.5}px;height:${ht}px;left:calc(${k} * 100% / ${n} + 2px);width:calc(100% / ${n} - 4px);--a:${a};--f:${b};--t:${t}">${body}</button>`;
+        }).join('')}</div>`;
+      }));
+    });
+    const subs = [...new Set(D.L.map(l => l.sub))];
+    $('#main').innerHTML = `<div class="al"><div class="al-top"><div class="al-lg">${subs.map(s => `<span><i style="border-color:${col(s)[0]}"></i>${esc(short(s))}</span>`).join('')}</div>
+<div class="al-day"><button type="button" class="arrow" data-ald="-1" aria-label="전날">‹</button><h2>${alDate()}</h2><button type="button" class="arrow" data-ald="1" aria-label="다음 날">›</button></div>
+<button type="button" class="al-fr" data-alfree="${hide ? 0 : 1}">${hide ? '빈 방도 보기' : '빈 방 숨기기'}</button></div>
+${D.L.length ? `<div class="al-sc"><div class="al-g" style="grid-template-columns:${cols.join(' ')}">${top.join('')}${hd.join('')}${bd.join('')}</div></div><p class="mx-tip">수업을 누르면 고칠 수 있고, 빈 칸을 누르면 그 방 그 시간에 수업을 넣어요.</p>` : '<p class="note" style="text-align:center;padding:40px 0">이날은 수업이 없어요.</p>'}</div>`;
+  }
+  function alStep(k) {
+    const sat = (c, w) => S.lessons.some(l => +l.c === c && +l.d === 5 && inWk(l, w)), all = [];
+    for (const c of [1, 2]) for (let w = 1; w <= CAMPS[c].weeks; w++) for (let d = 0; d < (sat(c, w) ? 6 : 5); d++) all.push([c, w, d]);
+    const i = all.findIndex(x => x[0] === +V.camp && x[1] === +V.wk && x[2] === V.day), n = all[Math.max(0, Math.min(all.length - 1, (i < 0 ? 0 : i) + k))];
+    [V.camp, V.wk, V.day] = n; render();
+  }
+  $('#main').addEventListener('click', e => {
+    const s = e.target.closest('[data-ald]'); if (s) { alStep(+s.dataset.ald); return; }
+    const f = e.target.closest('[data-alfree]'); if (f) { V.hideFree = f.dataset.alfree === '1'; render(); return; }
+    if (e.target.closest('[data-rt]')) return;
+    const c = e.target.closest('.al-c'); if (!c) return;
+    const r = c.getBoundingClientRect(), m = T0 + Math.floor((e.clientY - r.top) / parseFloat(c.style.getPropertyValue('--ph')) * 2) * 30;
+    openEd(null, { d: [V.day], s: Math.min(m, T1 - 60), rm: c.dataset.alr });
+  });
+  function drawAll() {
+    const D = alData(), CW = { w: 470, s: 132, e: 58 }, TW = 78, PH = 150, P = 40, y0 = 270;
+    const wd = D.floors.reduce((a, [, rs]) => a + TW + rs.reduce((b, r) => b + CW[r.k], 0), 0), H = (D.t1 - D.t0) / 60 * PH, y = m => y0 + (m - D.t0) / 60 * PH;
+    const cv = document.createElement('canvas'), g = cv.getContext('2d'); cv.width = wd + P * 2; cv.height = y0 + H + 70;
+    const tx = (t, x, yy, f, c, al = 'left') => { g.font = f + ' ' + FONT; g.fillStyle = c; g.textAlign = al; g.fillText(t, x, yy); g.textAlign = 'left'; };
+    g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
+    tx(alDate(), cv.width / 2, 78, '800 48px', '#16324A', 'center'); tx(`ELMU 작곡입시 · ${CAMPS[V.camp].name} ${V.wk}주 전체 시간표`, cv.width / 2, 118, '500 24px', '#5C7386', 'center');
+    let x = P;
+    D.floors.forEach(([f, rs]) => {
+      const w = TW + rs.reduce((b, r) => b + CW[r.k], 0);
+      tx(f, x + 4, 160, '800 24px', '#1E5B8C');
+      const axis = xx => { g.fillStyle = '#48667E'; g.fillRect(xx, 172, TW - 3, y0 - 175); tx('시간', xx + TW / 2 - 1, 228, '700 22px', '#fff', 'center'); for (let m = D.t0; m < D.t1; m += 30) { g.fillStyle = m % 60 ? '#EDF4FA' : '#fff'; g.fillRect(xx, y(m), w, PH / 2); g.fillStyle = m % 60 ? '#DCE8F1' : '#B9CCDB'; g.fillRect(xx, y(m), w, m % 60 ? 1 : 2); tx(fmt(m), xx + TW / 2 - 1, y(m) + 44, m % 60 ? '500 19px' : '800 21px', m % 60 ? '#6A8092' : '#16324A', 'center'); } };
+      axis(x); let cx = x + TW;
+      rs.forEach(r => {
+        const cw = CW[r.k]; g.fillStyle = r.k === 'e' ? '#C6D6E2' : '#1E5B8C'; g.fillRect(cx, 172, cw - 3, y0 - 175);
+        const lines = [r.r.replace(/[호방]$/, ''), ...(r.k === 'w' ? (r.tc.length ? [r.tc.join(' · ')] : []) : r.tc)].slice(0, 3);
+        lines.forEach((t, i) => tx(fit((g.font = `${i ? 600 : 800} ${i ? 20 : 24}px ${FONT}`, g), t, cw - 8), cx + cw / 2 - 1, 228 - (lines.length - 1) * 13 + i * 27, i ? '600 20px' : r.k === 'e' ? '600 19px' : '800 24px', r.k === 'e' ? '#506779' : '#fff', 'center'));
+        g.fillStyle = '#A9C0D1'; g.fillRect(cx - 3, y0, 3, H);
+        const ln = lanes(r.L);
+        r.L.forEach(l => {
+          const { k, n } = ln.get(l.id), [a, b, t] = col(l.sub), one = (l.st || []).length <= 2, bw = (cw - 3) / n - 8, bx = cx + 4 + k * (cw - 3) / n, by = y(l.s) + 3, bh = y(l.e) - y(l.s) - 6;
+          g.fillStyle = one ? '#fff' : b; rr(g, bx, by, bw, bh, 8); g.fill(); g.strokeStyle = CL.bad.has(l.id) ? '#e4002b' : a; g.lineWidth = CL.bad.has(l.id) ? 6 : 4; g.stroke();
+          g.save(); rr(g, bx, by, bw, bh, 8); g.clip();
+          const tm = `${fmt(l.s)}–${fmt(l.e)}`;
+          if (one) {
+            let ly = by + 34; const put1 = (s, f, c, dy) => { g.font = `${f} ${FONT}`; tx(fit(g, s, bw - 18), bx + 11, ly, f, c); ly += dy; };
+            ((l.st || []).length ? l.st : [title(l)]).forEach(s => put1(s, '800 25px', '#111', 28));
+            g.font = `600 19px ${FONT}`; (g.measureText(alSub(l)).width > bw - 18 ? alSub(l).split('/') : [alSub(l)]).forEach(s => { if (ly < by + bh - 30) put1(s, '600 19px', t, 23); }); tx(fit((g.font = `500 17px ${FONT}`, g), tm, bw - 16), bx + 11, by + bh - 12, '500 17px', '#5C6B78');
+          } else {
+            const tt = title(l).replace('그룹 청음', '청음').replace(/^특강 /, '특강 · '); tx(tt, bx + 12, by + 33, '800 25px', '#111'); const w1 = g.measureText(tt).width;
+            tx(`${l.st.length}명`, bx + 20 + w1, by + 33, '700 20px', t); tx(tm, bx + bw - 12, by + (w1 > bw - 210 ? 60 : 33), '600 18px', '#5C6B78', 'right');
+            let nx = bx + 12, ny = by + (w1 > bw - 210 ? 89 : 62); const put = (s, f, c) => { g.font = `${f} ${FONT}`; const w = g.measureText(s).width; if (nx + w > bx + bw - 10) { nx = bx + 12; ny += 27; } if (ny < by + bh) tx(s, nx, ny, f, c); nx += w + 12; };
+            if (l.tc) put(`${l.tc} 선생님`, '800 20px', t); l.st.forEach(s => put(s, '500 20px', '#222'));
+          }
+          g.restore();
+        });
+        cx += cw;
+      });
+      x += w;
+    });
+    g.strokeStyle = '#A9C0D1'; g.lineWidth = 3; g.strokeRect(P, y0, wd, H);
+    tx('※ 강의실은 바뀔 수 있어요. 수업 전에 꼭 확인해 주세요.', P, y0 + H + 42, '600 21px', '#e4002b');
     return cv;
   }
 
@@ -424,7 +530,7 @@ ${!name ? `<div class="empty-wk">${kind === 'st' ? '[학생·설정]에서 학�
   $('#c-prev').addEventListener('click', () => { V.camp = 1; clampWk(); render(); }); $('#c-next').addEventListener('click', () => { V.camp = 2; clampWk(); render(); });
   $('#wk-seg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; V.wk = +b.dataset.w; render(); });
   $('#state').addEventListener('click', () => { if ($('#state').classList.contains('err')) { clearTimeout(flushT); flush(); } });
-  $('#b-add').addEventListener('click', () => openEd(null, { d: V.view === 'mx' ? [V.day] : [] , ...(V.view !== 'mx' && V.who[V.view] ? { [V.view]: V.who[V.view] } : {}) }));
+  $('#b-add').addEventListener('click', () => openEd(null, { d: ['mx', 'rt', 'all'].includes(V.view) ? [V.day] : [] , ...(V.view !== 'mx' && V.who[V.view] ? { [V.view]: V.who[V.view] } : {}) }));
 
   // 겹침 목록
   document.addEventListener('click', e => {
@@ -1115,6 +1221,7 @@ ${W.subjects.map((x, i) => `<div class="subj"><input data-si="${i}" data-f="n" v
   function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }
   const fontsReady = () => Promise.race([Promise.all([document.fonts.load(`800 66px ${FONT}`, '가'), document.fonts.load(`500 24px ${FONT}`, '가')]), sleep(2500)]).catch(() => {});
   $('#b-jpg').addEventListener('click', async () => {
+    if (V.view === 'all') { await fontsReady(); computeClashes(); download(await toBlob(drawAll()), `전체 시간표 ${datesTxt(V.camp, V.day).replace('/', '월 ')}일.jpg`); return; }
     if (V.view === 'rt') { await fontsReady(); download(await toBlob(drawRooms()), `방 시간표 ${datesTxt(V.camp, V.day).replace('/', '월 ')}일.jpg`); return; }
     const name = V.who[V.view]; if (!name) return;
     await fontsReady(); computeClashes();
