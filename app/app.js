@@ -3,7 +3,7 @@
 (() => {
   'use strict';
   const URL0 = 'https://script.google.com/macros/s/AKfycbwqj7bigiiDZiHZFPHU-y6auf8iA6__tobku2qa16cBLJ2dVegI1LcIrt9qLpU2WPIFTA/exec';
-  const BUILD = '20261225a';
+  const BUILD = '20261225b';
   const DEMO = new URLSearchParams(location.search).get('demo'); // 연습 화면: 가짜 이름, 저장 안 됨
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -238,7 +238,7 @@
     who.hidden = V.tab === 'all';
     if (V.tab !== 'all') $('#who-sel').innerHTML = people(V.tab).map(n => `<option value="${esc(n)}"${n === V.who[V.tab] ? ' selected' : ''}>${esc(whoLabel(V.tab, n))}</option>`).join('');
     const D = L.filter(l => +l.d === V.day).sort((a, b) => a.s - b.s || a.e - b.e);
-    const clash = RO ? '' : CL.list.length ? `<button type="button" class="pill bad" id="b-clash">겹치는 곳 ${CL.bad.size}</button>` : '<span class="pill ok" style="display:flex;align-items:center">겹치는 곳 없음</span>';
+    const clash = RO ? '' : CL.list.length ? `<button type="button" class="pill bad" id="b-clash">겹치는 곳 ${CL.list.length}</button>` : '<span class="pill ok" style="display:flex;align-items:center">겹치는 곳 없음</span>';
     if (V.tab === 'all') {
       $('#sum').innerHTML = `<span class="txt">${dayTxt()} · 수업 ${D.length}개 · 학생 ${new Set(D.flatMap(l => l.st || [])).size}명</span>${clash}<button type="button" class="btn" id="b-img"${D.length ? '' : ' disabled'}>이미지 저장</button>`;
       renderAll(D);
@@ -325,7 +325,7 @@ ${RO ? '' : `<button type="button" class="btn pri big" data-edit="${esc(l.id)}">
 <label class="fld">끝<input id="e-e" type="time" step="300" value="${hhmm(E.e)}"></label>
 </div>
 <label class="fld">선생님<input id="e-tc" list="e-tcs" value="${esc(E.tc)}" placeholder="없으면 비워요"><datalist id="e-tcs">${opt(tcs, '')}</datalist></label>
-<div class="row" style="align-items:center"><div class="grow fld" style="font-size:14px">학생 <span id="e-stn"></span></div><button type="button" class="btn" id="e-st">학생 고르기</button></div>
+<div class="row" style="align-items:center"><div class="grow" style="font-size:14px;font-weight:700;color:var(--mute)">학생 <span id="e-stn"></span></div><button type="button" class="btn" id="e-st">학생 고르기</button></div>
 <p class="names" id="e-stl" style="font-size:13px;color:var(--mute)"></p>
 <label class="fld">메모<input id="e-m" value="${esc(E.m)}" maxlength="300"></label>
 <div class="fld">어디까지 고칠까요<div class="seg" id="e-wsc"><button type="button" data-wsc="all">매주</button><button type="button" data-wsc="this">이번 주만 (${V.wk}주)</button></div></div>
@@ -477,18 +477,20 @@ ${DEMO ? '' : '<button type="button" class="btn big" id="m-out">나가기</butto
     const label = `${kind === 'rm' ? roomL(name) : name}${kind === 'tc' ? ' 선생님' : ''}`;
     return { name: `${label} ${CAMPS[V.camp].name} ${V.wk}주`, title: `${label} · ${CAMPS[V.camp].name} ${V.wk}주 (${wkRange(V.camp, V.wk)})`, cols: Array.from({ length: nd }, (_, d) => ({ label: `${DAYS[d]} ${md(dateOf(V.camp, V.wk, d))}`, w: 150 })), t0, t1, marks: [...new Set(L.map(l => l.s))].sort((a, b) => a - b), blocks };
   }
+  let IMG = null;
   async function saveImage() {
     const spec = imageSpec();
     toast('이미지를 만들고 있어요');
     const blob = await makeImage(spec);
     if (!blob) { toast('이미지를 만들지 못했어요'); return; }
+    if (IMG) URL.revokeObjectURL(IMG.url);
     const file = new File([blob], spec.name + '.jpg', { type: 'image/jpeg' });
-    try {
-      if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file] }); return; }
-    } catch (e) { if (e && e.name === 'AbortError') return; }
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; document.body.appendChild(a); a.click();
-    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
-    toast('이미지를 저장했어요');
+    let share = false; try { share = !!(navigator.canShare && navigator.canShare({ files: [file] })); } catch (e) {}
+    IMG = { file, url: URL.createObjectURL(blob) };
+    // 미리 보고, 보내기(카톡 등)나 저장을 눌러요
+    sheet(`${head('이미지')}
+<div class="imgbox"><img src="${IMG.url}" alt="${esc(spec.name)}"></div>
+<div class="row">${share ? '<button type="button" class="btn pri big grow" id="i-share">보내기</button>' : ''}<a class="btn big grow${share ? '' : ' pri'}" href="${IMG.url}" download="${esc(file.name)}">저장</a></div>`);
   }
 
   // ---------- 누르기 ----------
@@ -532,6 +534,7 @@ ${DEMO ? '' : '<button type="button" class="btn big" id="m-out">나가기</butto
     else if (b.id === 'p-ok') drawEd();
     else if (b.id === 'e-save') edSave();
     else if (b.id === 'e-del') edDel(b);
+    else if (b.id === 'i-share' && IMG) navigator.share({ files: [IMG.file] }).catch(() => {});
     else if (b.id === 'm-inst' && installEv) { installEv.prompt(); installEv = null; dlg.close(); }
     else if (b.id === 'm-out') { KEY = ''; store.del(KK); dlg.close(); showLock('key'); }
     else if (b.dataset.cl != null) { const x = CL.list[+b.dataset.cl]; if (x) { V.day = x.d; dlg.close(); render(); openVi(x.a); } }
