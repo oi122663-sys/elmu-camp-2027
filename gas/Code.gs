@@ -68,6 +68,8 @@ function doPost(e) {
     } else if (p.action === 'tbPass') {
       if (tbCheck_(p.key)) throw new Error('비밀번호가 맞지 않아요');
       tbSetPass_(p.newKey, true);
+    } else if (p.action === 'tbSetView') {
+      tbSetView_(p.key, p.newKey);
     } else if (p.action === 'calDelete') {
       calDelete_(JSON.parse(String(p.ids || '[]')));
     } else if (p.action === 'itemEdit') {
@@ -259,11 +261,29 @@ function tbCheck_(key) {
   key = String(key || '');
   return key.length >= 4 && tbHash_(key) === h ? '' : 'key';
 }
+// 선생님용 비밀번호(TB_VIEW)로는 읽기만 돼요. 저장은 관리자 비밀번호(TB_PASS)만 받아요.
+function tbRole_(key) {
+  key = String(key || '');
+  if (key.length < 4) return '';
+  const p = tbProps_(), h = tbHash_(key), v = p.getProperty('TB_VIEW');
+  if (h === p.getProperty('TB_PASS')) return 'admin';
+  return v && h === v ? 'view' : '';
+}
+function tbSetView_(key, newKey) {
+  if (tbCheck_(key)) throw new Error('비밀번호가 맞지 않아요');
+  const p = tbProps_();
+  newKey = String(newKey || '');
+  if (!newKey) { p.deleteProperty('TB_VIEW'); return; }
+  if (newKey.length < 4 || newKey.length > 60) throw new Error('비밀번호는 4~60글자로 해 주세요');
+  if (tbHash_(newKey) === p.getProperty('TB_PASS')) throw new Error('관리자 비밀번호와 다르게 해 주세요');
+  p.setProperty('TB_VIEW', tbHash_(newKey));
+}
 function tbSetPass_(key, change) {
   key = String(key || '');
   if (key.length < 4 || key.length > 60) throw new Error('비밀번호는 4~60글자로 해 주세요');
   const p = tbProps_();
   if (!change && p.getProperty('TB_PASS')) throw new Error('이미 비밀번호가 있어요');
+  if (tbHash_(key) === p.getProperty('TB_VIEW')) throw new Error('선생님용 비밀번호와 다르게 해 주세요');
   p.setProperty('TB_PASS', tbHash_(key));
 }
 function tbSheet_() {
@@ -288,16 +308,23 @@ function tbCfg_() {
 }
 function tbRev_() { return Number(tbProps_().getProperty('TB_REV') || 0); }
 function tbRead_(key, rev) {
-  const need = tbCheck_(key);
-  if (need) return { ok: false, need: need };
+  const role = tbRole_(key), admin = role === 'admin';
+  if (!role) return { ok: false, need: tbProps_().getProperty('TB_PASS') ? 'key' : 'set' };
   const r = tbRev_();
-  if (rev && Number(rev) === r) return { ok: true, same: true, rev: r };
+  if (rev && Number(rev) === r) return { ok: true, same: true, rev: r, role: role };
   const sh = sheet_('캠프 시간표'), lessons = [];
   if (sh && sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, TB.length).getDisplayValues().forEach(function (x) {
     if (!x[0]) return;
-    try { lessons.push(JSON.parse(x[14])); } catch (e) {}
+    try {
+      const l = JSON.parse(x[14]);
+      if (!admin) { delete l.by; delete l.at; if (!l.ot) delete l.m; } // 선생님용에는 메모와 고친 사람을 보내지 않아요
+      lessons.push(l);
+    } catch (e) {}
   });
-  return { ok: true, rev: r, cfg: tbCfg_(), lessons: lessons, at: Utilities.formatDate(new Date(), TZ, 'HH:mm') };
+  const cfg = tbCfg_(), res = { ok: true, rev: r, role: role, cfg: cfg, lessons: lessons, at: Utilities.formatDate(new Date(), TZ, 'HH:mm') };
+  if (admin) res.view = !!tbProps_().getProperty('TB_VIEW');
+  else if (cfg && cfg.students) cfg.students = cfg.students.map(function (s) { return { n: s.n, t: s.t, lv: s.lv }; });
+  return res;
 }
 function tbTime_(m) { m = Number(m); return isFinite(m) ? ('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + (m % 60)).slice(-2) : ''; }
 function tbSave_(key, ops, name) {

@@ -37,9 +37,15 @@
 
   const EMB = new URLSearchParams(location.search).has('embed') || window.self !== window.top;
   if (EMB) document.documentElement.classList.add('emb');
-  let KEY = store.get('elmu-tb-key'), ME = store.get('elmu-name');
+  // 선생님용(보기 전용): teacher.html 주소이거나, 선생님용 비밀번호로 들어왔을 때. 저장은 서버에서도 막아요.
+  const TEACHER = /teacher\.html$/.test(location.pathname), KK = TEACHER ? 'elmu-tb-tkey' : 'elmu-tb-key', VK = TEACHER ? 'elmu-tb-tv' : 'elmu-tb-v';
+  let RO = TEACHER, HASVIEW = null;
+  const setRole = r => { RO = TEACHER || r.role === 'view'; if ('view' in r) HASVIEW = r.view; document.documentElement.classList.toggle('ro', RO); };
+  document.documentElement.classList.toggle('ro', RO);
+  const okTxt = t => RO ? `보기 전용 · ${t}` : `자동 저장 · ${t}`;
+  let KEY = store.get(KK), ME = store.get('elmu-name');
   const S = { cfg: defCfg(), lessons: [], rev: 0, at: '' };
-  const V = Object.assign({ camp: 1, wk: 1, view: 'mx', day: 0, who: { st: '', tc: '', rm: '' } }, (() => { try { return JSON.parse(store.get('elmu-tb-v') || '{}'); } catch (e) { return {}; } })());
+  const V = Object.assign({ camp: 1, wk: 1, view: 'mx', day: 0, who: { st: '', tc: '', rm: '' } }, (() => { try { return JSON.parse(store.get(VK) || '{}'); } catch (e) { return {}; } })());
   // 캠프 기간이면 오늘이 든 캠프·주로 열어요 (1월 캠프가 끝나면 2월 캠프 1주로)
   function todayCW() {
     const t = new Date(); t.setHours(0, 0, 0, 0);
@@ -53,8 +59,9 @@
   { const cw = todayCW(); if (cw) { V.camp = cw[0]; V.wk = cw[1]; } }
   const clampWk = () => { V.wk = Math.min(Math.max(1, +V.wk || 1), CAMPS[V.camp].weeks); };
   clampWk();
+  if (TEACHER && !store.get(VK)) V.view = 'all';
   if (!store.get('elmu-tb-all')) { V.view = 'all'; store.set('elmu-tb-all', '1'); } // 새 전체 시간표를 처음 한 번 먼저 보여 줘요
-  const saveV = () => store.set('elmu-tb-v', JSON.stringify(V));
+  const saveV = () => store.set(VK, JSON.stringify(V));
 
   // ---------- 시간 ----------
   const pad = n => String(n).padStart(2, '0');
@@ -106,6 +113,7 @@
   // ---------- 겹침 ----------
   let CL = { list: [], bad: new Set(), badSt: new Set() };
   function computeClashes() {
+    if (RO) { CL = { list: [], bad: new Set(), badSt: new Set() }; return; }
     const list = [], bad = new Set(), badSt = new Set();
     for (let d = 0; d < DAYS.length; d++) {
       const L = S.lessons.filter(l => inCamp(l) && +l.d === d).sort((a, b) => a.s - b.s);
@@ -156,6 +164,7 @@
   const pendEmpty = () => !pend.up.size && !pend.del.size && !pend.cfg;
   function setState(k, t) { const el = $('#state'); el.className = 'state' + (k ? ' ' + k : ''); el.querySelector('span').textContent = t; }
   function queue(ch) {
+    if (RO) return;
     (ch.up || []).forEach(l => { pend.up.set(l.id, l); pend.del.delete(l.id); });
     (ch.del || []).forEach(id => { pend.up.delete(id); pend.del.add(id); });
     if (ch.cfg) pend.cfg = true;
@@ -167,6 +176,7 @@
     if (pend.del.size) S.lessons = S.lessons.filter(l => !pend.del.has(l.id));
   }
   function adopt(r, keepCfg) {
+    setRole(r);
     S.rev = r.rev; S.at = r.at || '';
     S.lessons = (r.lessons || []).filter(l => l && l.id);
     if (!keepCfg && r.cfg) {
@@ -225,7 +235,7 @@
     }
     if (!pendEmpty() && ok) { clearTimeout(flushT); flushT = setTimeout(flush, 300); }
   }
-  const BUILD = '20261225c';
+  const BUILD = '20261225d';
   let buildAt = 0;
   async function checkBuild() {
     if (Date.now() - buildAt < 60000) return;
@@ -247,15 +257,16 @@
     try {
       const r = await jp({ action: 'tbRead', key: KEY, rev: S.rev });
       if (!r.ok) { if (r.need) showLock(r.need); return; }
-      if (r.same) { setState('', `자동 저장 · 자동 새로 고침`); return; }
+      if (r.same) { setState('', okTxt('자동 새로 고침')); return; }
       if (saving || !pendEmpty()) return;
-      adopt(r); render(); setState('', `자동 저장 · ${S.at} 불러옴`);
+      adopt(r); render(); setState('', okTxt(S.at + ' 불러옴'));
     } catch (e) { setState('err', '연결이 끊겼어요 · 잠시 후 다시'); }
   }
 
   // ---------- 고치기·되돌리기 ----------
   const UNDO = [];
   function apply(ch, msg, noUndo) {
+    if (RO) return;
     const inv = { up: [], del: [] }, del = new Set(ch.del || []);
     (ch.up || []).forEach(l => { const o = byId(l.id); if (o) inv.up.push(clone(o)); else inv.del.push(l.id); });
     del.forEach(id => { const o = byId(id); if (o) inv.up.push(clone(o)); });
@@ -285,6 +296,7 @@
     const now = todayCW();
     $('#wk-seg').innerHTML = Array.from({ length: c.weeks }, (_, i) => { const k = i + 1; return `<button type="button" data-w="${k}" aria-pressed="${k === +V.wk}"><b>${k}주</b><small>${wkRange(V.camp, k)}</small>${now && now[0] === +V.camp && now[1] === k ? '<i>이번 주</i>' : ''}</button>`; }).join('');
     $$('#v-seg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === V.view));
+    if (RO && ['mx', 'rt'].includes(V.view)) V.view = 'all';
     const al = V.view === 'all', rt = V.view === 'rt', mx = V.view === 'mx' || rt || al;
     $('#d-seg').hidden = !mx; $('#who').hidden = mx; $('#b-jpg').hidden = mx && !rt && !al; $('#b-text').hidden = rt || al;
     $('#d-seg').innerHTML = DAYS.map((d, i) => `<button type="button" data-d="${i}" aria-pressed="${i === V.day}">${d}</button>`).join('');
@@ -298,6 +310,7 @@
     saveV();
   }
   function clashBtn() {
+    if (RO) return '';
     const n = CL.list.length;
     return n ? `<button type="button" class="clash" id="cl-btn">겹침 ${n}곳 · 눌러서 보기</button>` : `<span class="clash ok" style="display:inline-flex;align-items:center">겹치는 곳 없음</span>`;
   }
@@ -402,7 +415,7 @@
     $('#main').innerHTML = `<div class="al"><div class="al-top"><div class="al-lg">${subs.map(s => `<span><i style="border-color:${col(s)[0]}"></i>${esc(short(s))}</span>`).join('')}</div>
 <div class="al-day"><button type="button" class="arrow" data-ald="-1" aria-label="전날">‹</button><h2>${alDate()}</h2><button type="button" class="arrow" data-ald="1" aria-label="다음 날">›</button></div>
 <button type="button" class="al-fr" data-alfree="${hide ? 0 : 1}">${hide ? '빈 방도 보기' : '빈 방 숨기기'}</button></div>
-${D.L.length ? `<div class="al-sc"><div class="al-g" style="grid-template-columns:${cols.join(' ')}">${top.join('')}${hd.join('')}${bd.join('')}</div></div><p class="mx-tip">수업을 누르면 고칠 수 있고, 빈 칸을 누르면 그 방 그 시간에 수업을 넣어요.</p>` : '<p class="note" style="text-align:center;padding:40px 0">이날은 수업이 없어요.</p>'}</div>`;
+${D.L.length ? `<div class="al-sc"><div class="al-g" style="grid-template-columns:${cols.join(' ')}">${top.join('')}${hd.join('')}${bd.join('')}</div></div><p class="mx-tip">${RO ? '수업을 누르면 시간과 학생을 크게 볼 수 있어요.' : '수업을 누르면 고칠 수 있고, 빈 칸을 누르면 그 방 그 시간에 수업을 넣어요.'}</p>` : '<p class="note" style="text-align:center;padding:40px 0">이날은 수업이 없어요.</p>'}</div>`;
   }
   function alStep(k) {
     const sat = (c, w) => S.lessons.some(l => +l.c === c && +l.d === 5 && inWk(l, w)), all = [];
@@ -556,7 +569,7 @@ ${!name ? `<div class="empty-wk">${kind === 'st' ? '[학생·설정]에서 학�
   let drag = null, justDragged = false;
   $('#main').addEventListener('pointerdown', e => {
     const el = e.target.closest('.blk,.bar1');
-    if (!el || e.pointerType !== 'mouse' || e.button !== 0) return;
+    if (RO || !el || e.pointerType !== 'mouse' || e.button !== 0) return;
     const l = byId(el.dataset.id); if (!l) return;
     const box = el.parentElement.getBoundingClientRect();
     drag = { el, l, x: e.clientX, y: e.clientY, moved: false, wk: el.classList.contains('blk'), box, dm: 0, dd: 0 };
@@ -619,7 +632,14 @@ ${!name ? `<div class="empty-wk">${kind === 'st' ? '[학생·설정]에서 학�
   // ---------- 수업 추가·고치기 ----------
   let E = null;
   const LENS = [[50, '50분'], [60, '1시간'], [90, '1시간 30분'], [120, '2시간']];
+  function openVi(l) {
+    const [a, f, t] = col(l.sub), n = (l.st || []).length;
+    $('#vi-h').textContent = title(l);
+    $('#vi-b').innerHTML = `<dl class="vi" style="--a:${a};--f:${f};--t:${t}"><dt>날짜</dt><dd>${datesTxt(V.camp, l.d).replace('/', '월 ')}일 (${DAYS[l.d]})</dd><dt>시간</dt><dd>${fmtK(l.s)}–${fmt(l.e)}</dd><dt>강의실</dt><dd>${esc(roomL(l.rm) || '아직 안 정했어요')}</dd><dt>선생님</dt><dd>${esc(l.tc || '아직 안 정했어요')}</dd><dt>학생</dt><dd>${n ? `<b>${n}명</b><div class="vi-st">${l.st.map(x => `<span>${esc(x)}</span>`).join('')}</div>` : '아직 없어요'}</dd></dl>`;
+    $('#vi').showModal();
+  }
   function openEd(l, pre = {}) {
+    if (RO) { if (l) openVi(l); return; }
     if (l) {
       const ser = l.g ? S.lessons.filter(x => x.g === l.g && inCamp(x)) : [l];
       E = { id: l.id, base: l, ser, scope: 'one', wsc: l.w ? 'this' : 'all', sub: l.sub, lv: l.lv || '', days: new Set([+l.d]), s: l.s, e: l.e, tc: l.tc || '', rm: l.rm || '', st: new Set(l.st || []), m: l.m || '', q: '' };
@@ -1040,7 +1060,7 @@ ${W.subjects.map((x, i) => `<div class="subj"><input data-si="${i}" data-f="n" v
       await post({ action: 'tbPass', key: KEY, newKey: a });
       await sleep(1200);
       const r = await jp({ action: 'tbRead', key: a }).catch(() => ({}));
-      if (r.ok) { KEY = a; store.set('elmu-tb-key', a, !!localStorage.getItem('elmu-tb-key')); $('#se-msg').textContent = '비밀번호를 바꿨어요.'; $('#pw-new').value = $('#pw-new2').value = ''; }
+      if (r.ok) { KEY = a; store.set(KK, a, !!localStorage.getItem(KK)); $('#se-msg').textContent = '비밀번호를 바꿨어요.'; $('#pw-new').value = $('#pw-new2').value = ''; }
       else $('#se-msg').textContent = '바뀌지 않았어요. 잠시 후 다시 해 주세요.';
       return;
     }
@@ -1058,7 +1078,7 @@ ${W.subjects.map((x, i) => `<div class="subj"><input data-si="${i}" data-f="n" v
       const ids = S.lessons.filter(ofCamp).map(l => l.id);
       $('#se').close(); apply({ del: ids }, `${CAMPS[V.camp].name} 수업 ${ids.length}개를 지웠어요`); return;
     }
-    if (b.id === 'lock-me') { store.del('elmu-tb-key'); KEY = ''; $('#se').close(); showLock('key'); return; }
+    if (b.id === 'lock-me') { store.del(KK); KEY = ''; $('#se').close(); showLock('key'); return; }
   });
   $('#se').addEventListener('change', e => { if (e.target.id === 'pw-me') { ME = e.target.value.trim(); store.set('elmu-name', ME); $('#se-msg').textContent = '이름을 바꿨어요.'; } });
   $('#se-ok').addEventListener('click', () => {
@@ -1239,12 +1259,49 @@ ${W.subjects.map((x, i) => `<div class="subj"><input data-si="${i}" data-f="n" v
     b.disabled = false; b.textContent = '학생 시간표 한꺼번에';
   });
 
+  // ---------- 선생님 공유 (관리자만) ----------
+  const T_URL = new URL('teacher.html', location.href.split(/[?#]/)[0]).href;
+  function drawShare(msg, bad) {
+    $('#sh-url').value = T_URL;
+    $('#sh-st').innerHTML = HASVIEW ? '<b class="on">공유 중</b> 선생님용 비밀번호가 정해져 있어요.' : HASVIEW === false ? '<b>아직 안 열림</b> 비밀번호를 정하면 선생님들이 볼 수 있어요.' : '<b>준비 중</b> 구글 쪽 업데이트가 끝나면 쓸 수 있어요.';
+    $('#sh-go').textContent = HASVIEW ? '비밀번호 바꾸기' : '비밀번호 정하기'; $('#sh-go').disabled = HASVIEW == null; $('#sh-off').hidden = !HASVIEW;
+    delete $('#sh-off').dataset.arm; $('#sh-off').textContent = '공유 끄기';
+    $('#sh-msg').textContent = msg || ''; $('#sh-msg').className = 'note' + (bad ? ' bad' : '');
+  }
+  $('#b-share').addEventListener('click', () => { $('#sh-pw').value = $('#sh-pw2').value = ''; drawShare(); $('#sh').showModal(); });
+  $('#sh-copy').addEventListener('click', async () => { await copyText(`엘뮤 2027 겨울 캠프 시간표 (선생님용, 보기 전용)\n${T_URL}`); drawShare('주소를 복사했어요. 카톡에 붙여 넣고 비밀번호도 알려 주세요.'); });
+  async function setView(nk) {
+    const b = $('#sh-go'); b.disabled = true; $('#sh-msg').className = 'note'; $('#sh-msg').textContent = '저장하는 중…';
+    let ok = false;
+    try {
+      await post({ action: 'tbSetView', key: KEY, newKey: nk });
+      for (let i = 0; i < 4 && !ok; i++) {
+        await sleep(1000 + i * 700);
+        const r = nk ? await jp({ action: 'tbRead', key: nk, rev: S.rev }) : await jp({ action: 'tbRead', key: KEY });
+        ok = nk ? r.ok && r.role === 'view' : r.ok && r.view === false;
+      }
+    } catch (e) {}
+    b.disabled = false;
+    if (ok) { HASVIEW = !!nk; $('#sh-pw').value = $('#sh-pw2').value = ''; drawShare(nk ? '저장했어요. 이제 이 비밀번호로는 보기만 할 수 있어요.' : '공유를 껐어요. 선생님들은 더 볼 수 없어요.'); }
+    else drawShare('저장되지 않았어요. 잠시 후 다시 해 주세요.', true);
+  }
+  $('#sh-form').addEventListener('submit', e => {
+    e.preventDefault();
+    const a = $('#sh-pw').value;
+    if (a.length < 4) return drawShare('비밀번호는 4글자 이상이에요.', true);
+    if (a !== $('#sh-pw2').value) return drawShare('두 칸의 비밀번호가 달라요.', true);
+    if (a === KEY) return drawShare('관리자 비밀번호와 다르게 정해 주세요.', true);
+    setView(a);
+  });
+  $('#sh-off').addEventListener('click', e => { const b = e.currentTarget; if (!b.dataset.arm) { b.dataset.arm = '1'; b.textContent = '한 번 더 누르면 꺼져요'; return; } setView(''); });
+
   // ---------- 잠금 ----------
   let lockMode = 'key';
   function showLock(need) {
-    lockMode = need === 'set' ? 'set' : 'key';
+    lockMode = need === 'set' && !TEACHER ? 'set' : 'key';
+    $('#lk-name-w').hidden = TEACHER; $('#lk-home').hidden = TEACHER; $('#lk-t').textContent = TEACHER ? '캠프 시간표 · 선생님용' : '캠프 시간표';
     $('#app').hidden = true; $('#lock').hidden = false;
-    $('#lk-msg').textContent = lockMode === 'set' ? '처음 여는 거예요. 원장님과 함께 쓸 비밀번호를 정해 주세요. 학생 이름이 들어가서 잠가 둬요.' : '학생 이름이 들어 있어서 비밀번호로 잠가 뒀어요.';
+    $('#lk-msg').textContent = lockMode === 'set' ? '처음 여는 거예요. 원장님과 함께 쓸 비밀번호를 정해 주세요. 학생 이름이 들어가서 잠가 둬요.' : TEACHER ? '보기 전용이에요. 받은 선생님용 비밀번호를 넣어 주세요.' : '학생 이름이 들어 있어서 비밀번호로 잠가 뒀어요.';
     $('#lk-pw2-w').hidden = lockMode !== 'set';
     $('#lk-go').textContent = lockMode === 'set' ? '비밀번호 정하고 들어가기' : '들어가기';
     $('#lk-name').value = ME; $('#lk-err').textContent = '';
@@ -1261,13 +1318,13 @@ ${W.subjects.map((x, i) => `<div class="subj"><input data-si="${i}" data-f="n" v
       if (lockMode === 'set') { await post({ action: 'tbSetPass', key: pw }); await sleep(1200); }
       const r = await jp({ action: 'tbRead', key: pw });
       if (r.ok) {
-        KEY = pw; store.set('elmu-tb-key', pw, $('#lk-keep').checked); $('#lk-pw').value = $('#lk-pw2').value = '';
+        KEY = pw; store.set(KK, pw, $('#lk-keep').checked); $('#lk-pw').value = $('#lk-pw2').value = '';
         adopt(r); openApp();
       } else err.textContent = r.need === 'set' ? '비밀번호가 아직 저장되지 않았어요. 한 번 더 눌러 주세요.' : '비밀번호가 맞지 않아요.';
     } catch (x) { err.textContent = '구글 시트에 연결하지 못했어요. 잠시 후 다시 해 주세요.'; }
     $('#lk-go').disabled = false;
   });
-  function openApp() { $('#lock').hidden = true; $('#app').hidden = false; setState('', `자동 저장 · ${S.at || ''} 불러옴`); render(); }
+  function openApp() { $('#lock').hidden = true; $('#app').hidden = false; setState('', okTxt((S.at || '') + ' 불러옴')); render(); }
 
   async function boot() {
     try {

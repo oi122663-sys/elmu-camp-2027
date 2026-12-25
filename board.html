@@ -247,6 +247,13 @@ dialog::backdrop{background:rgb(17 17 17/.42)}
 .al-b.g.tt{padding-block:2px;line-height:1.15}.al-b.g.tt .nm{font-size:11px;line-height:1.2;margin-top:0}.al-b.g.tt .nm span{margin-right:2px}
 .al-b.bad{outline:2px solid var(--red);outline-offset:-1px;border-color:var(--red)}
 @media (max-width:720px){#v-seg{display:grid;grid-template-columns:repeat(3,1fr)}#v-seg button{padding:0 4px}.acts{display:grid;grid-template-columns:1fr 1fr;width:100%}.al{padding-inline:8px}.al-top{grid-template-columns:1fr auto}.al-day{grid-column:1/-1;grid-row:1;justify-content:center}.al-day h2{font-size:18px}}
+.ro .acts,.ro .home,.ro #b-zip,.ro #v-seg [data-v=mx],.ro #v-seg [data-v=rt],.ro .empty-wk{display:none}.ro .al-c,.ro .col{cursor:default}.ro .blk{cursor:pointer}
+.vi{display:grid;grid-template-columns:72px 1fr;gap:10px 12px;margin:0;font-size:16px}.vi dt{color:var(--mute);font-size:14px;padding-top:2px}.vi dd{margin:0;font-weight:600}
+.vi-st{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.vi-st span{background:var(--f);color:var(--t);border-radius:8px;padding:4px 10px;font-size:15px}
+.sh-st{margin:4px 0 12px}.sh-st b{display:inline-block;background:var(--soft);border-radius:999px;padding:3px 11px;font-size:13px;margin-right:6px}.sh-st b.on{background:#e2f3ea;color:var(--ok)}
+.sh-t{width:100%;border-collapse:collapse;font-size:14px;margin-bottom:16px}.sh-t th,.sh-t td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:center}.sh-t td:first-child{text-align:left}.sh-t th{font-size:13px}.sh-t .no{color:var(--red);font-weight:700}
+.sh-row{display:flex;gap:8px}.sh-row input{flex:1;min-width:0;background:var(--soft)}#sh .note.bad{color:var(--red);font-weight:600}#sh a{color:#1e5b8c;font-weight:600}
+@media (max-width:720px){.ro #v-seg{grid-template-columns:repeat(2,1fr)}}
 .rt-w{overflow-x:auto}.rt{border-collapse:collapse;width:100%;min-width:860px;table-layout:fixed}
 .rt thead th{text-align:left;font-size:15px;padding:8px;border-bottom:2px solid var(--ink);white-space:nowrap}.rt thead th small{font-weight:500;color:var(--mute)}
 .rt th:first-child{width:84px;text-align:left;position:sticky;left:0;background:#fff;z-index:1}
@@ -261,17 +268,17 @@ dialog::backdrop{background:rgb(17 17 17/.42)}
 <div id="lock" class="lock" hidden>
   <form id="lk-form" autocomplete="off">
     <div class="brand"><b>ELMU 작곡입시</b><small>2027 겨울 캠프</small></div>
-    <h1>캠프 시간표</h1>
+    <h1 id="lk-t">캠프 시간표</h1>
     <p id="lk-msg">학생 이름이 들어 있어서 비밀번호로 잠가 뒀어요.</p>
     <label for="lk-pw">비밀번호</label>
     <input id="lk-pw" type="password" autocomplete="current-password" minlength="4" maxlength="60" required>
     <div id="lk-pw2-w" hidden><label for="lk-pw2">한 번 더</label><input id="lk-pw2" type="password" autocomplete="new-password" maxlength="60"></div>
-    <label for="lk-name">이름 <span class="mute" style="font-weight:500">· 누가 고쳤는지 남아요</span></label>
-    <input id="lk-name" type="text" maxlength="20" placeholder="예: 창민">
+    <div id="lk-name-w"><label for="lk-name">이름 <span class="mute" style="font-weight:500">· 누가 고쳤는지 남아요</span></label>
+    <input id="lk-name" type="text" maxlength="20" placeholder="예: 창민"></div>
     <label class="chk"><input id="lk-keep" type="checkbox" checked> 이 기기에서 기억하기</label>
     <button class="pri" id="lk-go" type="submit">들어가기</button>
     <div class="err" id="lk-err" role="alert"></div>
-    <p style="margin-top:18px;font-size:13px"><a class="home" href="./">← 준비 사이트로</a></p>
+    <p id="lk-home" style="margin-top:18px;font-size:13px"><a class="home" href="./">← 준비 사이트로</a></p>
   </form>
 </div>
 
@@ -288,6 +295,7 @@ dialog::backdrop{background:rgb(17 17 17/.42)}
       <button type="button" id="b-auto">피아노 자동 채우기</button>
       <button type="button" id="b-imp">다른 수업 불러오기</button>
       <button type="button" id="b-set">학생·설정</button>
+      <button type="button" id="b-share">선생님 공유</button>
     </div>
     <div class="state" id="state"><i></i><span>불러오는 중</span></div>
     <a class="home" href="./">준비 사이트 ↗</a>
@@ -340,6 +348,25 @@ dialog::backdrop{background:rgb(17 17 17/.42)}
   </form>
 </dialog>
 
+<dialog id="vi" aria-labelledby="vi-h">
+  <div class="dh"><h2 id="vi-h"></h2><button type="button" class="x" data-close>닫기</button></div>
+  <div class="db" id="vi-b" style="padding-bottom:20px"></div>
+</dialog>
+
+<dialog id="sh" aria-labelledby="sh-h">
+  <form id="sh-form" autocomplete="off">
+    <div class="dh"><h2 id="sh-h">선생님 공유</h2><button type="button" class="x" data-close>닫기</button></div>
+    <div class="db">
+      <p class="sh-st" id="sh-st"></p>
+      <table class="sh-t"><tr><th></th><th>관리자</th><th>선생님용</th></tr><tr><td>시간표 보기 · 이미지 저장</td><td>됨</td><td>됨</td></tr><tr><td>수업 넣기 · 고치기 · 지우기</td><td>됨</td><td class="no">안 됨</td></tr><tr><td>학생 · 설정 · 메모</td><td>됨</td><td class="no">안 보임</td></tr></table>
+      <div class="fl"><label for="sh-url">1. 선생님용 주소</label><div class="sh-row"><input id="sh-url" readonly><button type="button" id="sh-copy">복사</button></div><div class="note" style="margin-top:6px"><a href="teacher.html" target="_blank" rel="noopener">선생님 화면 미리 보기 ↗</a></div></div>
+      <div class="fl"><div class="lb">2. 선생님용 비밀번호 <small>관리자 비밀번호와 다르게</small></div><div class="row2"><input id="sh-pw" type="password" maxlength="60" placeholder="4글자 이상" aria-label="선생님용 비밀번호" autocomplete="new-password"><input id="sh-pw2" type="password" maxlength="60" placeholder="한 번 더" aria-label="선생님용 비밀번호 한 번 더" autocomplete="new-password"></div></div>
+      <div class="note" id="sh-msg" role="status"></div>
+    </div>
+    <div class="df"><button type="submit" class="pri" id="sh-go">비밀번호 정하기</button><button type="button" class="danger" id="sh-off" hidden>공유 끄기</button><span class="sp"></span><button type="button" data-close>닫기</button></div>
+  </form>
+</dialog>
+
 <dialog id="se" aria-labelledby="se-h">
   <div class="dh"><h2 id="se-h">학생·설정</h2><button type="button" class="x" data-close>닫기</button></div>
   <div class="tabs2" id="se-tabs"><button type="button" data-t="st" aria-pressed="true">학생</button><button type="button" data-t="tr">선생님·강의실</button><button type="button" data-t="sb">과목</button><button type="button" data-t="pw">비밀번호·기타</button></div>
@@ -386,6 +413,6 @@ dialog::backdrop{background:rgb(17 17 17/.42)}
 <div class="toast" id="toast" hidden role="status"><span id="toast-t"></span><button type="button" id="toast-u">되돌리기</button></div>
 <script src="lib/jszip.min.js"></script>
 <script src="ttread.js?v=20261216a"></script>
-<script src="board.js?v=20261225c"></script>
+<script src="board.js?v=20261225d"></script>
 </body>
 </html>
