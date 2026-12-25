@@ -225,7 +225,7 @@
     }
     if (!pendEmpty() && ok) { clearTimeout(flushT); flushT = setTimeout(flush, 300); }
   }
-  const BUILD = '20261225b';
+  const BUILD = '20261225c';
   let buildAt = 0;
   async function checkBuild() {
     if (Date.now() - buildAt < 60000) return;
@@ -370,13 +370,13 @@
   }
   function mkRoom(r, L) {
     const n = Math.max(0, ...L.map(l => (l.st || []).length));
-    return { r, L, k: !L.length ? 'e' : n > 2 ? 'w' : 's', tc: [...new Set(L.map(l => l.tc).filter(Boolean))] };
+    return { r, L, k: !L.length ? 'e' : n > 2 ? 'w' : n === 2 ? 'm' : 's', tc: [...new Set(L.map(l => l.tc).filter(Boolean))] };
   }
-  const AL_W = { w: [212, 3], s: [60, 1], e: [25, .3] };
+  const AL_W = { w: [212, 3], m: [96, 1.3], s: [60, 1], e: [25, .3] };
   const alDate = () => { const x = campDates(V.camp, V.day)[+V.wk - 1]; return `${x.getFullYear()}년 ${x.getMonth() + 1}월 ${x.getDate()}일 (${DAYS[V.day]})`; };
   const alSub = l => [l.tc, l.ot ? (l.lv || short(l.sub)) : short(l.sub) + (l.lv ? ' ' + l.lv : '')].filter(Boolean).join('/');
   function renderAll() {
-    const D = alData(), PH = window.innerWidth < 1320 ? 94 : 84, H = (D.t1 - D.t0) / 60 * PH, y = m => (m - D.t0) / 60 * PH;
+    const D = alData(), PH = 94, H = (D.t1 - D.t0) / 60 * PH, y = m => (m - D.t0) / 60 * PH;
     const need = D.floors.reduce((a, [, rs]) => a + 46 + rs.reduce((b, r) => b + AL_W[r.k][0], 0), 0), box = window.innerWidth - Math.max(28, window.innerWidth * .06);
     const hide = V.hideFree == null ? need > box : !!V.hideFree;
     const fl = D.floors.map(([f, rs]) => [f, hide ? rs.filter(r => r.L.length) : rs]).filter(x => x[1].length);
@@ -394,7 +394,7 @@
           const nm = (l.st || []).join(', '), tip = `${title(l)} · ${fmt(l.s)}–${fmt(l.e)}${l.tc ? ' · ' + l.tc : ''}${nm ? ' · ' + nm : ''}`;
           const body = one ? `<b>${esc(nm || title(l))}</b><small>${esc(alSub(l)).replace('/', '/<wbr>')}</small><em>${fmt(l.s)}<u>–${fmt(l.e)}</u></em>`
             : `<span class="hd"><b>${esc(title(l).replace('그룹 청음', '청음').replace(/^특강 /, '특강 · '))}</b><i>${l.st.length}명</i><em>${fmt(l.s)}–${fmt(l.e)}</em></span><span class="nm">${l.tc ? `<strong>${esc(l.tc)} 선생님</strong> ` : ''}${l.st.map(x => `<span>${esc(x)}</span>`).join(' ')}</span>`;
-          return `<button type="button" class="al-b${one ? '' : ' g'}${CL.bad.has(l.id) ? ' bad' : ''}${ht < 50 ? ' sm' : ''}" data-rt="${esc(l.id)}" title="${esc(tip)}" style="top:${y(l.s) + 1.5}px;height:${ht}px;left:calc(${k} * 100% / ${n} + 2px);width:calc(100% / ${n} - 4px);--a:${a};--f:${b};--t:${t}">${body}</button>`;
+          return `<button type="button" class="al-b${one ? '' : ' g'}${!one && ht < 80 && l.st.length > 6 ? ' tt' : ''}${CL.bad.has(l.id) ? ' bad' : ''}${ht < 50 ? ' sm' : ''}" data-rt="${esc(l.id)}" title="${esc(tip)}" style="top:${y(l.s) + 1.5}px;height:${ht}px;left:calc(${k} * 100% / ${n} + 2px);width:calc(100% / ${n} - 4px);--a:${a};--f:${b};--t:${t}">${body}</button>`;
         }).join('')}</div>`;
       }));
     });
@@ -419,7 +419,7 @@ ${D.L.length ? `<div class="al-sc"><div class="al-g" style="grid-template-column
     openEd(null, { d: [V.day], s: Math.min(m, T1 - 60), rm: c.dataset.alr });
   });
   function drawAll() {
-    const D = alData(), CW = { w: 470, s: 132, e: 58 }, TW = 78, PH = 150, P = 40, y0 = 270;
+    const D = alData(), CW = { w: 470, m: 150, s: 132, e: 58 }, TW = 78, PH = 150, P = 40, y0 = 270;
     const wd = D.floors.reduce((a, [, rs]) => a + TW + rs.reduce((b, r) => b + CW[r.k], 0), 0), H = (D.t1 - D.t0) / 60 * PH, y = m => y0 + (m - D.t0) / 60 * PH;
     const cv = document.createElement('canvas'), g = cv.getContext('2d'); cv.width = wd + P * 2; cv.height = y0 + H + 70;
     const tx = (t, x, yy, f, c, al = 'left') => { g.font = f + ' ' + FONT; g.fillStyle = c; g.textAlign = al; g.fillText(t, x, yy); g.textAlign = 'left'; };
