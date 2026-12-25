@@ -235,7 +235,7 @@
     }
     if (!pendEmpty() && ok) { clearTimeout(flushT); flushT = setTimeout(flush, 300); }
   }
-  const BUILD = '20261225e';
+  const BUILD = '20261225f';
   let buildAt = 0;
   async function checkBuild() {
     if (Date.now() - buildAt < 60000) return;
@@ -366,7 +366,7 @@
         g.fillStyle = '#111'; g.font = `800 28px ${FONT}`; g.fillText(r, P, y + 48);
         cols.forEach((c, i) => W.filter(l => l.rm === r && l.s === c[0] && l.e === c[1]).slice(0, 1).forEach(l => {
           const k = col(l.sub), [a, b] = rtTxt(l), x = P + rw + i * cw + 3; g.fillStyle = k[1]; rr(g, x, y + 5, cw - 6, rh - 10, 10); g.fill();
-          g.fillStyle = k[2]; g.font = `700 25px ${FONT}`; g.fillText(fit(g, a, cw - 26), x + 12, y + 37); g.font = `500 20px ${FONT}`; g.fillText(fit(g, b, cw - 26), x + 12, y + 62);
+          putText(g, [{ t: a.split(' '), j: ' ', f: 700, z: 25, c: k[2] }, { t: [b], j: '', f: 500, z: 20, c: k[2] }], x + 12, y + 8, cw - 26, rh - 14);
         }));
         y += rh;
       });
@@ -456,9 +456,7 @@ ${D.L.length ? `<div class="al-sc"><div class="al-g" style="grid-template-column
           g.save(); rr(g, bx, by, bw, bh, 8); g.clip();
           const tm = `${fmt(l.s)}–${fmt(l.e)}`;
           if (one) {
-            let ly = by + 34; const put1 = (s, f, c, dy) => { g.font = `${f} ${FONT}`; tx(fit(g, s, bw - 18), bx + 11, ly, f, c); ly += dy; };
-            ((l.st || []).length ? l.st : [title(l)]).forEach(s => put1(s, '800 25px', '#111', 28));
-            g.font = `600 19px ${FONT}`; (g.measureText(alSub(l)).width > bw - 18 ? alSub(l).split('/') : [alSub(l)]).forEach(s => { if (ly < by + bh - 30) put1(s, '600 19px', t, 23); }); tx(fit((g.font = `500 17px ${FONT}`, g), tm, bw - 16), bx + 11, by + bh - 12, '500 17px', '#5C6B78');
+            putText(g, [{ t: (l.st || []).length ? l.st : title(l).split(' '), j: ' ', f: 800, z: 25, c: '#111' }, { t: alSub(l).split('/'), j: '/', f: 600, z: 19, c: t }, { t: [tm], j: '', f: 500, z: 17, c: '#5C6B78' }], bx + 11, by + 8, bw - 18, bh - 12);
           } else {
             const tt = title(l).replace('그룹 청음', '청음').replace(/^특강 /, '특강 · '); tx(tt, bx + 12, by + 33, '800 25px', '#111'); const w1 = g.measureText(tt).width;
             tx(`${l.st.length}명`, bx + 20 + w1, by + 33, '700 20px', t); tx(tm, bx + bw - 12, by + (w1 > bw - 210 ? 60 : 33), '600 18px', '#5C6B78', 'right');
@@ -1181,13 +1179,29 @@ ${W.subjects.map((x, i) => `<div class="subj"><input data-si="${i}" data-f="n" v
   const FONT = '"Pretendard Variable", Pretendard, "Noto Sans KR", sans-serif';
   function rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
   function fit(g, t, w) { if (g.measureText(t).width <= w) return t; while (t.length > 1 && g.measureText(t + '…').width > w) t = t.slice(0, -1); return t + '…'; }
+  // lines: [{ t: ['나눠도 되는', '조각들'], j: ' ', f: 800, z: 29, c }] · 칸보다 크면 줄을 나누고, 그래도 크면 글자를 줄여요. 글자를 자르지 않아요.
+  function putText(g, lines, x, y, w, h) {
+    let out;
+    for (let k = 1; k >= .4; k -= .04) {
+      out = []; let hh = 0, ok = true;
+      for (const l of lines) {
+        g.font = `${l.f} ${l.z * k}px ${FONT}`; let row = '';
+        const push = () => { if (g.measureText(row).width > w) ok = false; out.push([row, g.font, l.c, l.z * k]); hh += l.z * k * 1.3; };
+        l.t.filter(Boolean).forEach(p => { const n = row ? row + l.j + p : p; if (row && g.measureText(n).width > w) { push(); row = p; } else row = n; });
+        if (row) push();
+      }
+      if (ok && hh <= h) break;
+    }
+    let ty = y; out.forEach(([t, f, c, z]) => { g.font = f; g.fillStyle = c; g.fillText(t, x, ty + z * 1.02); ty += z * 1.3; });
+  }
   function drawWeek(kind, name) {
-    const Wd = 1600, PX = 60, AX = 110, HHc = 100, top0 = 330, H = 13 * HHc;
+    const c = CAMPS[V.camp], L = S.lessons.filter(l => inCamp(l) && match(l, kind, name)), N = dayN(L);
+    const h0 = Math.min(9, ...L.map(l => Math.floor(l.s / 60))), h1 = Math.max(16, ...L.map(l => Math.ceil(l.e / 60))); // 수업이 없는 저녁은 빼요
+    const PX = 60, AX = 110, cw = 274, Wd = PX * 2 + AX + cw * N, HHc = 132, top0 = 330, H = (h1 - h0) * HHc;
     const cv = document.createElement('canvas'); cv.width = Wd; cv.height = top0 + H + 120;
     const g = cv.getContext('2d');
     g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
     g.fillStyle = '#111'; g.fillRect(0, 0, Wd, 14);
-    const c = CAMPS[V.camp], L = S.lessons.filter(l => inCamp(l) && match(l, kind, name));
     g.textBaseline = 'alphabetic';
     g.font = `800 66px ${FONT}`; g.fillText(`${name}${kind === 'tc' ? ' 선생님' : ''} 시간표`, PX, 118);
     g.fillStyle = '#666'; g.font = `500 30px ${FONT}`; g.fillText(`${c.name} · ${wkLabel(V.camp, +V.wk)} · ELMU 작곡입시`, PX, 172);
@@ -1196,39 +1210,26 @@ ${W.subjects.map((x, i) => `<div class="subj"><input data-si="${i}" data-f="n" v
     Object.entries(cnt).forEach(([k, n]) => { g.fillStyle = col(k)[0]; rr(g, x, 210, 22, 22, 5); g.fill(); g.fillStyle = '#111'; const t = `${short(k)} ${n}`; g.fillText(t, x + 32, 231); x += 32 + g.measureText(t).width + 30; });
     const min = L.reduce((a, l) => a + l.e - l.s, 0);
     g.fillStyle = '#444'; g.font = `600 28px ${FONT}`; g.fillText(`한 주 ${L.length}건 · ${durTxt(min)}`, x + 6, 231);
-    const N = dayN(L), cw = (Wd - PX * 2 - AX) / N, gx = PX + AX;
+    const gx = PX + AX;
     DAYS.slice(0, N).forEach((d, i) => { g.fillStyle = '#111'; g.font = `800 36px ${FONT}`; g.fillText(d, gx + i * cw + 14, 282); g.fillStyle = '#666'; g.font = `500 22px ${FONT}`; g.fillText(datesTxt(V.camp, i), gx + i * cw + 14, 314); });
     g.fillStyle = '#111'; g.fillRect(PX, top0 - 4, Wd - PX * 2, 4);
     g.strokeStyle = '#e6e6e3'; g.lineWidth = 2;
-    for (let h = 0; h <= 13; h++) { g.beginPath(); g.moveTo(gx, top0 + h * HHc); g.lineTo(gx + N * cw, top0 + h * HHc); g.stroke(); g.fillStyle = '#666'; g.font = `500 24px ${FONT}`; g.textAlign = 'right'; if (h < 13) g.fillText(axLabel(9 + h), gx - 14, top0 + h * HHc + (h ? 9 : 26)); g.textAlign = 'left'; }
+    for (let h = 0; h <= h1 - h0; h++) { g.beginPath(); g.moveTo(gx, top0 + h * HHc); g.lineTo(gx + N * cw, top0 + h * HHc); g.stroke(); g.fillStyle = '#666'; g.font = `500 24px ${FONT}`; g.textAlign = 'right'; if (h < h1 - h0) g.fillText(axLabel(h0 + h), gx - 14, top0 + h * HHc + (h ? 9 : 26)); g.textAlign = 'left'; }
     for (let i = 0; i <= N; i++) { g.beginPath(); g.moveTo(gx + i * cw, top0); g.lineTo(gx + i * cw, top0 + H); g.stroke(); }
     for (let d = 0; d < N; d++) {
       const day = L.filter(l => +l.d === d), ln = lanes(day);
       day.forEach(l => {
         const { k, n } = ln.get(l.id), [a, f, t] = col(l.sub), one = (l.st || []).length === 1;
         const bx = gx + d * cw + 4 + k * (cw - 8) / n, bw = (cw - 8) / n - 4;
-        const by = top0 + (Math.max(l.s, T0) - T0) / 60 * HHc + 3, bh = Math.max(30, (Math.min(l.e, T1) - Math.max(l.s, T0)) / 60 * HHc - 6);
+        const by = top0 + (l.s - h0 * 60) / 60 * HHc + 3, bh = Math.max(30, (l.e - l.s) / 60 * HHc - 6);
         g.fillStyle = f; rr(g, bx, by, bw, bh, 12); g.fill();
         g.fillStyle = a; g.save(); rr(g, bx, by, bw, bh, 12); g.clip(); g.fillRect(bx, by, 8, bh); g.restore();
         if (CL.bad.has(l.id)) { g.strokeStyle = '#e4002b'; g.lineWidth = 4; rr(g, bx + 2, by + 2, bw - 4, bh - 4, 10); g.stroke(); g.strokeStyle = '#e6e6e3'; g.lineWidth = 2; }
         g.save(); rr(g, bx, by, bw, bh, 12); g.clip();
-        g.fillStyle = t; const tw = bw - 30;
-        let tt, sub;
-        if (kind === 'st') { tt = titleSt(l); sub = [roomL(l.rm), l.tc].filter(Boolean).join(' · '); }
-        else { tt = one ? l.st[0] : title(l); sub = [kind === 'tc' ? roomL(l.rm) : l.tc, one ? (l.ot ? (l.lv || short(l.sub)) : short(l.sub)) : (l.st || []).length ? `학생 ${l.st.length}명` : ''].filter(Boolean).join(' · '); }
-        const tm = `${fmt(l.s)}–${fmt(l.e)}`;
-        g.font = `800 29px ${FONT}`; let ty = 0;
-        if (bh >= 160 && tt.includes(' ') && g.measureText(tt).width > tw) { // 긴 이름은 두 줄로
-          const ws = tt.split(' '); let a1 = ws.shift(); while (ws.length > 1 && g.measureText(a1 + ' ' + ws[0]).width <= tw) a1 += ' ' + ws.shift();
-          g.fillText(fit(g, a1, tw), bx + 20, by + 38); g.fillText(fit(g, ws.join(' '), tw), bx + 20, by + 74); ty = 36;
-        } else g.fillText(fit(g, tt, tw), bx + 20, by + 38);
-        if (bh >= 120) {
-          if (sub) { g.font = `500 24px ${FONT}`; g.fillText(fit(g, sub, tw), bx + 20, by + 74 + ty); }
-          g.font = `600 24px ${FONT}`; g.fillText(fit(g, tm, tw), bx + 20, by + (sub ? 106 : 74) + ty);
-        } else if (bh >= 66) {
-          g.font = `600 24px ${FONT}`; const tw0 = g.measureText(tm).width; g.fillText(tm, bx + 20, by + 74);
-          if (sub && tw - tw0 > 60) { g.font = `500 24px ${FONT}`; g.fillText(fit(g, ' · ' + sub, tw - tw0), bx + 20 + tw0, by + 74); }
-        }
+        const cnt1 = (l.st || []).length, what = l.ot ? (l.lv || short(l.sub)) : title(l), tm = `${fmt(l.s)}–${fmt(l.e)}`;
+        // 학생: 수업 이름 / 시간 · 호실   선생님: 수업(학생) / 시간 · 호실   강의실: 수업(학생) / 시간 · 선생님
+        const t1 = kind === 'st' ? titleSt(l.ot ? { ...l, sub: what, lv: '' } : l).split(' ') : one ? [l.st[0], l.ot ? what : short(l.sub)] : [...what.replace('그룹 청음', '청음').split(' '), cnt1 ? cnt1 + '명' : ''];
+        putText(g, [{ t: t1, j: ' ', f: 800, z: 29, c: t }, { t: [tm, kind === 'rm' ? l.tc : l.rm], j: ' · ', f: 700, z: 25, c: t }], bx + 20, by + 10, bw - 30, bh - 14);
         g.restore();
       });
     }
