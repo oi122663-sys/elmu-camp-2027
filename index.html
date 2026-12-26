@@ -42,7 +42,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);ba
 </style>
 <nav class="nav" aria-label="사이트 메뉴"><div class="wrap">
 <span class="brand">엘뮤 · 2027 겨울 작곡 캠프</span>
-<div class="links"><a href="#calendar">캘린더</a><a href="#timetable">캠프 시간표</a><a href="#materials">특강 자료</a><a href="#teachers">선생님 배정</a><a href="#rooms">강의실 배정</a></div>
+<div class="links"><a href="#calendar">캘린더</a><a href="#timetable">캠프 시간표</a><a href="#attendance">출석표</a><a href="#materials">특강 자료</a><a href="#teachers">선생님 배정</a><a href="#rooms">강의실 배정</a></div>
 </div></nav>
 
 <style>
@@ -183,7 +183,11 @@ button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);ba
 </div></dialog>
 <section id="timetable" class="band brd-band"><div class="wrap">
 <div class="shead"><div><h2>캠프 시간표</h2><p><b>전체 시간표</b>에서 어느 방에서 몇 시에 누가 무슨 수업을 하는지 하루를 한 장으로 봐요. 학생별, 선생님별, 강의실별로도 볼 수 있고 이미지로 저장할 수 있어요. 학생 이름이 들어가서 비밀번호로 잠가 뒀어요.</p></div><a class="brd-full" href="board.html" target="_blank" rel="noopener">크게 보기 ↗</a></div>
-<div class="brd-frame"><iframe id="brd-if" src="board.html?embed=1&amp;v=20261225f" title="캠프 시간표" loading="lazy"></iframe></div>
+<div class="brd-frame"><iframe id="brd-if" src="board.html?embed=1&amp;v=20261226a" title="캠프 시간표" loading="lazy"></iframe></div>
+</div></section>
+<section id="attendance" class="band brd-band"><div class="wrap">
+<div class="shead"><div><h2>출석표</h2><p>학생마다 출석, 지각, 결석을 눌러요. 선생님용 비밀번호로도 적을 수 있고, 시간표는 바뀌지 않아요.</p></div><a class="brd-full" href="attend.html" target="_blank" rel="noopener">크게 열기 ↗</a></div>
+<div class="brd-frame"><iframe src="attend.html?embed=1&amp;v=20261226a" title="출석표" loading="lazy"></iframe></div>
 </div></section>
 <style>
 .brd-band .wrap{max-width:1480px}
@@ -248,6 +252,6 @@ button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);ba
 <footer class="band" style="border-top:1px solid var(--line);padding-block:24px;font-size:14px"><div class="wrap sub">엘뮤 뮤직 아카데미 · 2027 겨울 작곡 캠프</div></footer>
 
 <script src="cal.js?v=20261225a"></script>
-<script src="desk.js?v=20261225c"></script>
+<script src="desk.js?v=20261226a"></script>
 </body>
 </html>

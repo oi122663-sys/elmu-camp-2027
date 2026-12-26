@@ -22,6 +22,7 @@ function doGet(e) {
     if (a === 'mine') return out_(p, mine_(p.name));
     if (a === 'cal') return out_(p, { ok: true, events: calList_(), at: Utilities.formatDate(new Date(), TZ, 'HH:mm') });
     if (a === 'tbRead') return out_(p, tbRead_(p.key, p.rev));
+    if (a === 'atRead') return out_(p, atRead_(p.key, p.rev));
     if (a !== 'read') {
       const lock = LockService.getScriptLock();
       lock.waitLock(10000);
@@ -68,6 +69,10 @@ function doPost(e) {
     } else if (p.action === 'tbPass') {
       if (tbCheck_(p.key)) throw new Error('비밀번호가 맞지 않아요');
       tbSetPass_(p.newKey, true);
+    } else if (p.action === 'atSave') {
+      atSave_(p.key, JSON.parse(String(p.ops || '[]')), clip_(p.name, 30));
+    } else if (p.action === 'atInfo') {
+      atInfo_(p.key, JSON.parse(String(p.data || '[]')));
     } else if (p.action === 'tbSetView') {
       tbSetView_(p.key, p.newKey);
     } else if (p.action === 'calDelete') {
@@ -365,4 +370,69 @@ function tbSave_(key, ops, name) {
     cs.getRange(4, 1, 1, 4).setFontWeight('bold');
   }
   tbProps_().setProperty('TB_REV', String(tbRev_() + 1));
+}
+
+// ----- 출석표 (관리자와 선생님 모두 누를 수 있어요 · 시간표는 바꾸지 못해요) -----
+const AT = ['날짜', '학생', '출석', '적은 사람', '적은 시각'];
+const AT_V = { O: '출석', L: '지각', X: '결석', N: '예정된 불참' };
+const AT_I = ['학생', '학년', '참고사항', '피아노 타임'];
+function atSheet_(name, head) {
+  let sh = sheet_(name);
+  if (!sh) {
+    sh = SpreadsheetApp.getActiveSpreadsheet().insertSheet(name);
+    sh.getRange(1, 1, 1, head.length).setValues([head]).setFontWeight('bold').setBackground('#1e5b8c').setFontColor('#ffffff');
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+function atRows_(name, n) {
+  const sh = sheet_(name);
+  return sh && sh.getLastRow() > 1 ? sh.getRange(2, 1, sh.getLastRow() - 1, n).getDisplayValues() : [];
+}
+function atRev_() { return tbRev_() + '.' + (tbProps_().getProperty('AT_REV') || 0); }
+function atBump_() { const p = tbProps_(); p.setProperty('AT_REV', String(Number(p.getProperty('AT_REV') || 0) + 1)); }
+function atRead_(key, rev) {
+  const role = tbRole_(key);
+  if (!role) return { ok: false, need: tbProps_().getProperty('TB_PASS') ? 'key' : 'set' };
+  const r = atRev_();
+  if (rev && String(rev) === r) return { ok: true, same: true, rev: r, role: role };
+  const info = {}, code = {}, marks = [];
+  Object.keys(AT_V).forEach(function (k) { code[AT_V[k]] = k; });
+  atRows_('출석 명단', AT_I.length).forEach(function (x) { if (x[0]) info[x[0]] = x; });
+  atRows_('출석', AT.length).forEach(function (x) { if (x[0] && x[1] && code[x[2]]) marks.push([x[0], x[1], code[x[2]], x[3], x[4]]); });
+  const cfg = tbCfg_() || {};
+  const students = (cfg.students || []).map(function (s) {
+    const i = info[s.n] || [], g = String(s.m || '').match(/^(초|중|고)\s?[1-6]$/);
+    return { n: s.n, t: s.t || '', g: i[1] || (g ? s.m : ''), r: i[2] || '', p: i[3] || '' };
+  });
+  return { ok: true, rev: r, role: role, students: students, marks: marks, at: Utilities.formatDate(new Date(), TZ, 'HH:mm') };
+}
+function atSave_(key, ops, name) {
+  if (!tbRole_(key)) throw new Error('비밀번호가 맞지 않아요');
+  const names = {}, now = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm');
+  ((tbCfg_() || {}).students || []).forEach(function (s) { names[s.n] = 1; });
+  const sh = atSheet_('출석', AT), idx = {}, fresh = [];
+  atRows_('출석', 2).forEach(function (x, i) { idx[x[0] + '|' + x[1]] = i + 2; });
+  (Array.isArray(ops) ? ops : []).slice(0, 1200).forEach(function (o) {
+    const d = String(o.d || ''), n = clip_(o.n, 40), v = String(o.v || '');
+    if (!/^2027-(01|02)-\d\d$/.test(d) || !names[n] || (v && !AT_V[v])) return;
+    const row = [d, n, v ? AT_V[v] : '', safe_(clip_(name, 30)), now], k = d + '|' + n;
+    if (idx[k] > 0) sh.getRange(idx[k], 1, 1, AT.length).setNumberFormat('@').setValues([row]);
+    else if (idx[k] < 0) fresh[-idx[k] - 1] = row;
+    else if (v) { fresh.push(row); idx[k] = -fresh.length; }
+  });
+  if (fresh.length) sh.getRange(sh.getLastRow() + 1, 1, fresh.length, AT.length).setNumberFormat('@').setValues(fresh);
+  atBump_();
+}
+function atInfo_(key, rows) {
+  if (tbCheck_(key)) throw new Error('비밀번호가 맞지 않아요');
+  const sh = atSheet_('출석 명단', AT_I), idx = {}, fresh = [];
+  atRows_('출석 명단', 1).forEach(function (x, i) { idx[x[0]] = i + 2; });
+  (Array.isArray(rows) ? rows : []).slice(0, 200).forEach(function (o) {
+    const row = [clip_(o.n, 40), clip_(o.g, 10), clip_(o.r, 60), clip_(o.p, 10)].map(safe_);
+    if (!row[0]) return;
+    if (idx[row[0]]) sh.getRange(idx[row[0]], 1, 1, AT_I.length).setNumberFormat('@').setValues([row]); else fresh.push(row);
+  });
+  if (fresh.length) sh.getRange(sh.getLastRow() + 1, 1, fresh.length, AT_I.length).setNumberFormat('@').setValues(fresh);
+  atBump_();
 }

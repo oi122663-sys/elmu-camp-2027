@@ -19,7 +19,7 @@
   };
   const DAYS = ['월', '화', '수', '목', '금', '토'];
   const dayN = L => L.some(l => +l.d === 5) ? 6 : 5; // 토요일 칸은 토요일 수업이 있을 때만
-  const LV = ['초급', '중급', '고급', '입시'];
+  const LV = ['시작', '초급', '중급', '고급1', '고급2', '서울대'];
   const TG = ['예비고3·N수생', '초등~고2'];
   const T0 = 540, T1 = 1320, SPAN = T1 - T0;
   const HEX = { blue: ['#378add', '#e3eefc', '#0c447c'], pink: ['#d4537e', '#fce6ee', '#82193f'], teal: ['#1d9e75', '#dff4ec', '#085041'], amber: ['#ba7517', '#fbefd9', '#633806'], purple: ['#7f77dd', '#eceafd', '#3c3489'], green: ['#639922', '#e8f3db', '#27500a'], coral: ['#d85a30', '#fbe9e2', '#712b13'], gray: ['#888780', '#efefec', '#3d3d3a'] };
@@ -235,7 +235,7 @@
     }
     if (!pendEmpty() && ok) { clearTimeout(flushT); flushT = setTimeout(flush, 300); }
   }
-  const BUILD = '20261225f';
+  const BUILD = '20261226a';
   let buildAt = 0;
   async function checkBuild() {
     if (Date.now() - buildAt < 60000) return;
@@ -1008,7 +1008,7 @@ ${W.paste ? `<div class="fl"><textarea id="se-paste" placeholder="한 줄에 한
 <p class="note">피아노 자동 채우기는 5층 방을 먼저 골라 둬요. 학생에게 보내는 사진과 문자에는 ‘3층 A방’, ‘501호’처럼 적혀요.</p>
 <div class="fl"><label for="se-sl">피아노 타임 <span class="mute" style="font-weight:500">· 한 줄에 하나, 예: 9:30-10:30 / 2:00-3:00 (1~8시는 오후로 읽어요)</span></label><textarea id="se-sl" style="min-height:130px">${esc(W.slots)}</textarea></div>`;
     } else if (seTab === 'sb') {
-      h = `<p class="note" style="margin-top:0">과목 이름과 색이에요. 이름에 ‘청음’이 들어가면 초급·중급·고급·입시 반을, ‘서울대’가 들어가면 예비고3·N수생·초등~고2 반을 고를 수 있어요.</p>
+      h = `<p class="note" style="margin-top:0">과목 이름과 색이에요. 이름에 ‘청음’이 들어가면 시작·초급·중급·고급1·고급2·서울대 반을, ‘서울대’가 들어가면 예비고3·N수생·초등~고2 반을 고를 수 있어요.</p>
 ${W.subjects.map((x, i) => `<div class="subj"><input data-si="${i}" data-f="n" value="${esc(x.n)}" maxlength="20" aria-label="과목 이름"><select data-si="${i}" data-f="c" aria-label="색">${Object.keys(HEX).map(c => `<option value="${c}"${c === x.c ? ' selected' : ''}>${HEXN[c]}</option>`).join('')}</select><button type="button" data-rmsb="${i}">빼기</button></div>`).join('')}
 <button type="button" id="sb-add">+ 과목 추가</button>`;
     } else {

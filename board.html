@@ -36,6 +36,7 @@ textarea{width:100%;min-height:110px;resize:vertical}
 .state.busy i{background:#d9a400}.state.err i{background:var(--red)}.state.err{color:var(--red)}
 .home{font-size:13px;color:var(--mute);text-decoration:none;white-space:nowrap}.home:hover{color:var(--ink)}
 
+.at-l{font-size:13.5px;font-weight:700;color:#1e5b8c;text-decoration:none;white-space:nowrap}.at-l:hover{text-decoration:underline}
 .bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px max(3vw,14px);border-top:1px solid var(--line)}
 .seg{display:flex;background:var(--soft);border-radius:12px;padding:3px;gap:2px}
 .seg button{border:0;background:none;min-height:38px;padding:0 14px;border-radius:9px;font-weight:600;color:var(--mute)}
@@ -298,6 +299,7 @@ dialog::backdrop{background:rgb(17 17 17/.42)}
       <button type="button" id="b-share">선생님 공유</button>
     </div>
     <div class="state" id="state"><i></i><span>불러오는 중</span></div>
+    <a class="at-l" href="attend.html">출석표 ↗</a>
     <a class="home" href="./">준비 사이트 ↗</a>
   </header>
   <div class="bar wkbar"><div class="seg wks" id="wk-seg" role="group" aria-label="주"></div></div>
@@ -413,6 +415,6 @@ dialog::backdrop{background:rgb(17 17 17/.42)}
 <div class="toast" id="toast" hidden role="status"><span id="toast-t"></span><button type="button" id="toast-u">되돌리기</button></div>
 <script src="lib/jszip.min.js"></script>
 <script src="ttread.js?v=20261216a"></script>
-<script src="board.js?v=20261225f"></script>
+<script src="board.js?v=20261226a"></script>
 </body>
 </html>

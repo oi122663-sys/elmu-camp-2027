@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>출석표 · 엘뮤 2027 겨울 캠프</title>
+<meta name="robots" content="noindex">
+<meta property="og:title" content="엘뮤 2027 겨울 캠프 출석표">
+<meta property="og:description" content="선생님용 비밀번호로 열고, 학생마다 출석을 눌러요.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css">
+<style>
+:root{color-scheme:light;--ink:#16324a;--mute:#5c7386;--line:#d5e2ec;--soft:#edf5fb;--sky:#1e5b8c;--sky2:#e3f1fc;--O:#1b6fb8;--Ob:#e1f0fd;--L:#a35c00;--Lb:#fdf0d8;--X:#c8102e;--Xb:#fde8ea;--N:#6a7c8a;--Nb:#e9eef2}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:#fff;color:var(--ink);font:15px/1.5 "Pretendard Variable",Pretendard,"Noto Sans KR",system-ui,sans-serif;word-break:keep-all;-webkit-font-smoothing:antialiased}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:#fff;border-radius:10px;min-height:42px;padding:0 14px;font-weight:700;white-space:nowrap;touch-action:manipulation}
+button:hover{border-color:#9dbdd6}button:disabled{opacity:.45;cursor:default}
+input{border:1px solid var(--line);border-radius:9px;background:#fff;min-height:44px;padding:6px 12px;font-size:16px;width:100%}
+:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
+[hidden]{display:none!important}
+.pri{background:var(--sky);border-color:var(--sky);color:#fff}
+.lock{min-height:100vh;display:grid;place-items:center;padding:24px 16px;border-top:8px solid var(--sky)}
+.lock form{width:min(100%,380px)}.lock h1{margin:6px 0 4px;font-size:30px;letter-spacing:-.02em}.lock p{margin:0 0 16px;color:var(--mute)}
+.lock label{display:block;font-weight:700;margin:12px 0 5px}.lock label small{font-weight:500;color:var(--mute)}
+.lock .keep{display:flex;gap:8px;align-items:center;font-weight:500}.lock .keep input{width:18px;min-height:18px;height:18px}
+.lock .pri{width:100%;margin-top:14px;min-height:48px}.err{color:var(--X);font-weight:600;min-height:22px;margin-top:8px}
+.brand b{display:block;font-weight:800}.brand small{color:var(--mute);font-size:12px}
+header{border-top:8px solid var(--sky);padding:14px max(3vw,14px) 8px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+header h1{margin:0;font-size:26px;letter-spacing:-.02em}
+.state{margin-left:auto;font-size:13px;color:var(--mute);display:flex;gap:6px;align-items:center}.state i{width:8px;height:8px;border-radius:50%;background:#17724a}.state.busy i{background:#d9a400}.state.err{color:var(--X)}.state.err i{background:var(--X)}
+.lnk{font-size:13.5px;color:var(--sky);font-weight:700;text-decoration:none;border:0;background:none;min-height:36px;padding:0 4px}.lnk:hover{text-decoration:underline}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:6px max(3vw,14px) 10px}
+.seg{display:flex;background:var(--soft);border-radius:12px;padding:3px;gap:2px}.seg button{border:0;background:none;min-height:40px;border-radius:9px;color:var(--mute);padding:0 16px}.seg button[aria-pressed=true]{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgb(20 60 90/.2)}
+.dn{display:flex;align-items:center;gap:6px}.dn b{font-size:20px;letter-spacing:-.02em;min-width:128px;text-align:center;font-variant-numeric:tabular-nums}.dn .ar{width:42px;padding:0;font-size:18px}
+.sum{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto}.sum span{border-radius:999px;padding:4px 12px;font-size:13.5px;font-weight:700}
+.O{color:var(--O);background:var(--Ob)}.L{color:var(--L);background:var(--Lb)}.X{color:var(--X);background:var(--Xb)}.N{color:var(--N);background:var(--Nb)}.E{color:var(--mute);background:var(--soft)}
+main{padding:0 max(3vw,14px) 90px}
+.gr{margin:14px 0 4px;font-size:14px;font-weight:800;color:var(--sky);display:flex;gap:6px;align-items:baseline}.gr small{color:var(--mute);font-weight:600}
+.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,430px),1fr));gap:0 28px}
+.row{display:grid;grid-template-columns:minmax(76px,1fr) auto;gap:10px;align-items:center;border-bottom:1px solid var(--line);padding:7px 0;min-height:60px}
+.row .nm b{font-size:16.5px;font-weight:800}.row .nm small{display:block;font-size:12px;color:var(--mute);line-height:1.3}
+.bt{display:flex;gap:5px}.bt button{min-height:46px;min-width:56px;padding:0 9px;color:var(--mute);font-size:14.5px}
+.bt button[aria-pressed=true]{color:#fff;border-color:transparent}.bt [data-v=O][aria-pressed=true]{background:var(--O)}.bt [data-v=L][aria-pressed=true]{background:#b86a00}.bt [data-v=X][aria-pressed=true]{background:var(--X)}.bt [data-v=N][aria-pressed=true]{background:#6a7c8a}
+.bt [data-v=N]{min-width:44px;font-size:12.5px;padding:0 6px}
+.tw{overflow:auto;max-height:calc(100vh - 12px);border:1px solid #a9c0d1;border-radius:10px}
+table{border-collapse:separate;border-spacing:0;font-size:13.5px;min-width:100%}
+th,td{border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:0;text-align:center;height:36px;white-space:nowrap;background:#fff}
+thead th{position:sticky;top:0;z-index:3;background:var(--sky);color:#fff;font-weight:700;font-size:12.5px;line-height:1.25;height:46px;border-color:#4a7ea8}
+thead th button{all:unset;cursor:pointer;display:block;width:100%;padding:6px 0;min-width:42px}thead th button:hover{background:#174a73}thead th button:focus-visible{outline:2px solid #fff;outline-offset:-3px}
+.c0{position:sticky;left:0;z-index:2;width:30px;min-width:30px;color:var(--mute);font-size:12px}.c1{position:sticky;left:30px;z-index:2;min-width:74px;font-weight:800;border-right:2px solid #a9c0d1}thead .c0,thead .c1{z-index:4;color:#fff}
+.c2{padding:0 8px;color:var(--mute);font-size:12px}.c3{padding:0 6px;color:var(--mute);font-size:12.5px}
+.ws{border-left:2px solid #a9c0d1}
+td.gx{background:var(--sky2)!important;height:26px;text-align:left;font-weight:800;font-size:12.5px;color:var(--sky);padding:0;border-right:0}td.gx span{position:sticky;left:10px}
+td.m{padding:0}td.m button{all:unset;cursor:pointer;display:grid;place-items:center;width:100%;min-width:42px;height:35px;font-weight:800;font-size:15px}td.m button:hover{box-shadow:inset 0 0 0 2px #7fb2dc}td.m button:focus-visible{outline:2px solid var(--sky);outline-offset:-2px}
+td.m button.O{color:var(--O);background:var(--Ob)}td.m button.L{color:var(--L);background:var(--Lb)}td.m button.X{color:var(--X);background:var(--Xb)}td.m button.N{color:var(--N);background:var(--Nb);font-weight:600;font-size:13px}
+thead .c2,thead .c3{color:#fff}
+tfoot td{position:sticky;bottom:0;background:var(--soft)!important;font-weight:700;font-size:12.5px;z-index:2;color:var(--ink);border-top:2px solid #a9c0d1}tfoot .c0,tfoot .c1{z-index:4}
+.lg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mute);margin:10px 0}.lg b{display:inline-grid;place-items:center;width:24px;height:22px;border-radius:5px;margin-right:5px;font-size:13px}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#16324a;color:#fff;border-radius:12px;padding:10px 12px 10px 18px;display:flex;gap:12px;align-items:center;font-weight:600;box-shadow:0 6px 24px rgb(10 40 70/.3);z-index:20;max-width:94vw}.toast button{min-height:34px;background:transparent;color:#9fd1fb;border-color:#4b6b86}
+dialog{border:0;border-radius:16px;padding:20px;width:min(92vw,360px);box-shadow:0 20px 60px rgb(10 40 70/.35);color:var(--ink)}dialog::backdrop{background:rgb(15 40 60/.45)}dialog h2{margin:0 0 4px;font-size:20px}dialog p{margin:0 0 12px;color:var(--mute)}dialog .pri{width:100%;margin-top:12px}
+.emb header{border-top:0}
+@media (max-width:720px){header h1{font-size:22px}.sum{margin-left:0}.bar{gap:8px}.dn{width:100%;justify-content:space-between}.dn b{flex:1}.row{gap:6px}.bt{gap:4px}.bt button{min-width:50px;padding:0 6px}.bt [data-v=N]{min-width:42px}.seg{width:100%}.seg button{flex:1;padding:0 6px}#all{flex:1}}
+</style>
+</head>
+<body>
+<div id="lock" class="lock" hidden>
+  <form id="lk" autocomplete="off">
+    <div class="brand"><b>ELMU 작곡입시</b><small>2027 겨울 캠프</small></div>
+    <h1>출석표</h1>
+    <p>선생님용 비밀번호나 관리자 비밀번호로 열어요.</p>
+    <label for="pw">비밀번호</label><input id="pw" type="password" maxlength="60" autocomplete="current-password">
+    <label for="nm">이름 <small>· 누가 적었는지 남아요</small></label><input id="nm" type="text" maxlength="20" placeholder="예: 홍성희">
+    <label class="keep"><input id="kp" type="checkbox" checked>이 기기에서 기억하기</label>
+    <button class="pri" id="go">들어가기</button>
+    <div class="err" id="er" role="alert"></div>
+  </form>
+</div>
+<div id="app" hidden>
+  <header>
+    <div class="brand"><b>ELMU 작곡입시</b><small>2027 겨울 캠프</small></div><h1>출석표</h1>
+    <a class="lnk" id="tt" href="teacher.html">시간표 보기 ↗</a>
+    <div class="state" id="st"><i></i><span>불러오는 중</span></div>
+    <button type="button" class="lnk" id="me"></button>
+  </header>
+  <div class="bar"><div class="seg" id="sg" role="group" aria-label="보기"><button type="button" data-t="day">하루</button><button type="button" data-t="1">1월 전체</button><button type="button" data-t="2">2월 전체</button></div>
+    <div class="dn" id="dn"><button type="button" class="ar" data-s="-1" aria-label="전날">‹</button><b id="dt"></b><button type="button" class="ar" data-s="1" aria-label="다음 날">›</button><button type="button" id="td">오늘</button></div>
+    <button type="button" id="all">남은 학생 모두 출석</button>
+    <div class="sum" id="su"></div></div>
+  <main id="mn"></main>
+</div>
+<dialog id="nd"><form method="dialog" id="nf"><h2>이름을 적어 주세요</h2><p>누가 출석을 적었는지 남겨요.</p><input id="nn" type="text" maxlength="20" placeholder="예: 홍성희" aria-label="이름"><button class="pri">저장</button></form></dialog>
+<div class="toast" id="to" hidden><span></span><button type="button" hidden>되돌리기</button></div>
+<script src="attend.js?v=20261226a"></script>
+</body>
+</html>

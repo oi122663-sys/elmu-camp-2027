@@ -3,7 +3,7 @@
 (() => {
   'use strict';
   const URL0 = 'https://script.google.com/macros/s/AKfycbwqj7bigiiDZiHZFPHU-y6auf8iA6__tobku2qa16cBLJ2dVegI1LcIrt9qLpU2WPIFTA/exec';
-  const BUILD = '20261225d'; // index.html 의 app.js?v= 와 version.json 도 같이 바꿔요
+  const BUILD = '20261226a'; // index.html 의 app.js?v= 와 version.json 도 같이 바꿔요
   const DEMO = new URLSearchParams(location.search).get('demo'); // 연습 화면: 가짜 이름, 저장 안 됨
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -27,7 +27,7 @@
   };
   const WEEKS = [[1, 1], [1, 2], [1, 3], [1, 4], [2, 1], [2, 2]];
   const DAYS = ['월', '화', '수', '목', '금', '토'];
-  const LV = ['초급', '중급', '고급', '입시'];
+  const LV = ['시작', '초급', '중급', '고급1', '고급2', '서울대'];
   const TG = ['예비고3·N수생', '초등~고2'];
   const HEX = { blue: ['#378add', '#e3eefc', '#0c447c'], pink: ['#d4537e', '#fce6ee', '#82193f'], teal: ['#1d9e75', '#dff4ec', '#085041'], amber: ['#ba7517', '#fbefd9', '#633806'], purple: ['#7f77dd', '#eceafd', '#3c3489'], green: ['#639922', '#e8f3db', '#27500a'], coral: ['#d85a30', '#fbe9e2', '#712b13'], gray: ['#888780', '#efefec', '#3d3d3a'] };
   const TABS = { all: '전체', st: '학생별', tc: '선생님별', rm: '강의실별' };
