@@ -235,7 +235,7 @@
     }
     if (!pendEmpty() && ok) { clearTimeout(flushT); flushT = setTimeout(flush, 300); }
   }
-  const BUILD = '20261226c';
+  const BUILD = '20261226d';
   let buildAt = 0;
   async function checkBuild() {
     if (Date.now() - buildAt < 60000) return;
@@ -1013,7 +1013,7 @@ ${!name ? `<div class="empty-wk">${kind === 'st' ? '[학생·설정]에서 학�
     return [...m.values()].map(({ l, ws }) => { const x = []; for (let k = 1; k <= CAMPS[l.c].weeks; k++) if (!ws.includes(k)) x.push(k); const o = { id: P.id + (i++).toString(36), ...l, g: [P.id, l.c, l.s, l.sub, l.lv, l.rm, l.st.length === 1 ? l.st[0] : '', x.join('')].join('_').replace(/\s/g, '').slice(0, 40) }; if (x.length) o.x = x; return o; });
   }
   function planFile(F) {
-    if (F && F.plan) { F = { ...F, up: growPlan(F.plan) }; if (F.sum && hash(F.up.map(lkey).sort().join('\n')) !== F.sum) throw new Error('sum'); }
+    if (F && F.plan) { F = { ...F, up: growPlan(F.plan) }; if (F.sum && hash(F.up.map(lkey).sort().join('\n') + JSON.stringify([F.students, F.teachers, F.patch, F.drop])) !== F.sum) throw new Error('sum'); }
     if (!F || (F.kind !== 'elmu-tb-full' && F.kind !== 'elmu-tb-part')) throw new Error('kind');
     const full = F.kind === 'elmu-tb-full', cur = S.lessons, good = l => l && l.id && (+l.c === 1 || +l.c === 2) && +l.d >= 0 && +l.d < 6 && +l.s < +l.e && Array.isArray(l.st);
     const src = full ? F.lessons : F.up; if (!Array.isArray(src) || !src.length || !src.every(good)) throw new Error('lessons');
