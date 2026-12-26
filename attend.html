@@ -57,7 +57,7 @@ thead .c2,thead .c3{color:#fff}
 tfoot td{position:sticky;bottom:0;background:var(--soft)!important;font-weight:700;font-size:12.5px;z-index:2;color:var(--ink);border-top:2px solid #a9c0d1}tfoot .c0,tfoot .c1{z-index:4}
 .lg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mute);margin:10px 0}.lg b{display:inline-grid;place-items:center;width:24px;height:22px;border-radius:5px;margin-right:5px;font-size:13px}
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#16324a;color:#fff;border-radius:12px;padding:10px 12px 10px 18px;display:flex;gap:12px;align-items:center;font-weight:600;box-shadow:0 6px 24px rgb(10 40 70/.3);z-index:20;max-width:94vw}.toast button{min-height:34px;background:transparent;color:#9fd1fb;border-color:#4b6b86}
-dialog{border:0;border-radius:16px;padding:20px;width:min(92vw,360px);box-shadow:0 20px 60px rgb(10 40 70/.35);color:var(--ink)}dialog::backdrop{background:rgb(15 40 60/.45)}dialog h2{margin:0 0 4px;font-size:20px}dialog p{margin:0 0 12px;color:var(--mute)}dialog .pri{width:100%;margin-top:12px}
+dialog{border:0;border-radius:16px;padding:20px;width:min(92vw,360px);box-shadow:0 20px 60px rgb(10 40 70/.35);color:var(--ink)}dialog::backdrop{background:rgb(15 40 60/.45)}dialog h2{margin:0 0 4px;font-size:20px}dialog p{margin:0 0 12px;color:var(--mute)}dialog .pri{width:100%;margin-top:12px}#xd{width:min(94vw,640px)}#xt{width:100%;height:190px;border:1px solid var(--line);border-radius:9px;padding:10px;font:13px/1.5 inherit;color:inherit;white-space:pre;resize:vertical}#xm{min-height:24px;margin-top:8px;font-weight:600}#xm small{display:block;font-weight:500;color:var(--X)}.xb{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}#xd .pri{width:auto;margin:0;min-width:110px}
 .emb header{border-top:0}
 @media (max-width:720px){header h1{font-size:22px}.sum{margin-left:0}.bar{gap:8px}.dn{width:100%;justify-content:space-between}.dn b{flex:1}.row{gap:6px}.bt{gap:4px}.bt button{min-width:50px;padding:0 6px}.bt [data-v=N]{min-width:42px}.seg{width:100%}.seg button{flex:1;padding:0 6px}#all{flex:1}}
 </style>
@@ -85,11 +85,13 @@ dialog{border:0;border-radius:16px;padding:20px;width:min(92vw,360px);box-shadow
   <div class="bar"><div class="seg" id="sg" role="group" aria-label="보기"><button type="button" data-t="day">하루</button><button type="button" data-t="1">1월 전체</button><button type="button" data-t="2">2월 전체</button></div>
     <div class="dn" id="dn"><button type="button" class="ar" data-s="-1" aria-label="전날">‹</button><b id="dt"></b><button type="button" class="ar" data-s="1" aria-label="다음 날">›</button><button type="button" id="td">오늘</button></div>
     <button type="button" id="all">남은 학생 모두 출석</button>
+    <button type="button" id="xl" hidden>엑셀 출석부 붙여넣기</button>
     <div class="sum" id="su"></div></div>
   <main id="mn"></main>
 </div>
 <dialog id="nd"><form method="dialog" id="nf"><h2>이름을 적어 주세요</h2><p>누가 출석을 적었는지 남겨요.</p><input id="nn" type="text" maxlength="20" placeholder="예: 홍성희" aria-label="이름"><button class="pri">저장</button></form></dialog>
+<dialog id="xd"><form id="xf"><h2>엑셀 출석부 붙여넣기</h2><p>엑셀 출석부에서 날짜가 있는 제목 줄부터 마지막 학생까지 끌어서 복사하고, 아래에 붙여 넣어요. x는 ‘예정된 불참’으로 들어가고, 이미 누른 출석·지각·결석은 그대로 둬요.</p><textarea id="xt" aria-label="엑셀 내용" placeholder="여기에 붙여넣기"></textarea><div id="xm" role="status"></div><div class="xb"><button type="button" id="xc">닫기</button><button class="pri" id="xg" disabled>넣기</button></div></form></dialog>
 <div class="toast" id="to" hidden><span></span><button type="button" hidden>되돌리기</button></div>
-<script src="attend.js?v=20261226a"></script>
+<script src="attend.js?v=20261226b"></script>
 </body>
 </html>

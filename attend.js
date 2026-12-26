@@ -89,7 +89,7 @@
   const who = (d, n) => { const k = id(d, n), m = S.marks.get(k); return !pend.has(k) && m && m[0] ? `${m[1] || ''} ${String(m[2] || '').slice(5)}`.trim() : ''; };
   function render() {
     document.querySelectorAll('#sg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === V.t));
-    const day = V.t === 'day'; $('#dn').hidden = $('#all').hidden = $('#su').hidden = !day;
+    const day = V.t === 'day'; $('#xl').hidden = day || ROLE !== 'admin'; $('#dn').hidden = $('#all').hidden = $('#su').hidden = !day;
     if (day) drawDay(); else drawMonth(+V.t);
   }
   function drawDay() {
@@ -118,6 +118,36 @@
   $('#all').addEventListener('click', () => withName(() => { const d = DAYS[V.i].k, L = S.students.filter(s => !val(d, s.n)).map(s => s.n); set(L.map(n => ({ d, n, v: 'O' }))); toast(`${L.length}명을 출석으로 적었어요`, () => set(L.map(n => ({ d, n, v: '' })))); }));
   $('#to button').addEventListener('click', () => { if (undo) undo(); $('#to').hidden = true; });
   $('#me').addEventListener('click', () => { $('#nn').value = ME; $('#nd').onclose = () => { const v = $('#nn').value.trim(); if (v) { ME = v; store.set('elmu-at-name', v); meTxt(); } }; $('#nd').showModal(); });
+
+  // ---------- 엑셀 출석부 붙여넣기 (관리자만) ----------
+  function cells(t) { // 엑셀에서 복사하면 탭으로 나뉘고, 줄이 바뀐 칸은 따옴표로 묶여요
+    const sep = t.includes('\t') ? '\t' : '|', out = [[]]; let c = '', q = false;
+    for (let i = 0; i < t.length; i++) { const x = t[i]; if (q) { if (x === '"') { if (t[i + 1] === '"') { c += x; i++; } else q = false; } else c += x; } else if (x === '"' && !c) q = true; else if (x === sep) { out[out.length - 1].push(c); c = ''; } else if (x === '\n') { out[out.length - 1].push(c.replace(/\r$/, '')); c = ''; out.push([]); } else c += x; }
+    out[out.length - 1].push(c.replace(/\r$/, '')); return out.map(r => r.map(x => x.trim()));
+  }
+  function parse(t) {
+    const R = cells(t), day = x => { const m = String(x).match(/^\s*([12])\s*\/\s*(\d{1,2})/); return m ? `2027-0${m[1]}-${pad(m[2])}` : ''; };
+    const h = R.findIndex(r => r.filter(day).length >= 3); if (h < 0) return { err: '날짜가 있는 제목 줄까지 함께 복사해 주세요.' };
+    const H = R[h], names = new Map(S.students.map(s => [s.n, s])), col = re => H.findIndex(x => re.test(x.replace(/\s/g, '')));
+    let ni = col(/학생|이름/); const body = R.slice(h + 1); if (ni < 0) ni = H.map((_, i) => body.filter(r => names.has(r[i])).length).reduce((b, n, i, a) => n > a[b] ? i : b, 0);
+    const gi = col(/학년/), ri = col(/참고/), pi = col(/피아노/), D = []; let last = -1;
+    H.forEach((x, i) => { const k = day(x); if (!k) return; let j = DAYS.findIndex(d => d.k === k); if (j < 0) j = last + 1; if (DAYS[j]) { D.push([i, DAYS[j].k]); last = j; } }); // 수업일이 아닌 날짜(예: 2/28)는 바로 다음 수업일로 봐요
+    const info = [], off = [], no = []; let g = '';
+    body.forEach(r => { if (gi >= 0 && /^(초|중|고)\s?[1-6]$/.test(r[gi] || '')) g = r[gi]; const n = r[ni]; if (!n) return; if (!names.has(n)) { if (/^[가-힣]{2,5}$/.test(n)) no.push(n); return; } const s = names.get(n); info.push({ n, g: g || s.g, r: ri >= 0 ? (r[ri] || '').replace(/^\((.*)\)$/, '$1') : s.r, p: pi >= 0 ? r[pi] || '' : s.p }); D.forEach(([i, k]) => { if (/^x$/i.test(r[i] || '')) off.push({ d: k, n }); }); });
+    return { info, off, no, days: D.length };
+  }
+  let X = null;
+  $('#xl').addEventListener('click', () => { $('#xt').value = ''; $('#xm').textContent = ''; $('#xg').disabled = true; X = null; $('#xd').showModal(); });
+  $('#xc').addEventListener('click', () => $('#xd').close());
+  $('#xt').addEventListener('input', () => { const t = $('#xt').value; X = t.trim() ? parse(t) : null; $('#xg').disabled = !X || !!X.err || !X.info.length; $('#xm').innerHTML = !X ? '' : X.err ? esc(X.err) : `학생 ${X.info.length}명 · 날짜 ${X.days}일 · 예정된 불참 ${X.off.length}칸${X.no.length ? `<small>학생 목록에 없는 이름: ${esc(X.no.join(', '))}</small>` : ''}`; });
+  $('#xf').addEventListener('submit', async e => {
+    e.preventDefault(); if (!X || X.err) return; const x = X, b = $('#xg'); b.disabled = true; $('#xm').textContent = '넣는 중…';
+    try {
+      await post({ action: 'atInfo', key: KEY, data: JSON.stringify(x.info) }); const r = await jp({ action: 'atRead', key: KEY }); if (!r.ok) throw 0; adopt(r);
+      if (!x.info.every(i => { const s = r.students.find(y => y.n === i.n); return s && s.p === i.p && s.r === i.r; })) throw 0;
+      set(x.off.filter(o => !val(o.d, o.n)).map(o => ({ ...o, v: 'N' }))); render(); $('#xd').close(); toast(`학생 ${x.info.length}명, 예정된 불참 ${x.off.length}칸을 넣었어요`);
+    } catch (z) { $('#xm').textContent = '넣지 못했어요. 잠시 후 다시 해 주세요.'; b.disabled = false; }
+  });
 
   // ---------- 잠금 ----------
   function showLock(msg) { $('#app').hidden = true; $('#lock').hidden = false; $('#nm').value = ME; $('#er').textContent = msg || ''; $('#pw').value = ''; }
