@@ -235,7 +235,7 @@
     }
     if (!pendEmpty() && ok) { clearTimeout(flushT); flushT = setTimeout(flush, 300); }
   }
-  const BUILD = '20261226a';
+  const BUILD = '20261226b';
   let buildAt = 0;
   async function checkBuild() {
     if (Date.now() - buildAt < 60000) return;
@@ -987,9 +987,65 @@ ${!name ? `<div class="empty-wk">${kind === 'st' ? '[학생·설정]에서 학�
     ['dragleave', 'drop'].forEach(t => dz.addEventListener(t, e => { e.preventDefault(); dz.classList.remove('on'); }));
     dz.addEventListener('drop', e => { const fs = [...(e.dataTransfer && e.dataTransfer.files || [])].filter(f => /^image\//.test(f.type)); if (fs.length) runImp(fs); }); }
 
+  // ---------- 시간표 파일: 저장해 두기 · 파일로 한 번에 바꾸기 (관리자만) ----------
+  let PL = null; // 바꾸기 전에 보여 주는 계획
+  const lkey = l => JSON.stringify([+l.c, +l.d, +l.s, +l.e, l.sub || '', l.lv || '', l.tc || '', l.rm || '', (l.st || []).slice().sort(), l.m || '', l.w ? +l.w : 0, (l.x || []).map(Number).sort(), l.ot || 0]);
+  const wkTxt = l => l.w ? `${l.w}주` : (l.x || []).length ? Array.from({ length: CAMPS[l.c].weeks }, (_, i) => i + 1).filter(k => inWk(l, k)).join('·') + '주' : '매주';
+  const lineTxt = l => `${l.c}월 ${wkTxt(l)} ${DAYS[l.d]} ${fmt(l.s)}–${fmt(l.e)} ${[l.lv, l.sub, l.tc, l.rm].filter(Boolean).join(' · ')}${(l.st || []).length ? ` · ${l.st.length > 3 ? l.st.length + '명' : l.st.join(', ')}` : ''}`;
+  function clashAll(L) {
+    const out = [];
+    [1, 2].forEach(c => { for (let w = 1; w <= CAMPS[c].weeks; w++) for (let d = 0; d < DAYS.length; d++) { const A = L.filter(l => +l.c === c && +l.d === d && inWk(l, w)).sort((a, b) => a.s - b.s); A.forEach((a, i) => { for (let j = i + 1; j < A.length && A[j].s < a.e; j++) { const b = A[j], st = (a.st || []).filter(n => (b.st || []).includes(n)); if (st.length || (a.tc && a.tc === b.tc) || (a.rm && a.rm === b.rm)) out.push(`${c}월 ${w}주 ${DAYS[d]} ${fmt(b.s)} · ${st.length ? st.join(', ') : a.rm === b.rm ? a.rm : a.tc} (${a.sub} / ${b.sub})`); } }); } });
+    return out;
+  }
+  function planFile(F) {
+    if (!F || (F.kind !== 'elmu-tb-full' && F.kind !== 'elmu-tb-part')) throw new Error('kind');
+    const full = F.kind === 'elmu-tb-full', cur = S.lessons, good = l => l && l.id && (+l.c === 1 || +l.c === 2) && +l.d >= 0 && +l.d < 6 && +l.s < +l.e && Array.isArray(l.st);
+    const src = full ? F.lessons : F.up; if (!Array.isArray(src) || !src.length || !src.every(good)) throw new Error('lessons');
+    const re = full ? /./ : new RegExp(F.drop.id), out = cur.filter(l => full || (re.test(l.id) && +l.e <= F.drop.e)), stay = cur.filter(l => !out.includes(l)), pool = new Map(), up = [], next = [];
+    out.forEach(l => { const k = lkey(l); if (!pool.has(k)) pool.set(k, []); pool.get(k).push(l); });
+    let same = 0; const used = new Set();
+    src.forEach(l => { const p = pool.get(lkey(l)); if (p && p.length) { const o = p.shift(); used.add(o.id); next.push(o); same++; } else next.push(null); });
+    src.forEach((l, i) => { if (next[i]) return; let n = clone(l); delete n.by; delete n.at; if (used.has(n.id) || stay.some(x => x.id === n.id)) n.id = 'f' + uid(); used.add(n.id); next[i] = n; up.push(n); });
+    const del = out.filter(l => !used.has(l.id)), fixed = [];
+    (F.patch || []).forEach(p => stay.forEach((l, i) => { if (l.sub !== p.sub) return; const n = { ...l, ...p.set }; if (lkey(n) !== lkey(l)) { stay[i] = n; up.push(n); fixed.push([l, n]); } }));
+    let cfg = null;
+    if (full) { if (F.cfg && JSON.stringify(F.cfg) !== JSON.stringify(S.cfg)) cfg = F.cfg; }
+    else { const c = clone(S.cfg); (F.students || []).forEach(x => { const s = c.students.find(y => y.n === x.n); if (s) Object.assign(s, x); else c.students.push({ n: x.n, t: x.t || '', lv: x.lv || '', m: x.m || '' }); }); (F.teachers || []).forEach(t => { if (!c.teachers.includes(t)) c.teachers.push(t); }); if (JSON.stringify(c) !== JSON.stringify(S.cfg)) cfg = c; }
+    const changed = [...del, ...cur.filter(l => up.some(u => u.id === l.id))];
+    return { title: F.title || (full ? '저장해 둔 시간표' : '시간표 바꾸기'), notes: F.notes || [], up, del: del.map(l => l.id), cfg, same: same + stay.length - fixed.length, nup: up.length - fixed.length, ndel: del.length, fixed, clash: clashAll([...stay, ...next]), late: F.base ? changed.filter(l => (l.at || '') > F.base) : [] };
+  }
+  const bak = () => { try { return JSON.parse(store.get('elmu-tb-bak') || 'null'); } catch (e) { return null; } };
+  function fileHtml() {
+    if (!PL) {
+      const b = bak();
+      return `<div class="fl"><div class="lb">파일로 한 번에 바꾸기</div><p class="note" style="margin-top:0">받은 시간표 파일을 고르면 무엇이 달라지는지 먼저 보여 줘요. 확인을 눌러야 바뀌어요.</p><label class="im-drop" style="min-height:0"><input type="file" id="fl-in"><b>시간표 파일 고르기</b></label></div>
+<div class="fl"><div class="lb">지금 시간표 저장해 두기</div><button type="button" id="fl-save">파일로 저장</button>${b ? ` <button type="button" id="fl-back">바꾸기 전으로 되돌리기 (${esc(b.at)})</button>` : ''}</div>`;
+    }
+    const li = (a, n) => `<ul class="note" style="margin:4px 0 0;padding-left:18px">${a.slice(0, n).map(x => `<li>${esc(x)}</li>`).join('')}${a.length > n ? `<li>그 밖에 ${a.length - n}개</li>` : ''}</ul>`;
+    return `<div class="fl"><div class="lb" style="font-size:18px">${esc(PL.title)}</div>${PL.notes.length ? li(PL.notes, 30) : ''}</div>
+<div class="fl"><b>새로 들어가는 수업 ${PL.nup}개 · 빠지는 수업 ${PL.ndel}개 · 그대로 ${PL.same}개</b>${PL.fixed.length ? li(PL.fixed.map(([a, n]) => `${lineTxt(a)} → ${fmt(n.s)}–${fmt(n.e)}${n.tc ? ' · ' + n.tc : ''}`), 8) : ''}</div>
+<div class="fl"><b>${PL.clash.length ? `바꾸면 겹치는 곳 ${PL.clash.length}개` : '겹치는 수업은 없어요'}</b>${PL.clash.length ? li([...new Set(PL.clash)], 8) : ''}</div>
+${PL.late.length ? `<div class="fl"><b>그 사이에 고친 수업 ${PL.late.length}개도 이 파일 내용으로 바뀌어요</b>${li(PL.late.map(l => `${lineTxt(l)} (${l.by || ''} ${(l.at || '').slice(5)})`), 12)}</div>` : ''}
+<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="pri" id="fl-go"${PL.nup + PL.ndel + PL.fixed.length || PL.cfg ? '' : ' disabled'}>이대로 바꾸기</button><button type="button" id="fl-no">그만두기</button></div>`;
+  }
+  function showPlan(F) { try { PL = planFile(F); $('#se-msg').textContent = ''; drawSet(); $('#se-body').scrollTop = 0; } catch (e) { PL = null; drawSet(); toast('시간표 파일이 아니에요. 받은 파일을 다시 골라 주세요.'); } }
+  function fileClick(b) {
+    if (b.id === 'fl-no') { PL = null; drawSet(); return; }
+    if (b.id === 'fl-back') { const k = bak(); if (k) showPlan({ kind: 'elmu-tb-full', title: `${k.at} 시간표로 되돌리기`, lessons: k.lessons, cfg: k.cfg }); return; }
+    const n = new Date(), at = `${n.getMonth() + 1}/${n.getDate()} ${pad(n.getHours())}:${pad(n.getMinutes())}`, now = { kind: 'elmu-tb-full', title: `${at}에 저장한 시간표`, at, lessons: S.lessons, cfg: S.cfg };
+    if (b.id === 'fl-save') { const u = URL.createObjectURL(new Blob([JSON.stringify(now)], { type: 'application/json' })), a = document.createElement('a'); a.href = u; a.download = `엘뮤 시간표 ${n.getMonth() + 1}월${n.getDate()}일 ${pad(n.getHours())}시${pad(n.getMinutes())}분.json`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); return; }
+    if (b.id === 'fl-go' && PL) {
+      const p = PL; PL = null; store.set('elmu-tb-bak', JSON.stringify({ at, lessons: S.lessons, cfg: S.cfg }));
+      if (p.cfg) { S.cfg = p.cfg; queue({ cfg: true }); }
+      UNDO.length = 0; $('#se').close(); apply({ up: p.up, del: p.del }, '시간표를 바꿨어요. 저장이 끝날 때까지 1–2분 창을 열어 두세요.', true);
+    }
+  }
+  $('#se').addEventListener('change', async e => { if (e.target.id !== 'fl-in' || !e.target.files[0]) return; let F = null; try { F = JSON.parse(await e.target.files[0].text()); } catch (x) {} showPlan(F); });
+
   // ---------- 학생·설정 ----------
   let W = null, seTab = 'st';
   function openSet() {
+    PL = null;
     W = { students: S.cfg.students.map(x => ({ ...x, o: x.n })), teachers: S.cfg.teachers.join('\n'), rooms: byFloor(S.cfg.rooms).map(([f, l]) => (f === '그 밖' ? '' : `[${f}]\n`) + l.map(r => r + (isGrand(r) ? ' (그랜드)' : '')).join('\n')).join('\n'), slots: SL().map(x => `${hhmm(x[0])}-${hhmm(x[1])}`).join('\n'), subjects: S.cfg.subjects.map(x => ({ ...x, o: x.n })), paste: false };
     $('#se-msg').textContent = ''; drawSet(); $('#se').showModal();
   }
@@ -1011,6 +1067,8 @@ ${W.paste ? `<div class="fl"><textarea id="se-paste" placeholder="한 줄에 한
       h = `<p class="note" style="margin-top:0">과목 이름과 색이에요. 이름에 ‘청음’이 들어가면 시작·초급·중급·고급1·고급2·서울대 반을, ‘서울대’가 들어가면 예비고3·N수생·초등~고2 반을 고를 수 있어요.</p>
 ${W.subjects.map((x, i) => `<div class="subj"><input data-si="${i}" data-f="n" value="${esc(x.n)}" maxlength="20" aria-label="과목 이름"><select data-si="${i}" data-f="c" aria-label="색">${Object.keys(HEX).map(c => `<option value="${c}"${c === x.c ? ' selected' : ''}>${HEXN[c]}</option>`).join('')}</select><button type="button" data-rmsb="${i}">빼기</button></div>`).join('')}
 <button type="button" id="sb-add">+ 과목 추가</button>`;
+    } else if (seTab === 'fl') {
+      h = fileHtml();
     } else {
       const ex = S.cfg.students.some(x => x.ex) || S.lessons.some(l => l.ex);
       h = `<div class="fl"><label for="pw-me">내 이름 <span class="mute" style="font-weight:500">· 누가 고쳤는지 시트에 남아요</span></label><input id="pw-me" value="${esc(ME)}" maxlength="20"></div>
@@ -1020,7 +1078,7 @@ ${W.subjects.map((x, i) => `<div class="subj"><input data-si="${i}" data-f="n" v
 <div class="fl"><div class="lb">지우기·잠그기</div><button type="button" class="danger" id="wipe">${CAMPS[V.camp].name} 수업 모두 지우기</button> <button type="button" id="lock-me">이 기기에서 잠그기</button></div>`;
     }
     $('#se-body').innerHTML = h;
-    $('#se-ok').hidden = seTab === 'pw';
+    $('#se-ok').hidden = seTab === 'pw' || seTab === 'fl';
   }
   const tgOf = s => /고3|n수|N수|재수|삼수|수능/.test(s) ? TG[0] : s ? TG[1] : '';
   $('#se').addEventListener('input', e => {
@@ -1034,7 +1092,8 @@ ${W.subjects.map((x, i) => `<div class="subj"><input data-si="${i}" data-f="n" v
   $('#se').addEventListener('change', e => { const t = e.target; if (t.dataset.i != null) W.students[+t.dataset.i][t.dataset.f] = t.value; if (t.dataset.si != null) W.subjects[+t.dataset.si][t.dataset.f] = t.value; });
   $('#se').addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.t) { seTab = b.dataset.t; drawSet(); return; }
+    if (b.dataset.t) { seTab = b.dataset.t; PL = null; drawSet(); return; }
+    if (b.id && b.id.startsWith('fl-')) { fileClick(b); return; }
     if (b.id === 'se-add') { W.students.push({ n: '', t: '', lv: '', m: '' }); drawSet(); const ins = $$('#se-body input[data-f=n]'); ins[ins.length - 1]?.focus(); return; }
     if (b.id === 'se-paste-t') { W.paste = !W.paste; drawSet(); if (W.paste) $('#se-paste').focus(); return; }
     if (b.id === 'se-paste-go') {
