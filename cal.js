@@ -14,7 +14,7 @@
   const HOLI = { '2027-01-01': '신정', '2027-02-06': '설 연휴', '2027-02-07': '설날', '2027-02-08': '설 연휴', '2027-02-09': '대체공휴일' };
   const TARGETS = ['전체', '예비고3·N수생', '초등~고2'];
   const SUBT = { '고3': '예비고3·N수생', '중3~고2': '초등~고2' }; // 더 좁은 대상 → 보기 단추에서는 이쪽으로
-  const LV = ['초급', '중급', '고급', '입시'];
+  const LV = ['시작', '초급', '중급', '고급1', '고급2', '서울대'];
   const lvRank = t => { const i = LV.findIndex(l => String(t).endsWith(l)); return i < 0 ? 9 : i; };
   const byTime = (x, y) => (x.s || '').localeCompare(y.s || '') || lvRank(x.t) - lvRank(y.t) || x.t.localeCompare(y.t);
   const TSHORT = { '예비고3·N수생': '고3·N', '초등~고2': '초등~고2' };
@@ -166,7 +166,9 @@
   }
   const post = params => fetch(URL0, { method: 'POST', mode: 'no-cors', body: new URLSearchParams(params) });
   // 한 번만 넣을 일정 (컴퓨터 없이 정한 것). 누군가 사이트를 열면 구글 시트에 한 번 들어가고, 'seed-' 표시로 다시 넣지 않아요.
-  const realEv = list => list.filter(e => !/^(seed|x)-/.test(String(e.id)));
+  // 예전 반 이름은 새 이름으로 보여요: 고급 → 고급1, 입시 → 화·목은 서울대, 월·수·금은 고급2
+  const earName = e => { const m = /^그룹 청음\s*·\s*(고급|입시)$/.exec(e.t || ''); if (!m) return e; const w = new Date(e.d + 'T12:00:00').getDay(); return { ...e, t: '그룹 청음 · ' + (m[1] === '고급' ? '고급1' : w === 2 || w === 4 ? '서울대' : '고급2') }; };
+  const realEv = list => list.filter(e => !/^(seed|x)-/.test(String(e.id))).map(earName);
   const mmdd = s => s.slice(5, 7) + s.slice(8, 10);
   const SEEDS = [{
     id: 'seed-20261216',
