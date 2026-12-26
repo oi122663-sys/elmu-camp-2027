@@ -235,7 +235,7 @@
     }
     if (!pendEmpty() && ok) { clearTimeout(flushT); flushT = setTimeout(flush, 300); }
   }
-  const BUILD = '20261226b';
+  const BUILD = '20261226c';
   let buildAt = 0;
   async function checkBuild() {
     if (Date.now() - buildAt < 60000) return;
@@ -997,7 +997,23 @@ ${!name ? `<div class="empty-wk">${kind === 'st' ? '[학생·설정]에서 학�
     [1, 2].forEach(c => { for (let w = 1; w <= CAMPS[c].weeks; w++) for (let d = 0; d < DAYS.length; d++) { const A = L.filter(l => +l.c === c && +l.d === d && inWk(l, w)).sort((a, b) => a.s - b.s); A.forEach((a, i) => { for (let j = i + 1; j < A.length && A[j].s < a.e; j++) { const b = A[j], st = (a.st || []).filter(n => (b.st || []).includes(n)); if (st.length || (a.tc && a.tc === b.tc) || (a.rm && a.rm === b.rm)) out.push(`${c}월 ${w}주 ${DAYS[d]} ${fmt(b.s)} · ${st.length ? st.join(', ') : a.rm === b.rm ? a.rm : a.tc} (${a.sub} / ${b.sub})`); } }); } });
     return out;
   }
+  // 줄여 쓴 시간표(반 · 특강 · 방별 피아노 표)를 수업으로 풀어요
+  const hash = t => { let h = 5381; for (let i = 0; i < t.length; i++) h = (h * 33 ^ t.charCodeAt(i)) >>> 0; return h.toString(36); };
+  function growPlan(P) {
+    const T = P.times.map(t => t.split('-').map(Number)), sp = s => s.split(' ').filter(Boolean), m = new Map();
+    const off = (n, c, w, d) => P.off.some(o => o[0] === n && (!o[1] || o[1] === c) && (!o[2] || o[2] === w) && (o[3] == null || o[3] === d));
+    [1, 2].forEach(c => { for (let w = 1; w <= CAMPS[c].weeks; w++) for (let d = 0; d < 5; d++) {
+      const lt = P.lectures[`${c}-${w}-${d}`];
+      const add = (t, sub, lv, tc, rm, st) => { st = st.filter(n => !off(n, c, w, d)); if (!st.length) return; const k = [c, d, ...t, sub, lv, tc, rm, st.join()].join('|'); if (!m.has(k)) m.set(k, { l: { c, d, s: t[0], e: t[1], sub, lv, tc, rm, st, m: '' }, ws: [] }); m.get(k).ws.push(w); };
+      P.classes.forEach(g => { if (g.d && !g.d.includes(d)) return; const tc = g.tc[c - 1], sw = P.swap.find(s => s[0] === c && s[1] === w && s[2] === d && s[3] === tc); add(T[lt && g.lt != null ? g.lt : g.t], g.sub, g.lv, sw ? sw[4] : tc, g.rm, sp(g.st)); });
+      const R = P.piano[c + (lt ? lt[2] : 'N')] || {}; Object.keys(R).forEach(r => sp(R[r]).forEach((n, i) => { if (n !== '-') add(T[i], '피아노 연습', '', '', r + '호', [n]); }));
+      if (lt) add(P.lectureTime, '특강', lt[0], lt[1], P.lectureRoom, sp(P.groups[lt[2]]));
+    } });
+    let i = 0;
+    return [...m.values()].map(({ l, ws }) => { const x = []; for (let k = 1; k <= CAMPS[l.c].weeks; k++) if (!ws.includes(k)) x.push(k); const o = { id: P.id + (i++).toString(36), ...l, g: [P.id, l.c, l.s, l.sub, l.lv, l.rm, l.st.length === 1 ? l.st[0] : '', x.join('')].join('_').replace(/\s/g, '').slice(0, 40) }; if (x.length) o.x = x; return o; });
+  }
   function planFile(F) {
+    if (F && F.plan) { F = { ...F, up: growPlan(F.plan) }; if (F.sum && hash(F.up.map(lkey).sort().join('\n')) !== F.sum) throw new Error('sum'); }
     if (!F || (F.kind !== 'elmu-tb-full' && F.kind !== 'elmu-tb-part')) throw new Error('kind');
     const full = F.kind === 'elmu-tb-full', cur = S.lessons, good = l => l && l.id && (+l.c === 1 || +l.c === 2) && +l.d >= 0 && +l.d < 6 && +l.s < +l.e && Array.isArray(l.st);
     const src = full ? F.lessons : F.up; if (!Array.isArray(src) || !src.length || !src.every(good)) throw new Error('lessons');
@@ -1018,7 +1034,7 @@ ${!name ? `<div class="empty-wk">${kind === 'st' ? '[학생·설정]에서 학�
   function fileHtml() {
     if (!PL) {
       const b = bak();
-      return `<div class="fl"><div class="lb">파일로 한 번에 바꾸기</div><p class="note" style="margin-top:0">받은 시간표 파일을 고르면 무엇이 달라지는지 먼저 보여 줘요. 확인을 눌러야 바뀌어요.</p><label class="im-drop" style="min-height:0"><input type="file" id="fl-in"><b>시간표 파일 고르기</b></label></div>
+      return `<div class="fl"><div class="lb">파일로 한 번에 바꾸기</div><p class="note" style="margin-top:0">받은 시간표 파일을 고르면 무엇이 달라지는지 먼저 보여 줘요. 확인을 눌러야 바뀌어요.</p><label class="im-drop" style="min-height:0"><input type="file" id="fl-in"><b>시간표 파일 고르기</b></label><details style="margin-top:8px"><summary class="note" style="cursor:pointer;margin:0">파일 대신 내용 붙여넣기</summary><textarea id="fl-tx" aria-label="시간표 내용" style="min-height:110px;margin-top:6px"></textarea><button type="button" id="fl-read" style="margin-top:6px">달라지는 내용 보기</button></details></div>
 <div class="fl"><div class="lb">지금 시간표 저장해 두기</div><button type="button" id="fl-save">파일로 저장</button>${b ? ` <button type="button" id="fl-back">바꾸기 전으로 되돌리기 (${esc(b.at)})</button>` : ''}</div>`;
     }
     const li = (a, n) => `<ul class="note" style="margin:4px 0 0;padding-left:18px">${a.slice(0, n).map(x => `<li>${esc(x)}</li>`).join('')}${a.length > n ? `<li>그 밖에 ${a.length - n}개</li>` : ''}</ul>`;
@@ -1028,8 +1044,9 @@ ${!name ? `<div class="empty-wk">${kind === 'st' ? '[학생·설정]에서 학�
 ${PL.late.length ? `<div class="fl"><b>그 사이에 고친 수업 ${PL.late.length}개도 이 파일 내용으로 바뀌어요</b>${li(PL.late.map(l => `${lineTxt(l)} (${l.by || ''} ${(l.at || '').slice(5)})`), 12)}</div>` : ''}
 <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="pri" id="fl-go"${PL.nup + PL.ndel + PL.fixed.length || PL.cfg ? '' : ' disabled'}>이대로 바꾸기</button><button type="button" id="fl-no">그만두기</button></div>`;
   }
-  function showPlan(F) { try { PL = planFile(F); $('#se-msg').textContent = ''; drawSet(); $('#se-body').scrollTop = 0; } catch (e) { PL = null; drawSet(); toast('시간표 파일이 아니에요. 받은 파일을 다시 골라 주세요.'); } }
+  function showPlan(F) { try { PL = planFile(F); $('#se-msg').textContent = ''; drawSet(); $('#se-body').scrollTop = 0; } catch (e) { PL = null; drawSet(); toast(e.message === 'sum' ? '내용이 중간에 달라졌어요. 처음부터 다시 붙여 넣어 주세요.' : '시간표 파일이 아니에요. 받은 파일을 다시 골라 주세요.'); } }
   function fileClick(b) {
+    if (b.id === 'fl-read') { let F = null; try { F = JSON.parse($('#fl-tx').value); } catch (x) {} showPlan(F); return; }
     if (b.id === 'fl-no') { PL = null; drawSet(); return; }
     if (b.id === 'fl-back') { const k = bak(); if (k) showPlan({ kind: 'elmu-tb-full', title: `${k.at} 시간표로 되돌리기`, lessons: k.lessons, cfg: k.cfg }); return; }
     const n = new Date(), at = `${n.getMonth() + 1}/${n.getDate()} ${pad(n.getHours())}:${pad(n.getMinutes())}`, now = { kind: 'elmu-tb-full', title: `${at}에 저장한 시간표`, at, lessons: S.lessons, cfg: S.cfg };
