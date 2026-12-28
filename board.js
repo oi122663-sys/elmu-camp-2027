@@ -235,7 +235,7 @@
     }
     if (!pendEmpty() && ok) { clearTimeout(flushT); flushT = setTimeout(flush, 300); }
   }
-  const BUILD = '20261226d';
+  const BUILD = '20261228b';
   let buildAt = 0;
   async function checkBuild() {
     if (Date.now() - buildAt < 60000) return;
@@ -1164,7 +1164,7 @@ ${W.subjects.map((x, i) => `<div class="subj"><input data-si="${i}" data-f="n" v
     const gone = S.cfg.students.map(x => x.n).filter(n => !keep.has(n) && !ren[n]);
     const subRen = {};
     W.subjects.forEach(x => { if (x.o && x.n.trim() && x.o !== x.n.trim()) subRen[x.o] = x.n.trim(); });
-    S.cfg.students = W.students.filter(x => x.n.trim()).map(x => { const o = { n: x.n.trim(), t: x.t || '', lv: x.lv || '', m: (x.m || '').trim() }; if (x.ex) o.ex = 1; return o; });
+    S.cfg.students = W.students.filter(x => x.n.trim()).map(x => { const o = { n: x.n.trim(), t: x.t || '', lv: x.lv || '', m: (x.m || '').trim() }; if (x.ex) o.ex = 1; if (x.h) o.h = x.h; return o; });
     const lines = s => [...new Set(s.split(/\r?\n|,/).map(x => x.trim()).filter(Boolean))];
     S.cfg.teachers = lines(W.teachers);
     { let f = ''; const rs = [], fl = {}, gr = []; W.rooms.split(/\r?\n/).map(x => x.trim()).filter(Boolean).forEach(x => { const m = /^\[?\s*((?:지하\s*)?\d+\s*층|B\d+)\s*\]?$/.exec(x); if (m) { f = m[1].replace(/\s+/g, ''); return; } const g = /\(?\s*그랜드\s*\)?\s*$/.test(x); const n = x.replace(/\(?\s*그랜드\s*\)?\s*$/, '').trim(); if (!n || rs.includes(n)) return; rs.push(n); if (f) fl[n] = f; if (g) gr.push(n); }); S.cfg.rooms = rs; S.cfg.floor = fl; S.cfg.grand = gr; S.cfg.roomsV = ROOMS_V; }
@@ -1183,6 +1183,15 @@ ${W.subjects.map((x, i) => `<div class="subj"><input data-si="${i}" data-f="n" v
     $('#se').close();
   });
   $('#b-set').addEventListener('click', openSet);
+  // 반 바꾸기: 화면과 계산은 grp.js (앱과 같이 써요)
+  $('#b-grp').addEventListener('click', () => {
+    if (RO || !window.ElmuGrp) return;
+    ElmuGrp.open({
+      lessons: () => S.lessons, cfg: () => S.cfg, me: () => ME, toast: t => toast(t),
+      commit: (ch, cfg, msg) => { if (RO) return; S.cfg = cfg; queue({ cfg: true }); UNDO.length = 0; apply(ch, msg, true); },
+      show: n => { V.view = 'st'; V.who.st = n; render(); }
+    });
+  });
 
   // ---------- 예시 ----------
   const EX = {

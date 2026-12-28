@@ -3,7 +3,7 @@
 (() => {
   'use strict';
   const URL0 = 'https://script.google.com/macros/s/AKfycbwqj7bigiiDZiHZFPHU-y6auf8iA6__tobku2qa16cBLJ2dVegI1LcIrt9qLpU2WPIFTA/exec';
-  const BUILD = '20261228a'; // index.html 의 app.js?v= 와 version.json 도 같이 바꿔요
+  const BUILD = '20261228b'; // index.html 의 app.js?v= 와 version.json 도 같이 바꿔요
   const DEMO = new URLSearchParams(location.search).get('demo'); // 연습 화면: 가짜 이름, 저장 안 됨
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -139,19 +139,21 @@
   }
   const post = p => fetch(URL0, { method: 'POST', mode: 'no-cors', body: new URLSearchParams(p) });
 
-  let pend = { up: new Map(), del: new Set() }, flushT = 0, saving = false;
-  const pendEmpty = () => !pend.up.size && !pend.del.size;
+  const anyDlg = () => $$('dialog').some(d => d.open);
+  let pend = { up: new Map(), del: new Set(), cfg: false }, flushT = 0, saving = false;
+  const pendEmpty = () => !pend.up.size && !pend.del.size && !pend.cfg;
   function setState(k, t) { const el = $('#state'); el.className = k || ''; el.textContent = t; }
   const okTxt = () => DEMO ? '연습 화면' : RO ? `${S.at || ''} 불러옴` : `자동 저장 · ${S.at || '방금'}`;
-  function adopt(r) {
+  function adopt(r, keepCfg) {
     RO = !ADMIN || r.role !== 'admin';
     S.rev = r.rev; S.at = r.at || '';
     S.lessons = (r.lessons || []).filter(l => l && l.id);
-    if (r.cfg) S.cfg = Object.assign({ students: [], teachers: [], rooms: [], floor: {}, subjects: [] }, r.cfg);
+    if (r.cfg && !keepCfg) S.cfg = Object.assign({ students: [], teachers: [], rooms: [], floor: {}, subjects: [] }, r.cfg);
     pend.up.forEach(l => { const i = S.lessons.findIndex(x => x.id === l.id); if (i >= 0) S.lessons[i] = l; else S.lessons.push(l); });
     if (pend.del.size) S.lessons = S.lessons.filter(l => !pend.del.has(l.id));
   }
   function apply(ch, msg) {
+    if (ch.cfg) S.cfg = ch.cfg;
     (ch.up || []).forEach(l => { const i = S.lessons.findIndex(x => x.id === l.id); if (i >= 0) S.lessons[i] = l; else S.lessons.push(l); });
     if ((ch.del || []).length) S.lessons = S.lessons.filter(l => !ch.del.includes(l.id));
     render();
@@ -159,6 +161,7 @@
     if (DEMO) { setState('', '연습 화면 · 저장 안 됨'); return; }
     (ch.up || []).forEach(l => { pend.up.set(l.id, l); pend.del.delete(l.id); });
     (ch.del || []).forEach(id => { pend.up.delete(id); pend.del.add(id); });
+    if (ch.cfg) pend.cfg = true;
     clearTimeout(flushT); flushT = setTimeout(flush, 700);
     setState('', '저장 중…');
   }
@@ -167,12 +170,13 @@
     if (saving) { clearTimeout(flushT); flushT = setTimeout(flush, 800); return; }
     if (pendEmpty()) return;
     const ops = { up: [...pend.up.values()], del: [...pend.del] };
-    pend = { up: new Map(), del: new Set() };
+    if (pend.cfg) ops.cfg = S.cfg;
+    pend = { up: new Map(), del: new Set(), cfg: false };
     saving = true; setState('', '저장 중…');
     let ok = false;
     try {
       for (let i = 0; i < ops.up.length || i === 0; i += 150) {
-        await post({ action: 'tbSave', key: KEY, name: ME || '앱', ops: JSON.stringify({ up: ops.up.slice(i, i + 150), del: i === 0 ? ops.del : [] }) });
+        await post({ action: 'tbSave', key: KEY, name: ME || store.get('elmu-at-name') || store.get('elmu-tb-name') || '앱', ops: JSON.stringify({ up: ops.up.slice(i, i + 150), del: i === 0 ? ops.del : [], cfg: i === 0 ? ops.cfg : undefined }) });
       }
       for (let t = 0; t < 7 && !ok; t++) {
         await sleep(t ? 1600 : 900);
@@ -181,7 +185,7 @@
         if (r.role !== 'admin') break;
         const ids = new Map(r.lessons.map(l => [l.id, l]));
         const good = ops.up.every(l => ids.has(l.id) && ids.get(l.id).s === l.s && ids.get(l.id).d === l.d) && ops.del.every(id => !ids.has(id));
-        if (good) { ok = true; adopt(r); }
+        if (good && (!ops.cfg || JSON.stringify(r.cfg) === JSON.stringify(ops.cfg))) { ok = true; adopt(r, !!pend.cfg); }
       }
     } catch (e) { ok = false; }
     saving = false;
@@ -189,6 +193,7 @@
     else {
       ops.up.forEach(l => { if (!pend.up.has(l.id) && !pend.del.has(l.id)) pend.up.set(l.id, l); });
       ops.del.forEach(id => { if (!pend.up.has(id)) pend.del.add(id); });
+      if (ops.cfg) pend.cfg = true;
       setState('err', '저장 안 됨 · 눌러서 다시');
     }
     if (!pendEmpty() && ok) { clearTimeout(flushT); flushT = setTimeout(flush, 300); }
@@ -199,7 +204,7 @@
     buildAt = Date.now();
     try {
       const v = await (await fetch('version.json?nc=' + Date.now(), { cache: 'no-store' })).json();
-      if (!v.app || v.app === BUILD || !pendEmpty() || saving || $('#dlg').open || V.tab === 'at') return;
+      if (!v.app || v.app === BUILD || !pendEmpty() || saving || anyDlg() || V.tab === 'at') return;
       const k = 'app-reload-' + v.app;
       if (sessionStorage.getItem(k)) return;
       sessionStorage.setItem(k, '1');
@@ -208,7 +213,7 @@
   }
   async function poll() {
     checkBuild();
-    if (DEMO || !KEY || saving || !pendEmpty() || document.hidden || $('#dlg').open || !$('#lock').hidden) return;
+    if (DEMO || !KEY || saving || !pendEmpty() || document.hidden || anyDlg() || !$('#lock').hidden) return;
     try {
       const r = await jp({ action: 'tbRead', key: KEY, rev: S.rev });
       if (!r.ok) { if (r.need) showLock(r.need); return; }
@@ -265,7 +270,7 @@
     const D = L.filter(l => +l.d === V.day).sort((a, b) => a.s - b.s || a.e - b.e);
     const clash = RO ? '' : CL.list.length ? `<button type="button" class="pill bad" id="b-clash">겹치는 곳 ${CL.list.length}</button>` : '<span class="pill ok" style="display:flex;align-items:center">겹치는 곳 없음</span>';
     if (V.tab === 'all') {
-      $('#sum').innerHTML = `<span class="txt">${dayTxt()} · 수업 ${D.length}개 · 학생 ${new Set(D.flatMap(l => l.st || [])).size}명</span>${clash}<button type="button" class="btn" id="b-img"${D.length ? '' : ' disabled'}>이미지 저장</button>`;
+      $('#sum').innerHTML = `${RO ? `<span class="txt">${dayTxt()} · 수업 ${D.length}개 · 학생 ${new Set(D.flatMap(l => l.st || [])).size}명</span>` : '<button type="button" class="btn grp" data-grp="all">반 바꾸기</button>'}${clash}<button type="button" class="btn" id="b-img"${D.length ? '' : ' disabled'}>이미지 저장</button>`;
       renderAll(D);
     } else {
       $('#sum').innerHTML = `<span class="txt">${dayTxt()} · 수업 ${D.length}개${D.length ? ' · ' + durTxt(D.reduce((a, l) => a + l.e - l.s, 0)) : ''}</span>${clash}`;
@@ -310,7 +315,7 @@
     const main = $('#main');
     if (!V.who[V.tab]) { main.innerHTML = '<p class="empty">아직 수업이 없어요.</p>'; return; }
     const cards = D.map(l => `<button type="button" class="card${CL.bad.has(l.id) ? ' bad' : ''}" data-id="${esc(l.id)}" style="${blkStyle(l)}"><span class="tm">${fmt(l.s)}<br>${fmt(l.e)}</span><span><b>${esc(titleSt(l))}</b><span>${esc(cardSub(l))}</span></span></button>`).join('');
-    main.innerHTML = `<div class="list">${cards || '<p class="empty">이날은 수업이 없어요.</p>'}<div class="acts"><button type="button" class="btn" id="b-img"${L.length ? '' : ' disabled'}>한 주 이미지 저장</button><button type="button" class="btn" id="b-text"${L.length ? '' : ' disabled'}>문자로 복사</button></div></div>`;
+    main.innerHTML = `<div class="list">${cards || '<p class="empty">이날은 수업이 없어요.</p>'}<div class="acts"><button type="button" class="btn" id="b-img"${L.length ? '' : ' disabled'}>한 주 이미지 저장</button><button type="button" class="btn" id="b-text"${L.length ? '' : ' disabled'}>문자로 복사</button>${!RO && V.tab === 'st' ? '<button type="button" class="btn" data-grp="1" style="grid-column:1/-1">이 학생 반 바꾸기</button>' : ''}</div></div>`;
     main.scrollTop = 0;
   }
 
@@ -421,7 +426,7 @@ ${RO ? '' : `<button type="button" class="btn pri big" data-edit="${esc(l.id)}">
 <div class="menu">
 ${installEv ? '<button type="button" class="btn big" id="m-inst">홈 화면에 앱으로 넣기</button>' : ''}
 <ol class="steps"><li>아이폰: 사파리 아래의 공유 단추 → 홈 화면에 추가</li><li>안드로이드: 크롬 오른쪽 위 메뉴 → 홈 화면에 추가</li></ol>
-${ADMIN ? '<button type="button" class="btn big" id="m-copy">선생님용 주소 복사</button>' : ''}
+${ADMIN ? '<button type="button" class="btn pri big" id="m-grp">반 바꾸기</button><button type="button" class="btn big" id="m-copy">선생님용 주소 복사</button>' : ''}
 ${ADMIN && !DEMO ? '<a class="btn big" href="../board.html">관리자 사이트 열기</a>' : ''}
 ${DEMO ? '' : '<button type="button" class="btn big" id="m-out">나가기</button>'}
 </div>`);
@@ -547,6 +552,7 @@ ${DEMO ? '' : '<button type="button" class="btn big" id="m-out">나가기</butto
     else if (b.id === 'b-img') saveImage();
     else if (b.id === 'b-text') copyText(personText(V.tab, V.who[V.tab])).then(() => toast('복사했어요. 카톡에 붙여 넣으면 돼요'));
     else if (b.id === 'b-clash') openClashes();
+    else if (b.dataset.grp) openGrp(b.dataset.grp === '1' ? V.who.st : '');
   });
   dlg.addEventListener('click', e => {
     if (e.target === dlg) { dlg.close(); return; }
@@ -563,14 +569,25 @@ ${DEMO ? '' : '<button type="button" class="btn big" id="m-out">나가기</butto
     else if (b.id === 'i-share' && IMG) navigator.share({ files: [IMG.file] }).catch(() => {});
     else if (b.id === 'm-inst' && installEv) { installEv.prompt(); installEv = null; dlg.close(); }
     else if (b.id === 'm-copy') { copyText(new URL('./', location.href).href).then(() => toast('선생님용 주소를 복사했어요')); dlg.close(); }
+    else if (b.id === 'm-grp') { dlg.close(); openGrp(); }
     else if (b.id === 'm-out') { KEY = ''; store.del(KK); dlg.close(); showLock('key'); }
     else if (b.dataset.cl != null) { const x = CL.list[+b.dataset.cl]; if (x) { V.day = x.d; dlg.close(); render(); openVi(x.a); } }
   });
   dlg.addEventListener('change', e => { if (e.target.closest('.fld') && E && $('#e-sub')) { edRead(); edSync(); } });
 
+  // 반 바꾸기: 화면과 계산은 사이트와 같은 ../grp.js 를 써요
+  function openGrp(name) {
+    if (RO) return; if (!window.ElmuGrp) return toast('인터넷에 연결한 뒤 다시 열어 주세요');
+    ElmuGrp.open({
+      lessons: () => S.lessons, cfg: () => S.cfg, me: () => ME || store.get('elmu-at-name') || store.get('elmu-tb-name') || '앱', toast,
+      commit: (ch, cfg, msg) => { if (!RO) apply({ ...ch, cfg }, msg); },
+      show: n => { V.tab = 'st'; V.who.st = n; render(); }
+    }, name);
+  }
+
   // ---------- 들어가기 ----------
   function showLock(need) {
-    dropAt();
+    dropAt(); if (window.ElmuGrp) ElmuGrp.close();
     $('#app').hidden = true; $('#lock').hidden = false;
     if (dlg.open) dlg.close();
     $('#lk-err').textContent = need === 'set' ? '관리자 비밀번호가 아직 없어요. 관리자 사이트에서 먼저 정해 주세요.' : '';
