@@ -1,6 +1,6 @@
-/* 엘뮤 2027 겨울 캠프 · 반 바꾸기 (관리자만)
+/* 엘뮤 2027 겨울 캠프 · 반·피아노 바꾸기 (관리자만)
    사이트(board.html)와 앱(app/admin.html)이 같이 써요. 학생을 고르고 반을 바꾸면
-   청음·저녁 수업 명단을 옮기고, 겹치는 피아노는 빈 시간으로 옮겨요. 저장 전에 달라지는 내용을 먼저 보여 줘요. */
+   청음·저녁 수업 명단을 옮기고, 겹치는 피아노는 빈 시간으로 옮겨요. 피아노 연습도 하루 몇 타임인지 늘리고 줄여요. 저장 전에 달라지는 내용을 먼저 보여 줘요. */
 window.ElmuGrp = (() => {
   'use strict';
   const CAMPS = { 1: { start: [2027, 0, 4], weeks: 4 }, 2: { start: [2027, 1, 15], weeks: 2 } };
@@ -41,13 +41,15 @@ window.ElmuGrp = (() => {
     return `${dayTxt(L.map(l => +l.d))} ${fmt(s)}–${fmt(e)}`;
   }
 
-  /* 바꾸기 계획. q = { name, weeks:[[c,w]…], ear: 반 이름 목록 | null(그대로), eve: { 과목: true|false } } */
+  /* 바꾸기 계획. q = { name, weeks:[[c,w]…], ear: 반 이름 목록 | null(그대로), eve: { 과목: true|false }, pia: 하루 피아노 타임 수 | null, pt: 넣거나 뺄 시간(분) | null } */
   function plan(lessons, cfg, q, by) {
-    const n = q.name, occ = [], out = { up: [], del: [], add: [], rem: [], moves: [], swaps: [], lost: [], warn: [], rest: [], none: [] };
+    const n = q.name, occ = [], out = { up: [], del: [], add: [], rem: [], moves: [], swaps: [], padd: [], pdel: [], short: [], slots: [], lost: [], warn: [], rest: [], none: [] };
     const camps = [...new Set(q.weeks.map(x => x[0]))], has = (c, w) => q.weeks.some(x => x[0] === c && x[1] === w);
     lessons.filter(l => camps.includes(+l.c)).forEach(l => wksOf(l).forEach(w => occ.push({ l, c: +l.c, w, d: +l.d, s: +l.s, e: +l.e, rm: l.rm || '', st: l.st || [], ch: false })));
+    const idx = new Map(); occ.forEach(o => { const k = o.c + '-' + o.w + '-' + o.d; if (!idx.has(k)) idx.set(k, []); idx.get(k).push(o); });
+    const at = (c, w, d) => idx.get(c + '-' + w + '-' + d) || []; // 그날 수업만
     // 쉬는 날: 낮 수업이 하나도 없는 날 (그 달에 낮 수업이 있는 학생만)
-    const dayKey = o => o.c + '-' + o.w + '-' + o.d, on = new Set(occ.filter(o => o.e <= DAYEND && o.st.includes(n)).map(dayKey)), active = c => [...on].some(k => +k[0] === c);
+    const dayKey = o => o.c + '-' + o.w + '-' + o.d, on = new Set(occ.filter(o => o.e <= DAYEND && o.st.includes(n)).map(dayKey)), act = new Set([...on].map(k => +k[0])), active = c => act.has(c);
     const isRest = o => o.d < 5 && active(o.c) && !on.has(dayKey(o));
     const added = [], freed = [];
     occ.forEach(o => {
@@ -63,16 +65,16 @@ window.ElmuGrp = (() => {
     if (q.ear) q.ear.forEach(v => camps.forEach(c => { if (!occ.some(o => o.c === c && isEar(o.l) && o.l.lv === v)) out.none.push(`${c}월에는 청음 ${v} 수업이 없어요`); }));
     // 새 반과 겹치는 수업
     const hit = new Map();
-    added.forEach(a => occ.forEach(p => {
-      if (p === a || p.c !== a.c || p.w !== a.w || p.d !== a.d || !p.st.includes(n) || !over(p, a)) return;
+    added.forEach(a => at(a.c, a.w, a.d).forEach(p => {
+      if (p === a || !p.st.includes(n) || !over(p, a)) return;
       if (!isPia(p.l)) { out.warn.push([p, a]); return; }
       const k = [p.c, p.d, p.l.id].join('|'); if (!hit.has(k)) hit.set(k, new Set()); hit.get(k).add(p);
     }));
     const slots = c => { const m = new Map(); occ.forEach(o => { if (o.c === c && isPia(o.l) && !hitAll.has(o)) m.set(o.s + '-' + o.e, [o.s, o.e]); }); return [...m.values()].sort((a, b) => a[0] - b[0]); };
     const hitAll = new Set([...hit.values()].flatMap(x => [...x])), base = {}; camps.forEach(c => { base[c] = slots(c); });
     hitAll.forEach(p => { p.gone = true; });
-    const busyMe = (c, w, d, s, e) => occ.some(o => !o.gone && o.c === c && o.w === w && o.d === d && o.st.includes(n) && o.s < e && s < o.e);
-    const busyRm = (c, w, d, s, e, rm) => occ.some(o => !o.gone && o.c === c && o.w === w && o.d === d && o.rm === rm && o.s < e && s < o.e);
+    const busyMe = (c, w, d, s, e) => at(c, w, d).some(o => !o.gone && o.st.includes(n) && o.s < e && s < o.e);
+    const busyRm = (c, w, d, s, e, rm) => at(c, w, d).some(o => !o.gone && o.rm === rm && o.s < e && s < o.e);
     const mine = {}, withM = {};
     function place(P) { // 같은 요일의 같은 피아노: 여러 주를 한 번에 옮길 곳
       const { c, d, s, rm } = P[0], fr = freed.filter(f => f.c === c && f.d === d).map(f => f.s);
@@ -86,7 +88,7 @@ window.ElmuGrp = (() => {
     // 빈 방이 없을 때: 그 시간에 올 수 있는 다른 학생과 피아노 시간을 맞바꿔요
     function trade(p) {
       const { c, w, d, s, e, rm } = p, fr = base[c].filter(x => !busyMe(c, w, d, x[0], x[1])); if (!rm || busyRm(c, w, d, s, e, rm)) return false;
-      const cand = occ.filter(o => !o.gone && o !== p && o.c === c && o.w === w && o.d === d && isPia(o.l) && o.rm && o.st.length === 1 && o.st[0] !== n && fr.some(x => x[0] === o.s && x[1] === o.e) && !occ.some(z => z !== o && !z.gone && z.c === c && z.w === w && z.d === d && z.st.includes(o.st[0]) && z.s < e && s < z.e));
+      const cand = at(c, w, d).filter(o => !o.gone && o !== p && isPia(o.l) && o.rm && o.st.length === 1 && o.st[0] !== n && fr.some(x => x[0] === o.s && x[1] === o.e) && !at(c, w, d).some(z => z !== o && !z.gone && z.st.includes(o.st[0]) && z.s < e && s < z.e));
       cand.sort((a, b) => (withM[b.st[0]] || 0) - (withM[a.st[0]] || 0) || Math.abs(a.s - s) - Math.abs(b.s - s) || a.st[0].localeCompare(b.st[0], 'ko'));
       const o = cand[0]; if (!o) return false; const m = o.st[0], t = [o.s, o.e, o.rm]; withM[m] = (withM[m] || 0) + 1;
       out.swaps.push({ n: m, c, w, d, s0: o.s, r0: o.rm, s, rm }); o.ch = true; [o.s, o.e, o.rm] = [s, e, rm]; put([p], t); return true;
@@ -95,13 +97,47 @@ window.ElmuGrp = (() => {
       const P = [...x].sort((a, b) => a.w - b.w), t = place(P); if (t) { put(P, t); return; }
       P.forEach(p => { const u = place([p]); if (u) put([p], u); else if (!(q.swap && trade(p))) { out.lost.push({ c: p.c, w: p.w, d: p.d, s0: p.s, r0: p.rm }); p.ch = true; p.st = p.st.filter(y => y !== n); p.gone = !p.st.length; } });
     });
+    // 피아노 늘리기·줄이기: 고른 주의 날마다 하루 타임 수를 맞춰요
+    const fresh = new Set();
+    if (q.pia != null) {
+      out.lost = [];
+      const T = {}, days = [...new Set(occ.filter(o => isPia(o.l) && has(o.c, o.w)).map(dayKey))].map(k => k.split('-').map(Number)).map(([c, w, d]) => ({ c, w, d }));
+      const restD = days.filter(isRest), go = days.filter(x => !isRest(x));
+      const own = x => at(x.c, x.w, x.d).filter(o => !o.gone && isPia(o.l) && o.st.includes(n));
+      // 줄이기: 고른 시간부터, 없으면 늦은 시간부터
+      go.forEach(x => { const P = own(x).sort((a, b) => (b.s === q.pt) - (a.s === q.pt) || b.s - a.s); P.slice(0, Math.max(0, P.length - q.pia)).forEach(o => { out.pdel.push({ c: x.c, w: x.w, d: x.d, s: o.s, rm: o.rm }); o.st = o.st.filter(y => y !== n); o.ch = true; o.gone = !o.st.length; }); });
+      // 늘리기
+      const roomsOf = c => { if (T[c]) return T[c]; const k = {}; occ.forEach(o => { if (o.c === c && isPia(o.l) && o.rm) k[o.rm] = (k[o.rm] || 0) + 1; }); return (T[c] = k); };
+      const today = X => new Set(X.flatMap(x => at(x.c, x.w, x.d)).filter(o => isPia(o.l) && o.rm).map(o => o.rm));
+      const freeRooms = (X, s, e) => { const k = roomsOf(X[0].c), t = today(X), mineToday = new Set(own(X[0]).map(o => o.rm)); return Object.keys(k).filter(r => X.every(x => !busyRm(x.c, x.w, x.d, s, e, r))).sort((a, b) => mineToday.has(b) - mineToday.has(a) || (mine[b] || 0) - (mine[a] || 0) || t.has(b) - t.has(a) || k[b] - k[a] || a.localeCompare(b, 'ko', { numeric: true })); };
+      const can = (x, s, e) => !busyMe(x.c, x.w, x.d, s, e);
+      let need = go.map(x => ({ ...x, k: q.pia - own(x).length })).filter(x => x.k > 0);
+      if (need.length) camps.forEach(c => base[c].forEach(([s, e]) => { let z = out.slots.find(y => y.s === s); if (!z) out.slots.push(z = { s, f: 0 }); z.f += need.filter(x => x.c === c && can(x, s, e) && freeRooms([x], s, e).length).length; }));
+      if (need.length) out.rest.push(...restD);
+      out.slots.sort((a, b) => a.s - b.s); out.needDays = need.length;
+      const picked = {}, sample = {}, stamp = 'pa' + Date.now().toString(36);
+      const order = X => { const B = base[X[0].c], me = own(X[0]).map(o => B.findIndex(b => b[0] === o.s)); return B.map((b, i) => { const z = out.slots.find(y => y.s === b[0]) || { f: 0 }; return [b, (b[0] === q.pt ? -1000 : 0) + (me.length ? Math.min(...me.map(j => Math.abs(j - i))) : i) + (need.length - z.f) / Math.max(1, need.length) * 12 - (picked[b[0]] ? 6 : 0)]; }).sort((a, b) => a[1] - b[1]).map(x => x[0]); };
+      const give = (X, s, e, rm) => { const c = X[0].c; if (!sample[c]) sample[c] = (occ.find(o => o.c === c && isPia(o.l) && o.l.st.includes(n)) || occ.find(o => o.c === c && isPia(o.l))).l; const l = { ...sample[c], id: uid(), d: X[0].d, m: '', st: [n], g: stamp }; fresh.add(l); X.forEach(x => { const o = { l, c, w: x.w, d: x.d, s, e, rm, st: [n], ch: true }; occ.push(o); at(c, x.w, x.d).push(o); out.padd.push({ c, w: x.w, d: x.d, s, rm }); }); picked[s] = 1; mine[rm] = (mine[rm] || 0) + 1; };
+      // 빈 방이 없을 때: 다른 학생의 피아노를 그 학생이 되는 빈 자리로 옮기고 그 자리에 넣어요
+      const shift = x => { const B = order([x]).filter(([s, e]) => can(x, s, e)); for (const [s, e] of B) { const M = at(x.c, x.w, x.d).filter(o => !o.gone && isPia(o.l) && o.s === s && o.e === e && o.st.length === 1 && o.st[0] !== n).sort((a, b) => (withM[b.st[0]] || 0) - (withM[a.st[0]] || 0)); for (const o of M) for (const [s2, e2] of base[x.c]) { const m = o.st[0]; if (s2 === s || at(x.c, x.w, x.d).some(z => z !== o && !z.gone && z.st.includes(m) && z.s < e2 && s2 < z.e)) continue; const r2 = freeRooms([x], s2, e2)[0]; if (!r2) continue; const r = o.rm; withM[m] = (withM[m] || 0) + 1; out.swaps.push({ n: m, c: x.c, w: x.w, d: x.d, s0: s, r0: r, s: s2, rm: r2 }); o.ch = true; [o.s, o.e, o.rm] = [s2, e2, r2]; give([x], s, e, r); return true; } } return false; };
+      while (need.length) {
+        const next = [], by_ = new Map(); need.forEach(x => { const k = x.c + '-' + x.d; if (!by_.has(k)) by_.set(k, []); by_.get(k).push(x); });
+        [...by_.values()].forEach(X => {
+          const all = order(X).map(([s, e]) => X.every(x => can(x, s, e)) ? [s, e, freeRooms(X, s, e)[0]] : null).find(t => t && t[2]);
+          const single = q.pt != null && X.length > 1 && all && all[0] !== q.pt; // 고른 시간이 되는 주만이라도 그 시간에 넣어요
+          if (all && !single) { give(X, ...all); X.forEach(x => next.push({ ...x, k: x.k - 1 })); return; }
+          X.forEach(x => { const t = order([x]).map(([s, e]) => can(x, s, e) ? [s, e, freeRooms([x], s, e)[0]] : null).find(y => y && y[2]); if (t) give([x], ...t); else if (!(q.swap && shift(x))) { for (let i = 0; i < x.k; i++) out.short.push({ c: x.c, w: x.w, d: x.d }); return; } next.push({ ...x, k: x.k - 1 }); });
+        });
+        need = next.filter(x => x.k > 0);
+      }
+    }
     // 주별로 푼 것을 다시 수업으로 묶기
     const sig = o => JSON.stringify([o.c, o.d, o.s, o.e, o.l.sub, o.l.lv || '', o.l.tc || '', o.rm, o.l.m || '', o.st.slice().sort()]);
     const touched = new Set(occ.filter(o => o.ch).map(o => o.l)), sigs = new Set(occ.filter(o => touched.has(o.l) && !o.gone).map(sig));
-    occ.forEach(o => { if (!touched.has(o.l) && !o.gone && sigs.has(sig(o)) && !isPia(o.l)) touched.add(o.l); });
+    occ.forEach(o => { if (!touched.has(o.l) && !o.gone && sigs.has(sig(o)) && (!isPia(o.l) || o.st.includes(n))) touched.add(o.l); });
     const G = new Map(); occ.filter(o => touched.has(o.l) && !o.gone).forEach(o => { const k = sig(o); if (!G.has(k)) G.set(k, []); G.get(k).push(o); });
     const used = new Set();
-    const same = (o, l, ws) => wksOf(l).join() === ws.join() && +l.s === o.s && +l.e === o.e && (l.rm || '') === o.rm && JSON.stringify(l.st.slice().sort()) === JSON.stringify(o.st.slice().sort());
+    const same = (o, l, ws) => !fresh.has(l) && wksOf(l).join() === ws.join() && +l.s === o.s && +l.e === o.e && (l.rm || '') === o.rm && JSON.stringify(l.st.slice().sort()) === JSON.stringify(o.st.slice().sort());
     const list = [...G.values()].map(O => ({ O, ws: [...new Set(O.map(o => o.w))].sort() }));
     list.forEach(x => { const k = x.O.find(o => same(o, o.l, x.ws) && !used.has(o.l.id)); if (k) { used.add(k.l.id); x.keep = true; } });
     list.filter(x => !x.keep).forEach(x => {
@@ -111,13 +147,14 @@ window.ElmuGrp = (() => {
       if (r.g) r.g = `${String(r.g).split('~')[0].slice(0, 28)}~${isPia(r) ? r.s + r.rm : r.st.length}${x.ws.join('')}`;
       out.up.push(r);
     });
-    touched.forEach(l => { if (!used.has(l.id)) out.del.push(l.id); });
+    touched.forEach(l => { if (!used.has(l.id) && !fresh.has(l)) out.del.push(l.id); });
     // 학생 정보: 이름 옆 반 이름과 바꾼 기록 (기록은 관리자에게만 보여요)
     const c2 = JSON.parse(JSON.stringify(cfg)); let s = (c2.students || []).find(x => x.n === n); if (!s) { s = { n, t: '', lv: '', m: '' }; (c2.students = c2.students || []).push(s); }
     if (q.ear) s.lv = MAIN.find(v => q.ear.includes(v)) || '';
     const t0 = q.was || '', parts = [];
     if (q.ear) parts.push(`${t0 || '청음 없음'} → ${q.ear.join('+') || '청음 없음'}`);
     Object.keys(q.eve || {}).forEach(k => parts.push(`${k} ${q.eve[k] ? '넣기' : '빼기'}`));
+    if (q.pia != null) parts.push(`피아노 ${q.pwas ?? 0} → ${q.pia}타임`);
     const d = new Date(); out.text = `${parts.join(', ')} · ${wkTxt(q.weeks)}`;
     s.h = [...(s.h || []), { a: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`, b: by || '', t: out.text }].slice(-5);
     out.cfg = c2; out.any = !!(out.up.length || out.del.length);
@@ -135,7 +172,7 @@ window.ElmuGrp = (() => {
 #gp p{margin:0;color:#5c7386}#gp h3{margin:18px 0 8px;font-size:15px;font-weight:800;color:#1e5b8c}#gp h3 small{font-weight:500;color:#5c7386;margin-left:6px;font-size:13px}
 #gp .cls{border:1px solid #d5e2ec;border-radius:14px;padding:10px 12px;margin-top:10px}#gp .cls>b{font-size:16px}#gp .cls>b small{font-weight:500;color:#5c7386;margin-left:6px;font-size:13px}
 #gp .ch{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}#gp .ch button{padding:0 12px;border-radius:10px}#gp .cls .ch button{background:#edf5fb;border-color:transparent}
-#gp .ch button[aria-pressed=true]{background:#1e5b8c;border-color:#1e5b8c;color:#fff}#gp .ch button small{display:block;font-weight:500;font-size:12px;opacity:.8;line-height:1.2}#gp .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}#gp .two button{min-height:54px;padding:6px 12px;text-align:left}
+#gp .ch button[aria-pressed=true]{background:#1e5b8c;border-color:#1e5b8c;color:#fff}#gp .ch button small{display:block;font-weight:500;font-size:12px;opacity:.8;line-height:1.2}#gp .pn{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}#gp .pn button{padding:0 4px}#gp .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}#gp .two button{min-height:54px;padding:6px 12px;text-align:left}
 #gp .pv{background:#edf5fb;border-radius:14px;padding:12px 14px;margin-top:16px}#gp .pv b{display:block}#gp .pv ul{margin:4px 0 0;padding-left:18px}#gp .pv li{margin:2px 0}#gp .pv li.r{color:#c8102e;font-weight:600}
 #gp .un{display:flex;align-items:center;gap:10px;background:#e3f1fc;border-radius:12px;padding:8px 8px 8px 14px;margin:4px 0 0}#gp .un span{flex:1;font-weight:600}
 #gp .lg{margin:6px 0 0;padding:0;list-style:none;font-size:13.5px}#gp .lg li{padding:6px 0;border-top:1px solid #e3ecf3}#gp .lg small{color:#5c7386}
@@ -144,7 +181,7 @@ window.ElmuGrp = (() => {
   const names = l => new Set(l.flatMap(x => x.st || []));
   function build() {
     const s = document.createElement('style'); s.textContent = CSS; document.head.appendChild(s);
-    D = document.createElement('dialog'); D.id = 'gp'; D.setAttribute('aria-label', '반 바꾸기'); document.body.appendChild(D);
+    D = document.createElement('dialog'); D.id = 'gp'; D.setAttribute('aria-label', '반·피아노 바꾸기'); document.body.appendChild(D);
     D.addEventListener('click', e => { if (e.target === D) { D.close(); return; } const b = e.target.closest('button'); if (b) click(b); });
   }
   function options(L) { // 고를 수 있는 청음 반: 있는 반 + 함께 듣는 반
@@ -159,7 +196,7 @@ window.ElmuGrp = (() => {
     all.forEach(n => { const e = nowEar(L, n); (e.length ? e : ['']).forEach(v => { (by[v] = by[v] || []).push(n); }); });
     const chip = n => `<button type="button" data-n="${esc(n)}">${esc(n)}</button>`;
     const log = (X.cfg().students || []).flatMap(s => (s.h || []).map(h => ({ ...h, n: s.n }))).sort((a, b) => b.a.localeCompare(a.a)).slice(0, 6);
-    D.innerHTML = `<div class="gh"><h2>반 바꾸기</h2><button type="button" data-a="x">닫기</button></div><div class="gb">
+    D.innerHTML = `<div class="gh"><h2>반·피아노 바꾸기</h2><button type="button" data-a="x">닫기</button></div><div class="gb">
 <p>바꿀 학생의 이름을 눌러 주세요.</p>${LAST ? `<div class="un"><span>${esc(LAST.name)} · ${esc(LAST.text)}</span><button type="button" data-a="undo">되돌리기</button></div>` : ''}
 ${LV.filter(v => by[v] || L.some(l => isEar(l) && l.lv === v)).map(v => `<div class="cls"><b>${esc(v)} <small>${earInfo(L, v)} · ${(by[v] || []).length}명</small></b><div class="ch">${(by[v] || []).map(chip).join('') || '<p>학생이 없어요</p>'}</div></div>`).join('')}
 ${by[''] ? `<div class="cls"><b>청음 없음 <small>${by[''].length}명</small></b><div class="ch">${by[''].map(chip).join('')}</div></div>` : ''}
@@ -168,7 +205,7 @@ ${log.length ? `<h3>최근에 바꾼 내용</h3><ul class="lg">${log.map(h => `<
   function start(n) {
     const L = X.lessons(), mine = c => L.some(l => +l.c === c && l.st.includes(n) && l.e <= DAYEND);
     let W = WEEKS.filter(([c, w]) => !past(c, w) && mine(c)); if (!W.length) W = WEEKS.filter(([c, w]) => !past(c, w)); if (!W.length) W = WEEKS.slice(-1);
-    Q = { name: n, weeks: W, ear: null, eve: {}, swap: false }; Q.now = nowEar(L, n, [...new Set(W.map(x => x[0]))]); drawOne();
+    Q = { name: n, weeks: W, ear: null, eve: {}, swap: false, pia: null, pt: null }; Q.now = nowEar(L, n, [...new Set(W.map(x => x[0]))]); drawOne();
   }
   const lines = P => { // 달라지는 내용을 한 줄씩
     const out = [], grp = (A, k) => { const m = new Map(); A.forEach(o => { const s = k(o); if (!m.has(s)) m.set(s, []); m.get(s).push(o); }); return [...m.values()]; };
@@ -176,30 +213,53 @@ ${log.length ? `<h3>최근에 바꾼 내용</h3><ul class="lg">${log.map(h => `<
     const cls = o => isEar(o.l) ? '청음 ' + o.l.lv : o.l.sub;
     grp(P.rem, cls).forEach(O => out.push([`${cls(O[0])}에서 빠져요`, when(O)]));
     grp(P.add, cls).forEach(O => out.push([`${cls(O[0])}에 들어가요`, when(O)]));
-    // 옮기는 피아노: 요일 → 어디에서 어디로
-    const mv = grp(P.moves, o => [o.c, o.s0, o.r0, o.s, o.rm].join('|')).flatMap(O => grp(O, o => O.filter(y => y.d === o.d).map(y => y.w).sort().join()));
-    mv.forEach(O => out.push([`피아노 ${dayTxt(O.map(o => o.d))} ${fmt(O[0].s0)} ${O[0].r0} → ${fmt(O[0].s)} ${O[0].rm}`, when(O)]));
-    grp(grp(P.swaps, o => [o.n, o.c, o.s0, o.r0, o.s, o.rm].join('|')).flatMap(O => grp(O, o => O.filter(y => y.d === o.d).map(y => y.w).sort().join())), O => O[0].n).forEach(A => A.forEach(O => out.push([`${O[0].n} 학생 피아노 ${dayTxt(O.map(o => o.d))} ${fmt(O[0].s0)} ${O[0].r0} → ${fmt(O[0].s)} ${O[0].rm}`, when(O)])));
-    grp(P.lost, o => o.s0).forEach(O => out.push([`피아노 ${fmt(O[0].s0)} 한 타임이 빠져요. 그날은 빈 방이 없어요: ${[...new Set(O.map(o => o.c * 100 + o.w * 10 + o.d))].sort((a, b) => a - b).map(k => [dateOf(Math.floor(k / 100), Math.floor(k / 10) % 10, k % 10), k % 10]).map(([x, d]) => `${md(x)}(${DN[d]})`).join(', ')}`, '', 1]));
+    // 피아노: 같은 시간·방이면 요일과 주를 묶어 한 줄로
+    const byDay = O => { const W = d => [...new Set(O.filter(y => y.d === d).map(y => y.c + '-' + y.w))].sort().join(); return grp(O, o => W(o.d)); };
+    const pl = (A, key, txt) => grp(A, key).forEach(G => byDay(G).forEach(O => out.push([txt(O[0], dayTxt(O.map(o => o.d))), when(O)])));
+    pl(P.moves, o => [o.s0, o.r0, o.s, o.rm].join('|'), (o, d) => `피아노 ${d} ${fmt(o.s0)} ${o.r0} → ${fmt(o.s)} ${o.rm}`);
+    pl(P.padd.slice().sort((a, b) => a.s - b.s), o => [o.s, o.rm].join('|'), (o, d) => `피아노 ${d} ${fmt(o.s)} ${o.rm} 넣어요`);
+    pl(P.pdel.slice().sort((a, b) => a.s - b.s), o => o.s, (o, d) => `피아노 ${d} ${fmt(o.s)} 빼요`);
+    pl(P.swaps.slice().sort((a, b) => a.n.localeCompare(b.n, 'ko')), o => [o.n, o.s0, o.r0, o.s, o.rm].join('|'), (o, d) => `${o.n} 학생 피아노 ${d} ${fmt(o.s0)} ${o.r0} → ${fmt(o.s)} ${o.rm}`);
+    const days = A => [...new Set(A.map(o => o.c * 100 + o.w * 10 + o.d))].sort((a, b) => a - b).map(k => `${md(dateOf(Math.floor(k / 100), Math.floor(k / 10) % 10, k % 10))}(${DN[k % 10]})`).join(', ');
+    if (P.short.length) out.push([`빈 방이 없어서 피아노를 못 넣는 날: ${days(P.short)}`, '', 1]);
+    grp(P.lost, o => o.s0).forEach(O => out.push([`피아노 ${fmt(O[0].s0)} 한 타임이 빠져요. 그날은 빈 방이 없어요: ${days(O)}`, '', 1]));
     grp(P.warn, x => [x[0].l.sub, x[0].l.lv, x[1].l.lv].join('|')).forEach(O => out.push([`${[O[0][0].l.sub, O[0][0].l.lv].filter(Boolean).join(' ')}와 시간이 겹쳐요: ${[...new Set(O.map(([p]) => md(dateOf(p.c, p.w, p.d)) + '(' + DN[p.d] + ')'))].join(', ')}`, '', 1]));
     const rest = [...new Set(P.rest.filter(o => o.d < 5).map(o => o.c * 100 + o.w * 10 + o.d))].sort().map(k => dateOf(Math.floor(k / 100), Math.floor(k / 10) % 10, k % 10));
     if (rest.length) out.push([`쉬는 날에는 넣지 않아요: ${rest.length > 8 ? rest.length + '일' : rest.map(md).join(', ')}`, '']);
     P.none.forEach(t => out.push([t, '', 1]));
     return out;
   };
-  const sumTxt = P => { if (!P || !P.any) return ''; const a = []; if (P.moves.length) a.push(`피아노 ${P.moves.length}번 옮김`); if (P.swaps.length) a.push(`다른 학생 피아노 ${P.swaps.length}번 바뀜`); if (P.lost.length) a.push(`<b>피아노 ${P.lost.length}번 빠짐</b>`); if (P.warn.length) a.push('<b>겹치는 수업 있음</b>'); return a.length ? `<p class="gs">${a.join(' · ')} <small>위에서 확인해 주세요</small></p>` : ''; };
+  // 하루 피아노: 쉬는 날을 뺀 날들에서 가장 많은 타임 수와 그 시간
+  function piaNow(L, n, weeks) {
+    const m = {}; L.forEach(l => { if (l.e <= DAYEND && l.st.includes(n)) wksOf(l).forEach(w => { if (weeks.some(x => x[0] === +l.c && x[1] === w)) { const k = l.c + '-' + w + '-' + l.d; (m[k] = m[k] || []); if (isPia(l)) m[k].push(+l.s); } }); });
+    const c = {}, D_ = Object.values(m).map(a => a.sort((x, y) => x - y)); D_.forEach(a => { c[a.length] = (c[a.length] || 0) + 1; }); const k = +(Object.keys(c).sort((a, b) => c[b] - c[a] || b - a)[0] || 0);
+    const t = {}; D_.filter(a => a.length === k).forEach(a => { t[a.join()] = (t[a.join()] || 0) + 1; }); const best = Object.keys(t).sort((a, b) => t[b] - t[a])[0] || '';
+    return { k, times: best ? best.split(',').map(Number) : [], all: [...new Set(D_.flat())].sort((a, b) => a - b) };
+  }
+  // 고른 주에 이 학생의 남은 주가 다 들어 있으면 출석부의 피아노 타임도 같이 바꿔요
+  const allWeeks = (L, n, weeks) => WEEKS.filter(([c, w]) => !past(c, w) && L.some(l => +l.c === c && l.e <= DAYEND && l.st.includes(n) && wksOf(l).includes(w))).every(([c, w]) => weeks.some(x => x[0] === c && x[1] === w));
+  async function sheetP(n, v) { // 출석부 피아노 타임: 예전 값을 돌려줘요
+    const A = X.api; if (!A) return null;
+    try { const r = await A.jp({ action: 'atRead', key: A.key() }), s = r.ok && (r.students || []).find(x => x.n === n); if (!s || String(s.p) === String(v)) return null; await A.post({ action: 'atInfo', key: A.key(), data: JSON.stringify([{ n, g: s.g || '', r: s.r || '', p: String(v) }]) }); return String(s.p ?? ''); } catch (e) { return null; }
+  }
+  const sumTxt = P => { if (!P || !P.any) return ''; const a = []; if (P.padd.length) a.push(`피아노 ${P.padd.length}번 넣음`); if (P.pdel.length) a.push(`피아노 ${P.pdel.length}번 뺌`); if (P.short.length) a.push(`<b>${new Set(P.short.map(o => o.c + '-' + o.w + '-' + o.d)).size}일은 빈 방 없음</b>`); if (P.moves.length) a.push(`피아노 ${P.moves.length}번 옮김`); if (P.swaps.length) a.push(`다른 학생 피아노 ${P.swaps.length}번 바뀜`); if (P.lost.length) a.push(`<b>피아노 ${P.lost.length}번 빠짐</b>`); if (P.warn.length) a.push('<b>겹치는 수업 있음</b>'); return a.length ? `<p class="gs">${a.join(' · ')} <small>위에서 확인해 주세요</small></p>` : ''; };
   function drawOne() {
     const L = X.lessons(), n = Q.name, cur = Q.now.join('+'), pick = Q.ear ? Q.ear.join('+') : cur, y = D.querySelector('.gb') ? D.querySelector('.gb').scrollTop : 0;
-    const eveCh = Object.keys(Q.eve).length, P = (Q.ear || eveCh) && Q.weeks.length ? plan(L, X.cfg(), { ...Q, was: cur, eve: eveCh ? Q.eve : null }, X.me()) : null; Q.plan = P;
+    const eveCh = Object.keys(Q.eve).length, pn = piaNow(L, n, Q.weeks), run = z => plan(L, X.cfg(), { ...Q, ...z, was: cur, pwas: pn.k, eve: eveCh ? Q.eve : null }, X.me()); if (Q.pia === pn.k) { Q.pia = null; Q.pt = null; }
+    const P = (Q.ear || eveCh || Q.pia != null) && Q.weeks.length ? run({}) : null; Q.plan = P; Q.pwas = pn.k;
+    const miss = p => p.lost.length + p.short.length, canSwap = P && (Q.swap || (miss(P) && miss(run({ swap: true })) < miss(P)));
+    const pk = Q.pia == null ? pn.k : Q.pia, up = Q.pia != null && Q.pia > pn.k, tm = Q.pia == null ? [] : up ? P ? P.slots.filter(z => z.f) : [] : Q.pia ? pn.all.map(s => ({ s, f: 0 })) : [];
     const has = (c, w) => Q.weeks.some(x => x[0] === c && x[1] === w), ro_ = P ? lines(P) : [];
     D.innerHTML = `<div class="gh"><button type="button" data-a="back" aria-label="학생 목록으로">‹ 목록</button><h2>${esc(n)}</h2><button type="button" data-a="x">닫기</button></div><div class="gb">
 <p>지금 ${cur ? '청음 ' + esc(cur) : '듣는 청음 반이 없어요'}</p>
 <h3>청음 반</h3><div class="ch two">${options(L).concat(['']).map(v => `<button type="button" data-ear="${esc(v)}" aria-pressed="${pick === v}">${v ? esc(v.replace('+', ' + ')) : '청음 없음'}<small>${v ? v.split('+').map(z => earInfo(L, z)).join(', ') : '모든 청음에서 빼기'}</small></button>`).join('')}</div>
+<h3>피아노 연습 <small>지금 하루 ${pn.k}타임${pn.times.length ? ` (${pn.times.map(fmt).join(', ')})` : ''}</small></h3><div class="ch pn">${[0, 1, 2, 3, 4].map(k => `<button type="button" data-pia="${k}" aria-pressed="${pk === k}">${k ? k + '타임' : '없음'}</button>`).join('')}</div>
+${tm.length ? `<p style="margin:10px 0 0;font-weight:600;color:#16324a">${up ? '몇 시에 넣을까요?' : '몇 시 것을 뺄까요?'}</p><div class="ch"><button type="button" data-pt="" aria-pressed="${Q.pt == null}">알아서</button>${tm.map(z => `<button type="button" data-pt="${z.s}" aria-pressed="${Q.pt === z.s}">${fmt(z.s)}${up ? `<small>${z.f >= P.needDays ? '모두 가능' : z.f + '일 가능'}</small>` : ''}</button>`).join('')}</div>` : ''}
 ${eves(L).length ? `<h3>저녁 · 토요일 수업</h3><div class="ch">${eves(L).map(s => { const o = s in Q.eve ? Q.eve[s] : eveOn(L, n, s, Q.weeks); return `<button type="button" data-eve="${esc(s)}" aria-pressed="${o}">${esc(s)}</button>`; }).join('')}</div>` : ''}
 <h3>언제 바꿀까요? <small>눌러서 넣고 빼요</small></h3><div class="ch">${WEEKS.map(([c, w]) => `<button type="button" data-w="${c}-${w}" aria-pressed="${has(c, w)}">${c}월 ${w}주<small>${md(dateOf(c, w, 0))}–${md(dateOf(c, w, 4))}</small></button>`).join('')}</div>
-${P ? `<div class="pv"><b>${P.any ? '이렇게 바뀌어요' : '달라지는 것이 없어요'}</b>${ro_.length ? `<ul>${ro_.map(([t, w, r]) => `<li${r ? ' class="r"' : ''}>${esc(t)}${w ? ` <small>(${esc(w)})</small>` : ''}</li>`).join('')}</ul>` : ''}${P.lost.length || Q.swap ? `<div class="ch"><button type="button" data-a="swap" aria-pressed="${Q.swap}">다른 학생과 시간을 바꿔서 피아노 채우기</button></div>` : ''}</div>` : ''}
+${P ? `<div class="pv"><b>${P.any ? '이렇게 바뀌어요' : '달라지는 것이 없어요'}</b>${ro_.length ? `<ul>${ro_.map(([t, w, r]) => `<li${r ? ' class="r"' : ''}>${esc(t)}${w ? ` <small>(${esc(w)})</small>` : ''}</li>`).join('')}</ul>` : ''}${canSwap ? `<div class="ch"><button type="button" data-a="swap" aria-pressed="${Q.swap}">다른 학생과 시간을 바꿔서 피아노 채우기</button></div>` : ''}</div>` : ''}
 ${X.show ? '<div class="ch" style="margin-top:16px"><button type="button" data-a="show">이 학생 시간표에서 하나씩 고치기</button></div>' : ''}</div>
-<div class="gf">${sumTxt(P)}<button type="button" class="gp-p" data-a="go"${P && P.any ? '' : ' disabled'}>${P && P.any ? '이대로 바꾸기' : '바꿀 반을 골라 주세요'}</button></div>`;
+<div class="gf">${sumTxt(P)}<button type="button" class="gp-p" data-a="go"${P && P.any ? '' : ' disabled'}>${P && P.any ? '이대로 바꾸기' : '바꿀 것을 골라 주세요'}</button></div>`;
     D.querySelector('.gb').scrollTop = y;
   }
   function click(b) {
@@ -209,20 +269,22 @@ ${X.show ? '<div class="ch" style="margin-top:16px"><button type="button" data-a
     else if (b.dataset.n) { start(b.dataset.n); D.querySelector('.gb').scrollTop = 0; }
     else if (b.dataset.ear != null) { Q.ear = b.dataset.ear === Q.now.join('+') ? null : b.dataset.ear.split('+').filter(Boolean); drawOne(); }
     else if (b.dataset.eve) { const s = b.dataset.eve, o = eveOn(L, Q.name, s, Q.weeks), v = !(s in Q.eve ? Q.eve[s] : o); if (v === o) delete Q.eve[s]; else Q.eve[s] = v; drawOne(); }
+    else if (b.dataset.pia) { const k = +b.dataset.pia; Q.pia = k === Q.pwas ? null : k; Q.pt = null; Q.swap = false; drawOne(); }
+    else if (b.dataset.pt != null) { Q.pt = b.dataset.pt ? +b.dataset.pt : null; drawOne(); }
     else if (b.dataset.w) { const [c, w] = b.dataset.w.split('-').map(Number), i = Q.weeks.findIndex(x => x[0] === c && x[1] === w); if (i >= 0) Q.weeks.splice(i, 1); else Q.weeks.push([c, w]); Q.weeks.sort((p, q) => p[0] - q[0] || p[1] - q[1]); drawOne(); }
     else if (a === 'swap') { Q.swap = !Q.swap; drawOne(); }
     else if (a === 'show') { D.close(); X.show(Q.name); }
-    else if (a === 'undo' && LAST) { const z = LAST; LAST = null; const c = JSON.parse(JSON.stringify(X.cfg())), i = c.students.findIndex(s => s.n === z.name); if (i >= 0) { if (z.stu) c.students[i] = z.stu; else c.students.splice(i, 1); } X.commit(z.inv, c, `${z.name} 학생을 원래대로 되돌렸어요`); drawList(); }
+    else if (a === 'undo' && LAST) { const z = LAST; LAST = null; const c = JSON.parse(JSON.stringify(X.cfg())), i = c.students.findIndex(s => s.n === z.name); if (i >= 0) { if (z.stu) c.students[i] = z.stu; else c.students.splice(i, 1); } X.commit(z.inv, c, `${z.name} 학생을 원래대로 되돌렸어요`); if (z.p) z.p.then(v => { if (v != null) sheetP(z.name, v); }); drawList(); }
     else if (a === 'go' && Q && Q.plan && Q.plan.any) {
       // 보는 사이에 다른 사람이 고쳤을 수 있어서, 누르는 순간의 시간표로 다시 계산해요
-      const cur = Q.now.join('+'), P = plan(L, X.cfg(), { ...Q, was: cur, eve: Object.keys(Q.eve).length ? Q.eve : null }, X.me());
+      const cur = Q.now.join('+'), P = plan(L, X.cfg(), { ...Q, was: cur, eve: Object.keys(Q.eve).length ? Q.eve : null }, X.me()), pv = Q.pia != null && allWeeks(L, Q.name, Q.weeks) ? Q.pia : null;
       if (JSON.stringify(lines(P)) !== JSON.stringify(lines(Q.plan))) { drawOne(); X.toast('그 사이 시간표가 바뀌어서 다시 계산했어요. 확인하고 눌러 주세요.'); return; }
       const find = id => L.find(l => l.id === id), cp = x => JSON.parse(JSON.stringify(x)), stu = (X.cfg().students || []).find(s => s.n === Q.name);
       LAST = { name: Q.name, text: P.text, stu: stu ? cp(stu) : null, inv: { up: [...P.up.map(l => find(l.id)), ...P.del.map(find)].filter(Boolean).map(cp), del: P.up.filter(l => !find(l.id)).map(l => l.id) } };
-      X.commit({ up: P.up, del: P.del }, P.cfg, `${Q.name} 학생의 반을 바꿨어요`); Q = null; drawList(); D.querySelector('.gb').scrollTop = 0;
+      X.commit({ up: P.up, del: P.del }, P.cfg, `${Q.name} 학생을 바꿨어요`); if (pv != null) LAST.p = sheetP(Q.name, pv); Q = null; drawList(); D.querySelector('.gb').scrollTop = 0;
     }
   }
-  /* ctx: lessons() cfg() me() commit(ch, cfg, msg) toast(t) show(name)? */
+  /* ctx: lessons() cfg() me() commit(ch, cfg, msg) toast(t) show(name)? api{jp,post,key()}? */
   function open(ctx, name) { if (!D) build(); X = ctx; Q = null; if (name) start(name); else drawList(); if (!D.open) D.showModal(); }
   return { open, plan, lines, nowEar, isOpen: () => !!(D && D.open), close: () => { if (D && D.open) D.close(); LAST = null; } };
 })();

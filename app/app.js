@@ -3,7 +3,7 @@
 (() => {
   'use strict';
   const URL0 = 'https://script.google.com/macros/s/AKfycbwqj7bigiiDZiHZFPHU-y6auf8iA6__tobku2qa16cBLJ2dVegI1LcIrt9qLpU2WPIFTA/exec';
-  const BUILD = '20261228b'; // index.html 의 app.js?v= 와 version.json 도 같이 바꿔요
+  const BUILD = '20261228c'; // index.html 의 app.js?v= 와 version.json 도 같이 바꿔요
   const DEMO = new URLSearchParams(location.search).get('demo'); // 연습 화면: 가짜 이름, 저장 안 됨
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -30,7 +30,7 @@
   const LV = ['시작', '초급', '중급', '고급1', '고급2', '서울대'];
   const TG = ['예비고3·N수생', '초등~고2'];
   const HEX = { blue: ['#378add', '#e3eefc', '#0c447c'], pink: ['#d4537e', '#fce6ee', '#82193f'], teal: ['#1d9e75', '#dff4ec', '#085041'], amber: ['#ba7517', '#fbefd9', '#633806'], purple: ['#7f77dd', '#eceafd', '#3c3489'], green: ['#639922', '#e8f3db', '#27500a'], coral: ['#d85a30', '#fbe9e2', '#712b13'], gray: ['#888780', '#efefec', '#3d3d3a'] };
-  const TABS = { all: '전체', st: '학생별', tc: '선생님별', rm: '강의실별', at: '출석' };
+  const TABS = { all: '전체', st: '학생별', tc: '선생님별', rm: '강의실별', at: '출석', cal: '일정' };
 
   const S = { cfg: { students: [], teachers: [], rooms: [], floor: {}, subjects: [] }, lessons: [], rev: 0, at: '' };
   let RO = true, KEY = store.get(KK), ME = store.get('elmu-name');
@@ -228,7 +228,7 @@
   function toast(t) { const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, 2600); }
   const dayLessons = d => S.lessons.filter(l => inCamp(l) && +l.d === d);
   function cur() { // 지금 탭에서 보이는 수업 (그 주)
-    if (V.tab === 'all' || V.tab === 'at') return S.lessons.filter(inCamp);
+    if (['all', 'at', 'cal'].includes(V.tab)) return S.lessons.filter(inCamp);
     const list = people(V.tab);
     if (!list.includes(V.who[V.tab])) V.who[V.tab] = list[0] || '';
     return S.lessons.filter(l => inCamp(l) && match(l, V.tab, V.who[V.tab]));
@@ -245,14 +245,50 @@
     if (!AF || e.origin !== location.origin || e.source !== AF.contentWindow || e.data !== 'elmu-at-lock') return;
     KEY = ''; store.del(KK); showLock('key'); $('#lk-err').textContent = '비밀번호를 다시 넣어 주세요.';
   });
+  // ---------- 전체 일정 (보기만): 준비 사이트의 캘린더를 그대로 보여 줘요. 거기서 고치면 여기도 바뀌어요 ----------
+  let CAL = (() => { try { return JSON.parse(store.get('elmu-app-cal') || 'null'); } catch (e) { return null; } })(), calAt = 0, calErr = false;
+  const HOLI = { '2027-01-01': '신정', '2027-02-06': '설 연휴', '2027-02-07': '설날', '2027-02-08': '설 연휴', '2027-02-09': '대체공휴일' };
+  async function loadCal() {
+    if (Date.now() - calAt < 60000) return; calAt = Date.now();
+    try {
+      const r = await jp({ action: 'cal' }); if (!Array.isArray(r.events)) throw 0;
+      CAL = r.events.filter(e => !/^(seed|x)-/.test(String(e.id)) && /^2027-0[12]/.test(e.d)).map(e => [e.d, String(e.t || ''), e.k || '']); calErr = false; store.set('elmu-app-cal', JSON.stringify(CAL));
+    } catch (e) { calErr = true; calAt = 0; }
+    if (V.tab === 'cal' && !$('#app').hidden) drawCal();
+  }
+  function calDay(k) { // 그날 일정: 청음 → 피아노 → 특강·행사, 같은 이름은 한 번만
+    const seen = new Set(), rank = x => x[2] === '청음' ? 0 : x[2] === '피아노' ? 1 : 2;
+    return (CAL || []).filter(x => x[0] === k).map(x => [x[0], x[1].replace(/^그룹 청음.*$/, '그룹 청음').replace(/^피아노 연습$/, '피아노'), x[2]]).sort((a, b) => rank(a) - rank(b)).filter(x => !seen.has(x[1]) && seen.add(x[1]));
+  }
+  function calItem([, t, k]) {
+    if (k === '청음' || k === '피아노') return `<span>${esc(t)}</span>`;
+    const m = /^(.+?)\s*\((.+)\)$/.exec(t) || [0, t, ''], [, f, c] = k === '특강' ? ((S.cfg.subjects || []).some(x => x.n === m[1]) || /화성|대비반/.test(m[1]) ? col(m[1]) : HEX.purple) : /쉬는/.test(k) ? HEX.coral : HEX.amber;
+    const word = esc(m[1]).split(' ').map(w => w.length >= 6 && /^[가-힣]+$/.test(w) ? w.slice(0, Math.ceil(w.length / 2)) + '<wbr>' + w.slice(Math.ceil(w.length / 2)) : w).join(' ');
+    return `<span class="sp" style="--f:${f};--t:${c}">${word}${m[2] ? `<small>${esc(m[2])}</small>` : ''}</span>`;
+  }
+  function drawCal() {
+    const iso = x => `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}`, now = iso(new Date());
+    if (!CAL) { $('#cal').innerHTML = `<p class="empty">${calErr ? '일정을 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.' : '일정을 불러오는 중이에요.'}</p>`; return; }
+    const sun = CAL.some(x => dayNum(x[0]) === 0);
+    $('#cal').innerHTML = [1, 2].map(c => {
+      const mon = c - 1, first = new Date(2027, mon, 1), a = new Date(2027, mon, 1 - (first.getDay() + 6) % 7), rows = [];
+      for (let w = 0; w < 6; w++) {
+        const ds = Array.from({ length: 7 }, (_, i) => new Date(a.getFullYear(), a.getMonth(), a.getDate() + w * 7 + i)).filter(x => sun || x.getDay());
+        if (ds.some(x => x.getMonth() === mon && CAL.some(e => e[0] === iso(x)))) rows.push(ds.map(x => { const k = iso(x), E = calDay(k); if (x.getMonth() !== mon) return '<div class="cd no"></div>'; return `<div class="cd${k === now ? ' today' : ''}"><b${HOLI[k] || !x.getDay() ? ' class="h"' : ''}>${x.getDate()}</b>${E.map(calItem).join('')}</div>`; }).join(''));
+      }
+      return `<section><h2>${c}월 <small>${md(dateOf(c, 1, 0))} – ${md(dateOf(c, CAMPS[c].weeks, 4))} · ${CAMPS[c].weeks}주</small></h2><div class="cg${sun ? ' su' : ''}">${[...DAYS, ...(sun ? ['일'] : [])].map(d => `<div class="wd">${d}</div>`).join('')}${rows.join('')}</div></section>`;
+    }).join('');
+  }
+  const dayNum = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d).getDay(); };
   function render() {
     clampV(); computeClashes();
-    const isAt = V.tab === 'at';
-    [$('.wkbar'), $('#days'), $('#sum'), $('#main')].forEach(el => { el.hidden = isAt; }); $('#at').hidden = !isAt;
-    if (isAt) {
+    const isAt = V.tab === 'at', isCal = V.tab === 'cal';
+    [$('.wkbar'), $('#days'), $('#sum'), $('#main')].forEach(el => { el.hidden = isAt || isCal; }); $('#at').hidden = !isAt; $('#cal').hidden = !isCal;
+    if (isAt || isCal) {
       $('#role').textContent = ADMIN ? '관리자용' : '선생님용'; $('#role').className = ADMIN ? '' : 'ro';
-      $('#who').hidden = true; $('#fab').hidden = true; $$('#tabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.tab === 'at'));
-      showAt(); saveV(); return;
+      $('#who').hidden = true; $('#fab').hidden = true; $$('#tabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.tab === V.tab));
+      if (isAt) showAt(); else { drawCal(); loadCal(); }
+      saveV(); return;
     }
     const L = cur(), tp = todayPos();
     $('#role').textContent = ADMIN ? '관리자용' : '선생님용'; $('#role').className = ADMIN ? '' : 'ro';
@@ -270,7 +306,7 @@
     const D = L.filter(l => +l.d === V.day).sort((a, b) => a.s - b.s || a.e - b.e);
     const clash = RO ? '' : CL.list.length ? `<button type="button" class="pill bad" id="b-clash">겹치는 곳 ${CL.list.length}</button>` : '<span class="pill ok" style="display:flex;align-items:center">겹치는 곳 없음</span>';
     if (V.tab === 'all') {
-      $('#sum').innerHTML = `${RO ? `<span class="txt">${dayTxt()} · 수업 ${D.length}개 · 학생 ${new Set(D.flatMap(l => l.st || [])).size}명</span>` : '<button type="button" class="btn grp" data-grp="all">반 바꾸기</button>'}${clash}<button type="button" class="btn" id="b-img"${D.length ? '' : ' disabled'}>이미지 저장</button>`;
+      $('#sum').innerHTML = `${RO ? `<span class="txt">${dayTxt()} · 수업 ${D.length}개 · 학생 ${new Set(D.flatMap(l => l.st || [])).size}명</span>` : '<button type="button" class="btn grp" data-grp="all">반·피아노 바꾸기</button>'}${clash}<button type="button" class="btn" id="b-img"${D.length ? '' : ' disabled'}>이미지 저장</button>`;
       renderAll(D);
     } else {
       $('#sum').innerHTML = `<span class="txt">${dayTxt()} · 수업 ${D.length}개${D.length ? ' · ' + durTxt(D.reduce((a, l) => a + l.e - l.s, 0)) : ''}</span>${clash}`;
@@ -315,7 +351,7 @@
     const main = $('#main');
     if (!V.who[V.tab]) { main.innerHTML = '<p class="empty">아직 수업이 없어요.</p>'; return; }
     const cards = D.map(l => `<button type="button" class="card${CL.bad.has(l.id) ? ' bad' : ''}" data-id="${esc(l.id)}" style="${blkStyle(l)}"><span class="tm">${fmt(l.s)}<br>${fmt(l.e)}</span><span><b>${esc(titleSt(l))}</b><span>${esc(cardSub(l))}</span></span></button>`).join('');
-    main.innerHTML = `<div class="list">${cards || '<p class="empty">이날은 수업이 없어요.</p>'}<div class="acts"><button type="button" class="btn" id="b-img"${L.length ? '' : ' disabled'}>한 주 이미지 저장</button><button type="button" class="btn" id="b-text"${L.length ? '' : ' disabled'}>문자로 복사</button>${!RO && V.tab === 'st' ? '<button type="button" class="btn" data-grp="1" style="grid-column:1/-1">이 학생 반 바꾸기</button>' : ''}</div></div>`;
+    main.innerHTML = `<div class="list">${cards || '<p class="empty">이날은 수업이 없어요.</p>'}<div class="acts"><button type="button" class="btn" id="b-img"${L.length ? '' : ' disabled'}>한 주 이미지 저장</button><button type="button" class="btn" id="b-text"${L.length ? '' : ' disabled'}>문자로 복사</button>${!RO && V.tab === 'st' ? '<button type="button" class="btn" data-grp="1" style="grid-column:1/-1">이 학생 반·피아노 바꾸기</button>' : ''}</div></div>`;
     main.scrollTop = 0;
   }
 
@@ -426,7 +462,7 @@ ${RO ? '' : `<button type="button" class="btn pri big" data-edit="${esc(l.id)}">
 <div class="menu">
 ${installEv ? '<button type="button" class="btn big" id="m-inst">홈 화면에 앱으로 넣기</button>' : ''}
 <ol class="steps"><li>아이폰: 사파리 아래의 공유 단추 → 홈 화면에 추가</li><li>안드로이드: 크롬 오른쪽 위 메뉴 → 홈 화면에 추가</li></ol>
-${ADMIN ? '<button type="button" class="btn pri big" id="m-grp">반 바꾸기</button><button type="button" class="btn big" id="m-copy">선생님용 주소 복사</button>' : ''}
+${ADMIN ? '<button type="button" class="btn pri big" id="m-grp">반·피아노 바꾸기</button><button type="button" class="btn big" id="m-copy">선생님용 주소 복사</button>' : ''}
 ${ADMIN && !DEMO ? '<a class="btn big" href="../board.html">관리자 사이트 열기</a>' : ''}
 ${DEMO ? '' : '<button type="button" class="btn big" id="m-out">나가기</button>'}
 </div>`);
@@ -579,7 +615,7 @@ ${DEMO ? '' : '<button type="button" class="btn big" id="m-out">나가기</butto
   function openGrp(name) {
     if (RO) return; if (!window.ElmuGrp) return toast('인터넷에 연결한 뒤 다시 열어 주세요');
     ElmuGrp.open({
-      lessons: () => S.lessons, cfg: () => S.cfg, me: () => ME || store.get('elmu-at-name') || store.get('elmu-tb-name') || '앱', toast,
+      lessons: () => S.lessons, cfg: () => S.cfg, me: () => ME || store.get('elmu-at-name') || store.get('elmu-tb-name') || '앱', toast, api: DEMO ? null : { jp, post, key: () => KEY },
       commit: (ch, cfg, msg) => { if (!RO) apply({ ...ch, cfg }, msg); },
       show: n => { V.tab = 'st'; V.who.st = n; render(); }
     }, name);

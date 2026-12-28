@@ -235,7 +235,7 @@
     }
     if (!pendEmpty() && ok) { clearTimeout(flushT); flushT = setTimeout(flush, 300); }
   }
-  const BUILD = '20261228b';
+  const BUILD = '20261228c';
   let buildAt = 0;
   async function checkBuild() {
     if (Date.now() - buildAt < 60000) return;
@@ -1187,7 +1187,7 @@ ${W.subjects.map((x, i) => `<div class="subj"><input data-si="${i}" data-f="n" v
   $('#b-grp').addEventListener('click', () => {
     if (RO || !window.ElmuGrp) return;
     ElmuGrp.open({
-      lessons: () => S.lessons, cfg: () => S.cfg, me: () => ME, toast: t => toast(t),
+      lessons: () => S.lessons, cfg: () => S.cfg, me: () => ME, toast: t => toast(t), api: { jp, post, key: () => KEY },
       commit: (ch, cfg, msg) => { if (RO) return; S.cfg = cfg; queue({ cfg: true }); UNDO.length = 0; apply(ch, msg, true); },
       show: n => { V.view = 'st'; V.who.st = n; render(); }
     });

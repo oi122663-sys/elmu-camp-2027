@@ -1,5 +1,5 @@
 /* 엘뮤 캠프 시간표 앱 · 앱 화면 파일만 맡아요 (이 폴더 밖과 서버 요청은 건드리지 않아요). */
-const CACHE = 'elmu-camp-app-v3';
+const CACHE = 'elmu-camp-app-v4';
 const SHELL = ['./', 'index.html', 'admin.html', 'app.js', 'logo.png', 'manifest.webmanifest', 'admin.webmanifest', 'icons/icon-192.png', 'icons/admin-icon-192.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {
