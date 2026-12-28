@@ -17,7 +17,9 @@
   const nowKey = () => { const x = new Date(); return `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}`; };
   const near = () => { const i = DAYS.findIndex(d => d.k >= nowKey()); return i < 0 ? DAYS.length - 1 : i; };
 
-  let KEY = store.get('elmu-tb-tkey') || store.get('elmu-tb-key'), ME = store.get('elmu-at-name') || store.get('elmu-tb-name') || '', ROLE = '';
+  // 앱 안에서 열리면 앱에 넣은 비밀번호를 그대로 써요
+  const APP = (/[?&]app=(admin|teacher)\b/.exec(location.search) || [])[1] || '';
+  let KEY = APP ? store.get(APP === 'admin' ? 'elmu-app-akey' : 'elmu-app-tkey') : store.get('elmu-tb-tkey') || store.get('elmu-tb-key'), ME = store.get('elmu-at-name') || store.get('elmu-tb-name') || '', ROLE = '';
   let S = { rev: '', students: [], marks: new Map(), at: '' };
   const V = { t: 'day', i: near() };
   const pend = new Map(); let saving = false, timer = 0, fails = 0;
@@ -174,14 +176,18 @@
     const xr = len; add(`xref\n0 7\n0000000000 65535 f \n${[1, 2, 3, 4, 5, 6].map(i => String(at[i]).padStart(10, '0') + ' 00000 n \n').join('')}trailer\n<</Size 7/Root 1 0 R/Info 6 0 R>>\nstartxref\n${xr}\n%%EOF\n`);
     return new Blob(P, { type: 'application/pdf' });
   }
-  $('#pb').addEventListener('click', () => $('#pd').showModal()); $('#pc').addEventListener('click', () => $('#pd').close());
+  let PF = null; // 휴대폰에서는 만든 뒤 ‘저장하거나 보내기’를 한 번 더 눌러요
+  const down = f => { const u = URL.createObjectURL(f), a = document.createElement('a'); a.href = u; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); $('#pd').close(); toast('출석부 PDF를 저장했어요'); };
+  $('#pb').addEventListener('click', () => { PF = null; $('#pr').hidden = true; $('#pl').hidden = false; $('#pd').showModal(); });
+  $('#ps').addEventListener('click', () => { if (PF) navigator.share({ files: [PF] }).then(() => $('#pd').close()).catch(() => {}); }); $('#pf').addEventListener('click', () => { if (PF) down(PF); }); $('#pc').addEventListener('click', () => $('#pd').close());
   $('.pc').addEventListener('click', async e => {
     const b = e.target.closest('[data-p]'); if (!b) return; const m = +b.dataset.p, all = document.querySelectorAll('.pc button'), sm = b.querySelector('small'), old = sm.textContent; all.forEach(x => { x.disabled = true; }); sm.textContent = '만드는 중…';
     try {
       const txt = '엘뮤 작곡 캠프 출석부 년월일 지각결석예정된불참 no.학년학생명참고사항피아노연습시간온저장–:/0123456789월화수목금' + S.students.map(s => s.n + s.g + s.r + s.p).join('');
       if (document.fonts && document.fonts.load) await Promise.race([Promise.all([500, 600, 700, 800].map(w => document.fonts.load(`${w} 40px "Pretendard Variable"`, txt))).catch(() => {}), sleep(6000)]);
-      const name = `엘뮤 2027 겨울 캠프 출석부 ${m ? m + '월' : '1-2월'}`, u = URL.createObjectURL(await toPdf(sheet(m), name)), a = document.createElement('a');
-      a.href = u; a.download = name + '.pdf'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); $('#pd').close(); toast('출석부 PDF를 저장했어요');
+      const name = `엘뮤 2027 겨울 캠프 출석부 ${m ? m + '월' : '1-2월'}`, f = new File([await toPdf(sheet(m), name)], name + '.pdf', { type: 'application/pdf' });
+      let can = false; try { can = matchMedia('(pointer:coarse)').matches && !!navigator.canShare && navigator.canShare({ files: [f] }); } catch (x) {}
+      if (can) { PF = f; $('#pn').textContent = name; $('#pl').hidden = true; $('#pr').hidden = false; } else down(f);
     } catch (x) { $('#pd').close(); toast('PDF를 만들지 못했어요. 다시 눌러 주세요.'); }
     all.forEach(x => { x.disabled = false; }); sm.textContent = old;
   });
@@ -217,10 +223,10 @@
   });
 
   // ---------- 잠금 ----------
-  function showLock(msg) { $('#app').hidden = true; $('#lock').hidden = false; $('#nm').value = ME; $('#er').textContent = msg || ''; $('#pw').value = ''; }
+  function showLock(msg) { if (APP && !msg && parent !== window) { parent.postMessage('elmu-at-lock', location.origin); return; } if (APP) $('#go').textContent = '다시 불러오기'; $('#app').hidden = true; $('#lock').hidden = false; $('#nm').value = ME; $('#er').textContent = msg || ''; $('#pw').value = ''; }
   function open() { $('#lock').hidden = true; $('#app').hidden = false; $('#tt').href = ROLE === 'admin' ? 'board.html' : 'teacher.html'; meTxt(); state('', `자동 저장 · ${S.at} 불러옴`); render(); }
   $('#lk').addEventListener('submit', async e => {
-    e.preventDefault(); const pw = $('#pw').value, nm = $('#nm').value.trim(), er = $('#er'), go = $('#go');
+    e.preventDefault(); if (APP) { location.reload(); return; } const pw = $('#pw').value, nm = $('#nm').value.trim(), er = $('#er'), go = $('#go');
     if (pw.length < 4) { er.textContent = '비밀번호를 넣어 주세요.'; return; } if (!nm) { er.textContent = '이름을 적어 주세요.'; $('#nm').focus(); return; }
     go.disabled = true; er.textContent = '';
     try {
@@ -230,6 +236,7 @@
     } catch (x) { er.textContent = '연결되지 않았어요. 잠시 후 다시 해 주세요.'; }
     go.disabled = false;
   });
+  if (APP) document.documentElement.classList.add('app');
   if (/embed=1/.test(location.search)) { document.documentElement.classList.add('emb'); $('#tt').target = '_blank'; }
   (async () => {
     if (!KEY) return showLock();

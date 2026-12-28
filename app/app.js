@@ -3,7 +3,7 @@
 (() => {
   'use strict';
   const URL0 = 'https://script.google.com/macros/s/AKfycbwqj7bigiiDZiHZFPHU-y6auf8iA6__tobku2qa16cBLJ2dVegI1LcIrt9qLpU2WPIFTA/exec';
-  const BUILD = '20261226a'; // index.html 의 app.js?v= 와 version.json 도 같이 바꿔요
+  const BUILD = '20261228a'; // index.html 의 app.js?v= 와 version.json 도 같이 바꿔요
   const DEMO = new URLSearchParams(location.search).get('demo'); // 연습 화면: 가짜 이름, 저장 안 됨
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -30,12 +30,12 @@
   const LV = ['시작', '초급', '중급', '고급1', '고급2', '서울대'];
   const TG = ['예비고3·N수생', '초등~고2'];
   const HEX = { blue: ['#378add', '#e3eefc', '#0c447c'], pink: ['#d4537e', '#fce6ee', '#82193f'], teal: ['#1d9e75', '#dff4ec', '#085041'], amber: ['#ba7517', '#fbefd9', '#633806'], purple: ['#7f77dd', '#eceafd', '#3c3489'], green: ['#639922', '#e8f3db', '#27500a'], coral: ['#d85a30', '#fbe9e2', '#712b13'], gray: ['#888780', '#efefec', '#3d3d3a'] };
-  const TABS = { all: '전체', st: '학생별', tc: '선생님별', rm: '강의실별' };
+  const TABS = { all: '전체', st: '학생별', tc: '선생님별', rm: '강의실별', at: '출석' };
 
   const S = { cfg: { students: [], teachers: [], rooms: [], floor: {}, subjects: [] }, lessons: [], rev: 0, at: '' };
   let RO = true, KEY = store.get(KK), ME = store.get('elmu-name');
   const V = Object.assign({ camp: 1, wk: 1, day: 0, tab: 'all', who: { st: '', tc: '', rm: '' } }, (() => { try { return JSON.parse(store.get(VK) || '{}'); } catch (e) { return {}; } })());
-  if (!TABS[V.tab]) V.tab = 'all';
+  if (!TABS[V.tab] || (DEMO && V.tab === 'at')) V.tab = 'all';
   if (!V.who || typeof V.who !== 'object') V.who = { st: '', tc: '', rm: '' };
   const saveV = () => store.set(VK, JSON.stringify(V));
 
@@ -199,7 +199,7 @@
     buildAt = Date.now();
     try {
       const v = await (await fetch('version.json?nc=' + Date.now(), { cache: 'no-store' })).json();
-      if (!v.app || v.app === BUILD || !pendEmpty() || saving || $('#dlg').open) return;
+      if (!v.app || v.app === BUILD || !pendEmpty() || saving || $('#dlg').open || V.tab === 'at') return;
       const k = 'app-reload-' + v.app;
       if (sessionStorage.getItem(k)) return;
       sessionStorage.setItem(k, '1');
@@ -223,13 +223,32 @@
   function toast(t) { const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, 2600); }
   const dayLessons = d => S.lessons.filter(l => inCamp(l) && +l.d === d);
   function cur() { // 지금 탭에서 보이는 수업 (그 주)
-    if (V.tab === 'all') return S.lessons.filter(inCamp);
+    if (V.tab === 'all' || V.tab === 'at') return S.lessons.filter(inCamp);
     const list = people(V.tab);
     if (!list.includes(V.who[V.tab])) V.who[V.tab] = list[0] || '';
     return S.lessons.filter(l => inCamp(l) && match(l, V.tab, V.who[V.tab]));
   }
+  // 출석: 사이트의 출석표를 그대로 써요. 선생님용 비밀번호로도 체크할 수 있어요 (시간표는 관리자만 고쳐요)
+  let AF = null, AK = '';
+  function showAt() {
+    if (AF && AK === KEY) return;
+    dropAt(); AF = document.createElement('iframe'); AF.title = '출석표'; AK = KEY;
+    AF.src = `../attend.html?embed=1&app=${ADMIN ? 'admin' : 'teacher'}&v=${BUILD}`; $('#at').appendChild(AF);
+  }
+  function dropAt() { if (AF) AF.remove(); AF = null; AK = ''; }
+  window.addEventListener('message', e => {
+    if (!AF || e.origin !== location.origin || e.source !== AF.contentWindow || e.data !== 'elmu-at-lock') return;
+    KEY = ''; store.del(KK); showLock('key'); $('#lk-err').textContent = '비밀번호를 다시 넣어 주세요.';
+  });
   function render() {
     clampV(); computeClashes();
+    const isAt = V.tab === 'at';
+    [$('.wkbar'), $('#days'), $('#sum'), $('#main')].forEach(el => { el.hidden = isAt; }); $('#at').hidden = !isAt;
+    if (isAt) {
+      $('#role').textContent = ADMIN ? '관리자용' : '선생님용'; $('#role').className = ADMIN ? '' : 'ro';
+      $('#who').hidden = true; $('#fab').hidden = true; $$('#tabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.tab === 'at'));
+      showAt(); saveV(); return;
+    }
     const L = cur(), tp = todayPos();
     $('#role').textContent = ADMIN ? '관리자용' : '선생님용'; $('#role').className = ADMIN ? '' : 'ro';
     $('#wk-t').innerHTML = `${CAMPS[V.camp].name} · ${V.wk}주<small>${wkRange(V.camp, V.wk)}</small>`;
@@ -551,6 +570,7 @@ ${DEMO ? '' : '<button type="button" class="btn big" id="m-out">나가기</butto
 
   // ---------- 들어가기 ----------
   function showLock(need) {
+    dropAt();
     $('#app').hidden = true; $('#lock').hidden = false;
     if (dlg.open) dlg.close();
     $('#lk-err').textContent = need === 'set' ? '관리자 비밀번호가 아직 없어요. 관리자 사이트에서 먼저 정해 주세요.' : '';
@@ -608,6 +628,7 @@ ${DEMO ? '' : '<button type="button" class="btn big" id="m-out">나가기</butto
       else if (r.ok) { adopt(r); openApp(); } else { showLock(r.need); if (r.need !== 'set') $('#lk-err').textContent = '비밀번호를 다시 넣어 주세요.'; }
     } catch (e) { showLock('key'); $('#lk-err').textContent = '연결하지 못했어요. 들어가기를 다시 눌러 주세요.'; }
   }
+  if (DEMO) $('#tabs [data-tab=at]').hidden = true;
   setInterval(poll, 25000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
   window.addEventListener('beforeunload', e => { if (!pendEmpty() || saving) { e.preventDefault(); e.returnValue = ''; } });
