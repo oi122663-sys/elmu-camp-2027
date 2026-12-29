@@ -3,7 +3,7 @@
 (() => {
   'use strict';
   const URL0 = 'https://script.google.com/macros/s/AKfycbwqj7bigiiDZiHZFPHU-y6auf8iA6__tobku2qa16cBLJ2dVegI1LcIrt9qLpU2WPIFTA/exec';
-  const BUILD = '20261229a'; // index.html 의 app.js?v= 와 version.json 도 같이 바꿔요
+  const BUILD = '20261229b'; // index.html 의 app.js?v= 와 version.json 도 같이 바꿔요
   const DEMO = new URLSearchParams(location.search).get('demo'); // 연습 화면: 가짜 이름, 저장 안 됨
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -252,33 +252,38 @@
     if (Date.now() - calAt < 60000) return; calAt = Date.now();
     try {
       const r = await jp({ action: 'cal' }); if (!Array.isArray(r.events)) throw 0;
-      CAL = r.events.filter(e => !/^(seed|x)-/.test(String(e.id)) && /^2027-0[12]/.test(e.d)).map(e => [e.d, String(e.t || ''), e.k || '']); calErr = false; store.set('elmu-app-cal', JSON.stringify(CAL));
+      CAL = r.events.filter(e => !/^(seed|x)-/.test(String(e.id)) && /^2027-0[12]/.test(e.d)).map(e => [e.d, String(e.t || ''), e.k || '', e.w || '']); calErr = false; store.set('elmu-app-cal', JSON.stringify(CAL));
     } catch (e) { calErr = true; calAt = 0; }
     if (V.tab === 'cal' && !$('#app').hidden) drawCal();
   }
   function calDay(k) { // 그날 일정: 청음 → 피아노 → 특강·행사, 같은 이름은 한 번만
     const seen = new Set(), rank = x => x[2] === '청음' ? 0 : x[2] === '피아노' ? 1 : 2;
-    return (CAL || []).filter(x => x[0] === k).map(x => [x[0], x[1].replace(/^그룹 청음.*$/, '그룹 청음').replace(/^피아노 연습$/, '피아노'), x[2]]).sort((a, b) => rank(a) - rank(b)).filter(x => !seen.has(x[1]) && seen.add(x[1]));
+    return (CAL || []).filter(x => x[0] === k).map(x => [x[0], x[1].replace(/^그룹 청음.*$/, '그룹 청음').replace(/^피아노 연습$/, '피아노'), x[2], x[3] || '']).sort((a, b) => rank(a) - rank(b)).filter(x => !seen.has(x[1]) && seen.add(x[1]));
+  }
+  const calName = t => /^(.+?)\s*\((.+)\)$/.exec(t) || [0, t, ''];
+  const calCol = (n, k) => k === '특강' ? ((S.cfg.subjects || []).some(x => x.n === n) || /화성|대비반/.test(n) ? col(n) : HEX.purple) : /쉬는/.test(k) ? HEX.coral : HEX.amber;
+  const isoOf = x => `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}`;
+  function calRows(c, sun) { // 그 달에서 일정이 있는 주만: [[날짜 …], …]
+    const mon = c - 1, first = new Date(2027, mon, 1), a = new Date(2027, mon, 1 - (first.getDay() + 6) % 7), rows = [];
+    for (let w = 0; w < 6; w++) { const ds = Array.from({ length: 7 }, (_, i) => new Date(a.getFullYear(), a.getMonth(), a.getDate() + w * 7 + i)).filter(x => sun || x.getDay()); if (ds.some(x => x.getMonth() === mon && CAL.some(e => e[0] === isoOf(x)))) rows.push(ds); }
+    return rows;
   }
   function calItem([, t, k]) {
     if (k === '청음' || k === '피아노') return `<span>${esc(t)}</span>`;
-    const m = /^(.+?)\s*\((.+)\)$/.exec(t) || [0, t, ''], [, f, c] = k === '특강' ? ((S.cfg.subjects || []).some(x => x.n === m[1]) || /화성|대비반/.test(m[1]) ? col(m[1]) : HEX.purple) : /쉬는/.test(k) ? HEX.coral : HEX.amber;
+    const m = calName(t), [, f, c] = calCol(m[1], k);
     const word = esc(m[1]).split(' ').map(w => w.length >= 6 && /^[가-힣]+$/.test(w) ? w.slice(0, Math.ceil(w.length / 2)) + '<wbr>' + w.slice(Math.ceil(w.length / 2)) : w).join(' ');
     return `<span class="sp" style="--f:${f};--t:${c}">${word}${m[2] ? `<small>${esc(m[2])}</small>` : ''}</span>`;
   }
   function drawCal() {
-    const iso = x => `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}`, now = iso(new Date());
+    const now = isoOf(new Date());
     if (!CAL) { $('#cal').innerHTML = `<p class="empty">${calErr ? '일정을 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.' : '일정을 불러오는 중이에요.'}</p>`; return; }
     const sun = CAL.some(x => dayNum(x[0]) === 0);
     $('#cal').innerHTML = [1, 2].map(c => {
-      const mon = c - 1, first = new Date(2027, mon, 1), a = new Date(2027, mon, 1 - (first.getDay() + 6) % 7), rows = [];
-      for (let w = 0; w < 6; w++) {
-        const ds = Array.from({ length: 7 }, (_, i) => new Date(a.getFullYear(), a.getMonth(), a.getDate() + w * 7 + i)).filter(x => sun || x.getDay());
-        if (ds.some(x => x.getMonth() === mon && CAL.some(e => e[0] === iso(x)))) rows.push(ds.map(x => { const k = iso(x), E = calDay(k); if (x.getMonth() !== mon) return '<div class="cd no"></div>'; return `<div class="cd${k === now ? ' today' : ''}"><b${HOLI[k] || !x.getDay() ? ' class="h"' : ''}>${x.getDate()}</b>${E.map(calItem).join('')}</div>`; }).join(''));
-      }
-      return `<section><h2>${c}월 <small>${md(dateOf(c, 1, 0))} – ${md(dateOf(c, CAMPS[c].weeks, 4))} · ${CAMPS[c].weeks}주</small></h2><div class="cg${sun ? ' su' : ''}">${[...DAYS, ...(sun ? ['일'] : [])].map(d => `<div class="wd">${d}</div>`).join('')}${rows.join('')}</div></section>`;
+      const rows = calRows(c, sun).map(ds => ds.map(x => { const k = isoOf(x), E = calDay(k); if (x.getMonth() !== c - 1) return '<div class="cd no"></div>'; return `<div class="cd${k === now ? ' today' : ''}"><b${HOLI[k] || !x.getDay() ? ' class="h"' : ''}>${x.getDate()}</b>${E.map(calItem).join('')}</div>`; }).join(''));
+      return `<section><div class="ch"><h2>${c}월 <small>${md(dateOf(c, 1, 0))} – ${md(dateOf(c, CAMPS[c].weeks, 4))} · ${CAMPS[c].weeks}주</small></h2>${c === 1 ? '<button type="button" class="btn" id="b-cal">이미지 저장</button>' : ''}</div><div class="cg${sun ? ' su' : ''}">${[...DAYS, ...(sun ? ['일'] : [])].map(d => `<div class="wd">${d}</div>`).join('')}${rows.join('')}</div></section>`;
     }).join('');
   }
+  $('#cal').addEventListener('click', e => { if (e.target.closest('#b-cal')) saveCal(); });
   const dayNum = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d).getDay(); };
   function render() {
     clampV(); computeClashes();
@@ -544,19 +549,66 @@ ${DEMO ? '' : '<button type="button" class="btn big" id="m-out">나가기</butto
     const label = `${kind === 'rm' ? roomL(name) : name}${kind === 'tc' ? ' 선생님' : ''}`;
     return { name: `${label} ${CAMPS[V.camp].name} ${V.wk}주`, title: `${label} · ${CAMPS[V.camp].name} ${V.wk}주 (${wkRange(V.camp, V.wk)})`, cols: Array.from({ length: nd }, (_, d) => ({ label: `${DAYS[d]} ${md(dateOf(V.camp, V.wk, d))}`, w: 150 })), t0, t1, marks: [...new Set(L.map(l => l.s))].sort((a, b) => a - b), blocks };
   }
+  // 전체 일정 한 장: 학생에게 보내는 그림이라 학생 이름은 들어가지 않아요
+  async function makeCal() {
+    const txt = '엘뮤 작곡 캠프 일정 2027 겨울 월화수목금토일0123456789/–·()~주' + CAL.map(x => x[1] + x[3]).join('');
+    try { await Promise.race([Promise.all([500, 600, 700, 800].map(w => document.fonts.load(`${w} 20px ${FONT}`, txt))), new Promise(ok => setTimeout(ok, 5000))]); } catch (e) {}
+    const sun = CAL.some(x => dayNum(x[0]) === 0), W = 1080, M = 36, GAP = 7, P = 10, fr = [1, 1, 1, 1, 1, .8, ...(sun ? [.8] : [])], unit = (W - M * 2 - GAP * (fr.length - 1)) / fr.reduce((a, b) => a + b, 0), cw = fr.map(f => f * unit);
+    const xs = []; cw.reduce((x, w, i) => { xs[i] = x; return x + w + GAP; }, M);
+    const cv = document.createElement('canvas'), g = cv.getContext('2d'), F = (w, z) => { g.font = `${w} ${z}px ${FONT}`; };
+    // 칸마다 들어갈 글을 먼저 재서 줄 높이를 정해요
+    const cell = (x, i) => {
+      const w = cw[i] - P * 2, E = calDay(isoOf(x)), out = []; let h = 46;
+      E.forEach(([, t, k, who]) => {
+        if (k === '청음' || k === '피아노') { F(500, 19); wrap(g, t, w, 2).forEach(s => { out.push({ s, y: h }); h += 25; }); return; }
+        const m = calName(t), c = calCol(m[1], k), z = w - 4; F(700, 20); const a = wrap(g, m[1], z, 3); F(500, 16.5); const b = m[2] ? wrap(g, `(${m[2]})`, z, 3) : [], v = who && who !== '전체' ? [who] : [];
+        const bh = 14 + a.length * 26 + (b.length + v.length) * 22; h += 5; out.push({ c, y: h, bh, a, b: [...b, ...v] }); h += bh + 3;
+      });
+      return { out, h: h + 9 };
+    };
+    const secs = [1, 2].map(c => ({ c, rows: calRows(c, sun).map(ds => { const C = ds.map((x, i) => x.getMonth() === c - 1 ? { x, ...cell(x, i) } : null); return { C, h: Math.max(...C.map(z => z ? z.h : 0)) }; }) }));
+    const TOP = 118, HD = 62, WD = 38, SG = 30, H = M + TOP + secs.reduce((a, s) => a + HD + WD + GAP + s.rows.reduce((q, r) => q + r.h + GAP, 0) + SG, 0) - SG + M - GAP, R = 2;
+    cv.width = W * R; cv.height = Math.round(H * R); g.scale(R, R); g.fillStyle = '#EDF5FB'; g.fillRect(0, 0, W, H); g.textBaseline = 'top';
+    g.fillStyle = '#1E5B8C'; F(700, 24); g.fillText('2027 겨울', M, M); g.fillStyle = '#16324A'; F(800, 50); g.fillText('엘뮤 작곡 캠프 일정', M - 2, M + 34);
+    let y = M + TOP;
+    secs.forEach(s => {
+      g.textAlign = 'left'; g.fillStyle = '#16324A'; F(800, 38); g.fillText(`${s.c}월`, M, y + 8); const mw = g.measureText(`${s.c}월`).width; g.fillStyle = '#5C6B78'; F(600, 21); g.fillText(`${md(dateOf(s.c, 1, 0))} – ${md(dateOf(s.c, CAMPS[s.c].weeks, 4))} · ${CAMPS[s.c].weeks}주`, M + mw + 14, y + 22); y += HD;
+      cw.forEach((w, i) => { rr(g, xs[i], y, w, WD, 9); g.fillStyle = '#1E5B8C'; g.fill(); g.fillStyle = '#fff'; g.textAlign = 'center'; F(700, 20); g.fillText('월화수목금토일'[i], xs[i] + w / 2, y + 9); }); g.textAlign = 'left'; y += WD + GAP;
+      s.rows.forEach(r => {
+        r.C.forEach((z, i) => {
+          if (!z) return; rr(g, xs[i], y, cw[i], r.h, 11); g.fillStyle = '#fff'; g.fill(); g.strokeStyle = '#D6E4EE'; g.lineWidth = 1; g.stroke();
+          g.fillStyle = HOLI[isoOf(z.x)] || !z.x.getDay() ? '#C8102E' : '#16324A'; F(800, 25); g.fillText(String(z.x.getDate()), xs[i] + P, y + 11);
+          z.out.forEach(o => {
+            if (o.s) { g.fillStyle = '#3F5566'; F(500, 19); g.fillText(o.s, xs[i] + P, y + o.y); return; }
+            rr(g, xs[i] + 5, y + o.y, cw[i] - 10, o.bh, 8); g.fillStyle = o.c[1]; g.fill(); g.fillStyle = o.c[2]; let ty = y + o.y + 9;
+            F(700, 20); o.a.forEach(t => { g.fillText(t, xs[i] + P + 2, ty); ty += 26; }); F(500, 16.5); o.b.forEach(t => { g.fillText(t, xs[i] + P + 2, ty); ty += 22; });
+          });
+        });
+        y += r.h + GAP;
+      });
+      y += SG;
+    });
+    return new Promise(ok => cv.toBlob(ok, 'image/jpeg', .93));
+  }
   let IMG = null;
+  async function saveCal() {
+    if (!CAL) return; toast('이미지를 만들고 있어요');
+    showImage(await makeCal(), '엘뮤 작곡 캠프 일정');
+  }
   async function saveImage() {
     const spec = imageSpec();
     toast('이미지를 만들고 있어요');
-    const blob = await makeImage(spec);
+    showImage(await makeImage(spec), spec.name);
+  }
+  function showImage(blob, name) {
     if (!blob) { toast('이미지를 만들지 못했어요'); return; }
     if (IMG) URL.revokeObjectURL(IMG.url);
-    const file = new File([blob], spec.name + '.jpg', { type: 'image/jpeg' });
+    const file = new File([blob], name + '.jpg', { type: 'image/jpeg' });
     let share = false; try { share = !!(navigator.canShare && navigator.canShare({ files: [file] })); } catch (e) {}
     IMG = { file, url: URL.createObjectURL(blob) };
     // 미리 보고, 보내기(카톡 등)나 저장을 눌러요
     sheet(`${head('이미지')}
-<div class="imgbox"><img src="${IMG.url}" alt="${esc(spec.name)}"></div>
+<div class="imgbox"><img src="${IMG.url}" alt="${esc(name)}"></div>
 <div class="row">${share ? '<button type="button" class="btn pri big grow" id="i-share">보내기</button>' : ''}<a class="btn big grow${share ? '' : ' pri'}" href="${IMG.url}" download="${esc(file.name)}">저장</a></div>`);
   }
 

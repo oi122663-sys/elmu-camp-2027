@@ -103,7 +103,7 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 /* 전체 일정: 보기만 해요 */
 #cal{flex:1;overflow:auto;border-top:1px solid var(--line);padding:12px 8px 24px;-webkit-overflow-scrolling:touch;background:var(--soft)}
 #cal h2{margin:0 4px 8px;font-size:22px;font-weight:800;letter-spacing:-.02em}#cal h2 small{font-size:13px;font-weight:600;color:var(--mute);margin-left:6px;letter-spacing:0}
-#cal section+section{margin-top:18px}
+#cal section+section{margin-top:18px}#cal .ch{display:flex;align-items:center;gap:8px;margin-bottom:8px}#cal .ch h2{flex:1;margin:0 4px}#cal .ch .btn{background:var(--navy);border-color:var(--navy);color:#fff}
 .cg{display:grid;grid-template-columns:repeat(5,minmax(0,1fr)) minmax(0,.74fr);gap:3px}.cg.su{grid-template-columns:repeat(5,minmax(0,1fr)) repeat(2,minmax(0,.74fr))}
 .cg .wd{background:var(--navy);color:#fff;font-size:13px;font-weight:700;text-align:center;border-radius:6px;padding:3px 0}
 .cg .cd{background:#fff;border:1px solid var(--line);border-radius:8px;padding:3px 2px 4px;min-height:78px;font-size:clamp(9.5px,2.72vw,13.5px);line-height:1.28;letter-spacing:-.04em;overflow-wrap:anywhere}
@@ -218,6 +218,6 @@ a.btn{color:var(--ink);display:flex;align-items:center;justify-content:center;te
 
 <dialog id="dlg"><div class="sh" id="dlg-b"></div></dialog>
 <script src="../grp.js?v=20261228c"></script>
-<script src="app.js?v=20261229a"></script>
+<script src="app.js?v=20261229b"></script>
 </body>
 </html>
