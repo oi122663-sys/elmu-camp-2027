@@ -122,7 +122,7 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .card span{display:block;font-size:13px}
 .card.bad{border:2px solid var(--red)}
 .acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
-.acts .btn{border-color:var(--line2)}
+.acts .btn{border-color:var(--line2)}.list .acts{padding-right:68px}
 
 /* 아래 */
 .tabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border-top:1px solid var(--line);background:#fff;flex:none;padding-bottom:env(safe-area-inset-bottom)}
@@ -160,7 +160,7 @@ dialog::backdrop{background:rgb(22 50 74/.5)}
 .menu{display:flex;flex-direction:column;gap:8px}
 .sum .supl{flex:1 0 100%;font-size:14px;color:var(--mute)}.sum .supl b{color:var(--ink);font-weight:700}
 [data-id^="sup-"]{cursor:default}
-#cal .cb{margin:0 0 12px}#cal .cb .btn{width:100%}
+#cal .cb{display:flex;gap:8px;margin:0 0 12px}#cal .cb .btn{flex:1;padding:0 8px;background:var(--navy);border-color:var(--navy);color:#fff}#cal .cb .btn.chk{background:#fff;border-color:var(--red);color:var(--red)}#cal .cb~section .ch .btn{background:#fff;border-color:var(--line2);color:var(--ink)}
 .cg .cd span.pt{color:var(--navy);font-weight:700}
 .sum .grp{margin-right:auto;background:var(--navy);border-color:var(--navy);color:#fff}
 a.btn{color:var(--ink);display:flex;align-items:center;justify-content:center;text-decoration:none}
@@ -223,6 +223,6 @@ a.btn{color:var(--ink);display:flex;align-items:center;justify-content:center;te
 <dialog id="dlg"><div class="sh" id="dlg-b"></div></dialog>
 <script src="../sup.js?v=20261229d"></script>
 <script src="../grp.js?v=20261229d"></script>
-<script src="app.js?v=20261229d"></script>
+<script src="app.js?v=20261229e"></script>
 </body>
 </html>

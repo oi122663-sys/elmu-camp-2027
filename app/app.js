@@ -3,7 +3,7 @@
 (() => {
   'use strict';
   const URL0 = 'https://script.google.com/macros/s/AKfycbwqj7bigiiDZiHZFPHU-y6auf8iA6__tobku2qa16cBLJ2dVegI1LcIrt9qLpU2WPIFTA/exec';
-  const BUILD = '20261229d'; // index.html 의 app.js?v= 와 version.json 도 같이 바꿔요
+  const BUILD = '20261229e'; // index.html 의 app.js?v= 와 version.json 도 같이 바꿔요
   const DEMO = new URLSearchParams(location.search).get('demo'); // 연습 화면: 가짜 이름, 저장 안 됨
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -283,7 +283,7 @@
     const now = isoOf(new Date());
     if (!CAL) { $('#cal').innerHTML = `<p class="empty">${calErr ? '일정을 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.' : '일정을 불러오는 중이에요.'}</p>`; return; }
     const sun = CAL.some(x => dayNum(x[0]) === 0);
-    $('#cal').innerHTML = (RO ? '' : '<div class="cb"><button type="button" class="btn" id="b-day"' + (MIS ? ' style="color:var(--red)"' : '') + '>일정 바꾸기' + (MIS ? ' · 확인 ' + MIS : '') + '</button></div>') + [1, 2].map(c => {
+    $('#cal').innerHTML = (RO ? '' : '<div class="cb"><button type="button" class="btn" data-grp="all">반·피아노 바꾸기</button><button type="button" class="btn' + (MIS ? ' chk' : '') + '" id="b-day">일정 바꾸기' + (MIS ? ' · 확인 ' + MIS : '') + '</button></div>') + [1, 2].map(c => {
       const rows = calRows(c, sun).map(ds => ds.map(x => { const k = isoOf(x), E = calDay(k); if (x.getMonth() !== c - 1) return '<div class="cd no"></div>'; return `<div class="cd${k === now ? ' today' : ''}"><b${HOLI[k] || !x.getDay() ? ' class="h"' : ''}>${x.getDate()}</b>${E.map(calItem).join('')}</div>`; }).join(''));
       return `<section><div class="ch"><h2>${c}월 <small>${md(dateOf(c, 1, 0))} – ${md(dateOf(c, CAMPS[c].weeks, 4))} · ${CAMPS[c].weeks}주</small></h2>${c === 1 ? '<button type="button" class="btn" id="b-cal">이미지 저장</button>' : ''}</div><div class="cg${sun ? ' su' : ''}">${[...DAYS, ...(sun ? ['일'] : [])].map(d => `<div class="wd">${d}</div>`).join('')}${rows.join('')}</div></section>`;
     }).join('');
@@ -319,7 +319,8 @@
       $('#sum').innerHTML = `${supOf(V.camp, V.wk, V.day) ? `<span class="supl">피아노 선생님 <b>${esc(supOf(V.camp, V.wk, V.day))}</b></span>` : ''}${RO ? `<span class="txt">${dayTxt()} · 수업 ${D.length}개 · 학생 ${new Set(D.flatMap(l => l.st || [])).size}명</span>` : '<button type="button" class="btn grp" data-grp="all">반·피아노 바꾸기</button>'}${clash}<button type="button" class="btn" id="b-img"${D.length ? '' : ' disabled'}>이미지 저장</button>`;
       renderAll(D);
     } else {
-      $('#sum').innerHTML = `<span class="txt">${dayTxt()} · 수업 ${D.length}개${D.length ? ' · ' + durTxt(D.reduce((a, l) => a + l.e - l.s, 0)) : ''}</span>${clash}`;
+      const grp = !RO && V.tab === 'st' && V.who.st; // 학생별: 이름 바로 아래에서 반을 바꿔요
+      $('#sum').innerHTML = `<span class="${grp ? 'supl' : 'txt'}">${dayTxt()} · 수업 ${D.length}개${D.length ? ' · ' + durTxt(D.reduce((a, l) => a + l.e - l.s, 0)) : ''}</span>${grp ? '<button type="button" class="btn grp" data-grp="1">반·피아노 바꾸기</button>' : ''}${clash}`;
       renderList(D, L);
     }
     $('#fab').hidden = RO;
@@ -361,7 +362,7 @@
     const main = $('#main');
     if (!V.who[V.tab]) { main.innerHTML = '<p class="empty">아직 수업이 없어요.</p>'; return; }
     const cards = D.map(l => `<button type="button" class="card${CL.bad.has(l.id) ? ' bad' : ''}" data-id="${esc(l.id)}" style="${blkStyle(l)}"><span class="tm">${fmt(l.s)}<br>${fmt(l.e)}</span><span><b>${esc(titleSt(l))}</b><span>${esc(cardSub(l))}</span></span></button>`).join('');
-    main.innerHTML = `<div class="list">${cards || '<p class="empty">이날은 수업이 없어요.</p>'}<div class="acts"><button type="button" class="btn" id="b-img"${L.length ? '' : ' disabled'}>한 주 이미지 저장</button><button type="button" class="btn" id="b-text"${L.length ? '' : ' disabled'}>문자로 복사</button>${!RO && V.tab === 'st' ? '<button type="button" class="btn" data-grp="1" style="grid-column:1/-1">이 학생 반·피아노 바꾸기</button>' : ''}</div></div>`;
+    main.innerHTML = `<div class="list">${cards || '<p class="empty">이날은 수업이 없어요.</p>'}<div class="acts"><button type="button" class="btn" id="b-img"${L.length ? '' : ' disabled'}>한 주 이미지 저장</button><button type="button" class="btn" id="b-text"${L.length ? '' : ' disabled'}>문자로 복사</button></div></div>`;
     main.scrollTop = 0;
   }
 
