@@ -238,7 +238,7 @@
     }
     if (!pendEmpty() && ok) { clearTimeout(flushT); flushT = setTimeout(flush, 300); }
   }
-  const BUILD = '20261229c';
+  const BUILD = '20261229d';
   let buildAt = 0;
   async function checkBuild() {
     if (Date.now() - buildAt < 60000) return;
@@ -1197,14 +1197,23 @@ ${W.subjects.map((x, i) => `<div class="subj"><input data-si="${i}" data-f="n" v
   });
 
   // 일정 바꾸기: 특강 날짜 · 피아노 선생님
-  $('#b-day').addEventListener('click', () => {
+  const openDay = id => {
     if (RO || !window.ElmuGrp || !window.ElmuSup) return;
     ElmuGrp.openDay({
       lessons: () => S.lessons, cfg: () => S.cfg, me: () => ME, toast: t => toast(t), api: { jp, post, key: () => KEY },
       commit: (ch, cfg, msg) => { if (RO) return; S.cfg = cfg; queue({ cfg: true }); UNDO.length = 0; apply(ch, msg, true); },
-      calDone: () => { if (parent !== window) parent.postMessage('elmu-cal', location.origin); }
-    });
-  });
+      calDone: () => { if (parent !== window) parent.postMessage('elmu-cal', location.origin); if (window.opener) try { window.opener.postMessage('elmu-cal', location.origin); } catch (e) {} setTimeout(chkDay, 4000); }
+    }, id);
+  };
+  $('#b-day').addEventListener('click', () => openDay());
+  // 달력과 시간표의 특강 날짜가 다르면 단추에 알려 줘요. 캘린더의 ‘날짜 바꾸기’로 들어오면 바로 열어요
+  let dayQ = (/[?&]day=([\w-]+)/.exec(location.search) || [])[1] || '';
+  async function chkDay() {
+    if (RO || !KEY || !S.lessons.length || !window.ElmuGrp) return;
+    if (dayQ) { const id = dayQ; dayQ = ''; history.replaceState(null, '', location.pathname); openDay(id); }
+    try { const r = await jp({ action: 'cal' }), mm = ElmuGrp.mismatch(S.lessons, r.events || []), n = mm.moved.length + mm.tbOnly.length; $('#b-day').textContent = n ? `일정 바꾸기 · 확인 ${n}` : '일정 바꾸기'; $('#b-day').style.color = n ? '#c8102e' : ''; } catch (e) {}
+  }
+  { const t = setInterval(() => { if (!RO && KEY && S.lessons.length) { clearInterval(t); chkDay(); setInterval(() => { if (!document.hidden) chkDay(); }, 180000); } }, 1000); }
 
   // ---------- 예시 ----------
   const EX = {

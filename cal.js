@@ -100,6 +100,9 @@
     if (!dlg.open) dlg.showModal();
     setTimeout(() => (has ? $('#cf-open') : $('#cf-t')).focus(), 50);
   }
+  // 캠프 특강·행사는 날짜를 바꾸면 시간표도 같이 바뀌어야 해서 ‘일정 바꾸기’로 보내요 (관리자 비밀번호 필요)
+  const inTb = e => e.k === '특강' && !/마스터/.test(e.t);
+  const mvBtn = e => (e.k === '특강' || e.k === '행사·시험') && e.d >= iso(new Date()) ? `<a class="li-mv" href="board.html?day=${encodeURIComponent(e.id)}" target="_blank">날짜 바꾸기</a>` : '';
   function fillList() {
     const all = EV.filter(e => e.d === cur).sort(byTime);
     const row = (label, e, showW, memo) => `<li><span class="lv-n">${esc(label)}</span><span class="lv-d">${[showW && e.w && e.w !== '전체' ? esc(e.w) : '', memo && e.m ? esc(e.m) : ''].filter(Boolean).join(' · ')}</span><span class="lv-a"><button type="button" data-edit="${esc(e.id)}">고치기</button><button type="button" data-del="${esc(e.id)}">지우기</button></span></li>`;
@@ -114,7 +117,7 @@
       const n = e.g ? EV.filter(x => x.g === e.g).length : 0;
       return `<li style="--c:${c};--b:${b}"><div class="li-main"><span class="li-t">${esc(e.t)}</span>
 <span class="li-m">${esc(e.k || '기타')} · ${esc(e.w || '전체')}${n > 1 ? ` · 같은 묶음 ${n}개` : ''}${e.by ? ` · ${esc(e.by)}` : ''}</span>${e.m ? `<span class="li-memo">${esc(e.m)}</span>` : ''}</div>
-<div class="li-act"><button type="button" data-edit="${esc(e.id)}">고치기</button><button type="button" data-del="${esc(e.id)}">지우기</button></div></li>`;
+<div class="li-act">${mvBtn(e)}<button type="button" data-edit="${esc(e.id)}">고치기</button><button type="button" data-del="${esc(e.id)}">지우기</button></div></li>`;
     };
     const ear = all.filter(isEar).sort((x, y) => lvRank(x.t) - lvRank(y.t));
     let html = ear.length > 1 ? block('그룹 청음', '청음', ear, '개 반', e => e.t.replace(/^그룹 청음\s*[·:\-]?\s*/, '') || e.t, true) : ear.map(single).join('');
@@ -246,9 +249,9 @@
     const ed = e.target.closest('[data-edit]'); if (ed) { startEdit(ed.dataset.edit); return; }
     const dl = e.target.closest('[data-del]');
     if (dl) {
-      const id = dl.dataset.del; EV = EV.filter(x => x.id !== id); render(); fillList(); if (editing && editing.id === id) resetForm();
+      const id = dl.dataset.del, was = EV.find(x => x.id === id); EV = EV.filter(x => x.id !== id); render(); fillList(); if (editing && editing.id === id) resetForm();
       expect = evs => !evs.some(x => x.id === id);
-      sync({ action: 'calDelete', ids: JSON.stringify([id]) }, '지웠어요.'); return;
+      sync({ action: 'calDelete', ids: JSON.stringify([id]) }, was && inTb(was) ? '지웠어요. 시간표의 특강은 그대로 있어요.' : '지웠어요.'); return;
     }
     const dg = e.target.closest('[data-delg]');
     if (dg) {
@@ -286,7 +289,7 @@
     render(); fillList();
     const ids = list.map(x => x.id), sig = JSON.stringify(list.map(x => [x.id, x.t, x.k, x.s, x.e, x.m, x.w]));
     expect = evs => { const got = evs.filter(x => ids.includes(x.id)); return got.length === ids.length && JSON.stringify(ids.map(id => { const x = got.find(y => y.id === id); return [x.id, x.t, x.k, x.s, x.e, x.m, x.w || '전체']; })) === sig; };
-    const text = editing ? (list.length > 1 ? `${list.length}개를 고쳤어요.` : '고쳤어요.') : (list.length > 1 ? `${list.length}일에 넣었어요.` : '넣었어요.');
+    const text = editing ? (list.length > 1 ? `${list.length}개를 고쳤어요.` : '고쳤어요.') : (list.length > 1 ? `${list.length}일에 넣었어요.` : inTb(base) ? '넣었어요. 시간표에는 따로 넣어야 해요.' : '넣었어요.');
     resetForm();
     sync({ action: 'calSave', name: name || '선생님', data: JSON.stringify(list) }, text);
   });

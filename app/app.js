@@ -3,7 +3,7 @@
 (() => {
   'use strict';
   const URL0 = 'https://script.google.com/macros/s/AKfycbwqj7bigiiDZiHZFPHU-y6auf8iA6__tobku2qa16cBLJ2dVegI1LcIrt9qLpU2WPIFTA/exec';
-  const BUILD = '20261229c'; // index.html 의 app.js?v= 와 version.json 도 같이 바꿔요
+  const BUILD = '20261229d'; // index.html 의 app.js?v= 와 version.json 도 같이 바꿔요
   const DEMO = new URLSearchParams(location.search).get('demo'); // 연습 화면: 가짜 이름, 저장 안 됨
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -249,12 +249,13 @@
     KEY = ''; store.del(KK); showLock('key'); $('#lk-err').textContent = '비밀번호를 다시 넣어 주세요.';
   });
   // ---------- 전체 일정 (보기만): 준비 사이트의 캘린더를 그대로 보여 줘요. 거기서 고치면 여기도 바뀌어요 ----------
-  let CAL = (() => { try { return JSON.parse(store.get('elmu-app-cal') || 'null'); } catch (e) { return null; } })(), calAt = 0, calErr = false;
+  let CAL = (() => { try { return JSON.parse(store.get('elmu-app-cal') || 'null'); } catch (e) { return null; } })(), calAt = 0, calErr = false, MIS = 0; // MIS: 달력과 시간표의 날짜가 다른 특강 수
   const HOLI = { '2027-01-01': '신정', '2027-02-06': '설 연휴', '2027-02-07': '설날', '2027-02-08': '설 연휴', '2027-02-09': '대체공휴일' };
   async function loadCal() {
     if (Date.now() - calAt < 60000) return; calAt = Date.now();
     try {
       const r = await jp({ action: 'cal' }); if (!Array.isArray(r.events)) throw 0;
+      { const mm = !RO && window.ElmuGrp && S.lessons.length ? ElmuGrp.mismatch(S.lessons, r.events) : null; MIS = mm ? mm.moved.length + mm.tbOnly.length : 0; }
       CAL = r.events.filter(e => !/^(seed|x)-/.test(String(e.id)) && /^2027-0[12]/.test(e.d)).map(e => [e.d, String(e.t || ''), e.k || '', e.w || '']); calErr = false; store.set('elmu-app-cal', JSON.stringify(CAL));
     } catch (e) { calErr = true; calAt = 0; }
     if (V.tab === 'cal' && !$('#app').hidden) drawCal();
@@ -282,7 +283,7 @@
     const now = isoOf(new Date());
     if (!CAL) { $('#cal').innerHTML = `<p class="empty">${calErr ? '일정을 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.' : '일정을 불러오는 중이에요.'}</p>`; return; }
     const sun = CAL.some(x => dayNum(x[0]) === 0);
-    $('#cal').innerHTML = (RO ? '' : '<div class="cb"><button type="button" class="btn" id="b-day">일정 바꾸기</button></div>') + [1, 2].map(c => {
+    $('#cal').innerHTML = (RO ? '' : '<div class="cb"><button type="button" class="btn" id="b-day"' + (MIS ? ' style="color:var(--red)"' : '') + '>일정 바꾸기' + (MIS ? ' · 확인 ' + MIS : '') + '</button></div>') + [1, 2].map(c => {
       const rows = calRows(c, sun).map(ds => ds.map(x => { const k = isoOf(x), E = calDay(k); if (x.getMonth() !== c - 1) return '<div class="cd no"></div>'; return `<div class="cd${k === now ? ' today' : ''}"><b${HOLI[k] || !x.getDay() ? ' class="h"' : ''}>${x.getDate()}</b>${E.map(calItem).join('')}</div>`; }).join(''));
       return `<section><div class="ch"><h2>${c}월 <small>${md(dateOf(c, 1, 0))} – ${md(dateOf(c, CAMPS[c].weeks, 4))} · ${CAMPS[c].weeks}주</small></h2>${c === 1 ? '<button type="button" class="btn" id="b-cal">이미지 저장</button>' : ''}</div><div class="cg${sun ? ' su' : ''}">${[...DAYS, ...(sun ? ['일'] : [])].map(d => `<div class="wd">${d}</div>`).join('')}${rows.join('')}</div></section>`;
     }).join('');
