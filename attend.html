@@ -71,7 +71,6 @@ dialog{border:0;border-radius:16px;padding:20px;width:min(92vw,360px);box-shadow
     <h1>출석표</h1>
     <p>선생님용 비밀번호나 관리자 비밀번호로 열어요.</p>
     <label for="pw">비밀번호</label><input id="pw" type="password" maxlength="60" autocomplete="current-password">
-    <label for="nm">이름 <small>· 누가 적었는지 남아요</small></label><input id="nm" type="text" maxlength="20" placeholder="예: 홍성희">
     <label class="keep"><input id="kp" type="checkbox" checked>이 기기에서 기억하기</label>
     <button class="pri" id="go">들어가기</button>
     <div class="err" id="er" role="alert"></div>
@@ -83,7 +82,6 @@ dialog{border:0;border-radius:16px;padding:20px;width:min(92vw,360px);box-shadow
     <a class="lnk" id="tt" href="teacher.html">시간표 보기 ↗</a>
     <button type="button" class="pdfb" id="pb">PDF 저장</button>
     <div class="state" id="st"><i></i><span>불러오는 중</span></div>
-    <button type="button" class="lnk" id="me"></button>
   </header>
   <div class="bar"><div class="seg" id="sg" role="group" aria-label="보기"><button type="button" data-t="day">하루</button><button type="button" data-t="1">1월 전체</button><button type="button" data-t="2">2월 전체</button></div>
     <div class="dn" id="dn"><button type="button" class="ar" data-s="-1" aria-label="전날">‹</button><b id="dt"></b><button type="button" class="ar" data-s="1" aria-label="다음 날">›</button><button type="button" id="td">오늘</button></div>
@@ -92,10 +90,9 @@ dialog{border:0;border-radius:16px;padding:20px;width:min(92vw,360px);box-shadow
     <div class="sum" id="su"></div></div>
   <main id="mn"></main>
 </div>
-<dialog id="nd"><form method="dialog" id="nf"><h2>이름을 적어 주세요</h2><p>누가 출석을 적었는지 남겨요.</p><input id="nn" type="text" maxlength="20" placeholder="예: 홍성희" aria-label="이름"><button class="pri">저장</button></form></dialog>
 <dialog id="xd"><form id="xf"><h2>엑셀 출석부 붙여넣기</h2><p>엑셀 출석부에서 날짜가 있는 제목 줄부터 마지막 학생까지 끌어서 복사하고, 아래에 붙여 넣어요. x는 ‘예정된 불참’으로 들어가고, 이미 누른 출석·지각·결석은 그대로 둬요.</p><textarea id="xt" aria-label="엑셀 내용" placeholder="여기에 붙여넣기"></textarea><div id="xm" role="status"></div><div class="xb"><button type="button" id="xc">닫기</button><button class="pri" id="xg" disabled>넣기</button></div></form></dialog>
 <dialog id="pd"><h2>출석부 PDF 저장</h2><p>지금까지 누른 출석이 그대로 들어가요.</p><div class="pc" id="pl"><button type="button" data-p="0"><b>1월·2월 한 장</b><small>A4 가로</small></button><button type="button" data-p="1"><b>1월</b><small>A4 세로 · 큰 글씨</small></button><button type="button" data-p="2"><b>2월</b><small>A4 세로 · 큰 글씨</small></button></div><div id="pr" hidden><p><b id="pn"></b> PDF를 만들었어요.</p><div class="pc"><button type="button" class="pri" id="ps" style="justify-content:center;margin:0">저장하거나 보내기</button><button type="button" id="pf" style="justify-content:center">파일로 받기</button></div></div><div class="xb"><button type="button" id="pc">닫기</button></div></dialog>
 <div class="toast" id="to" hidden><span></span><button type="button" hidden>되돌리기</button></div>
-<script src="attend.js?v=20261228a"></script>
+<script src="attend.js?v=20261229a"></script>
 </body>
 </html>

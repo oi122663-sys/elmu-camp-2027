@@ -19,7 +19,8 @@
 
   // 앱 안에서 열리면 앱에 넣은 비밀번호를 그대로 써요
   const APP = (/[?&]app=(admin|teacher)\b/.exec(location.search) || [])[1] || '';
-  let KEY = APP ? store.get(APP === 'admin' ? 'elmu-app-akey' : 'elmu-app-tkey') : store.get('elmu-tb-tkey') || store.get('elmu-tb-key'), ME = store.get('elmu-at-name') || store.get('elmu-tb-name') || '', ROLE = '';
+  let KEY = APP ? store.get(APP === 'admin' ? 'elmu-app-akey' : 'elmu-app-tkey') : store.get('elmu-tb-tkey') || store.get('elmu-tb-key'), ROLE = '';
+  const BY = () => ROLE === 'admin' ? '관리자' : '선생님'; // 이름은 묻지 않아요. 누르면 바로 저장돼요
   let S = { rev: '', students: [], marks: new Map(), at: '' };
   const V = { t: 'day', i: near() };
   const pend = new Map(); let saving = false, timer = 0, fails = 0;
@@ -53,7 +54,7 @@
     if (saving || !pend.size) return;
     saving = true; const batch = [...pend.entries()];
     try {
-      await post({ action: 'atSave', key: KEY, name: ME, ops: JSON.stringify(batch.map(([, o]) => ({ d: o.d, n: o.n, v: o.v }))) });
+      await post({ action: 'atSave', key: KEY, name: BY(), ops: JSON.stringify(batch.map(([, o]) => ({ d: o.d, n: o.n, v: o.v }))) });
       let ok = false;
       for (let i = 0; i < 4 && !ok; i++) {
         const r = await jp({ action: 'atRead', key: KEY });
@@ -76,8 +77,6 @@
   setInterval(poll, 12000); document.addEventListener('visibilitychange', poll);
 
   // 이름이 있어야 적을 수 있어요
-  function withName(fn) { if (ME) return fn(); $('#nn').value = ''; $('#nd').onclose = () => { const v = $('#nn').value.trim(); if (v) { ME = v; store.set('elmu-at-name', v); meTxt(); fn(); } }; $('#nd').showModal(); }
-  const meTxt = () => { $('#me').textContent = ME ? `적는 사람: ${ME}` : '이름 적기'; };
   let undo = null, tt = 0;
   function toast(t, back) { const e = $('#to'); e.querySelector('span').textContent = t; const b = e.querySelector('button'); b.hidden = !back; undo = back; e.hidden = false; clearTimeout(tt); tt = setTimeout(() => { e.hidden = true; }, 6000); }
 
@@ -88,7 +87,7 @@
     return [...m].sort((a, b) => (ORD.indexOf(a[0]) + 1 || 99) - (ORD.indexOf(b[0]) + 1 || 99));
   }
   const count = d => { const c = { O: 0, L: 0, X: 0, N: 0, E: 0 }; S.students.forEach(s => c[val(d, s.n) || 'E']++); return c; };
-  const who = (d, n) => { const k = id(d, n), m = S.marks.get(k); return !pend.has(k) && m && m[0] ? `${m[1] || ''} ${String(m[2] || '').slice(5)}`.trim() : ''; };
+  const who = (d, n) => { const k = id(d, n), m = S.marks.get(k); return val(d, n) === 'N' ? '못 온다고 미리 알림' : !pend.has(k) && m && m[0] ? String(m[2] || '').slice(5).replace('-', '/') : ''; };
   function render() {
     document.querySelectorAll('#sg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === V.t));
     const day = V.t === 'day'; $('#xl').hidden = day || ROLE !== 'admin'; $('#dn').hidden = $('#all').hidden = $('#su').hidden = !day;
@@ -112,14 +111,13 @@
     const h = e.target.closest('[data-day]'); if (h) { V.i = DAYS.findIndex(d => d.k === h.dataset.day); V.t = 'day'; render(); scrollTo(0, 0); return; }
     const b = e.target.closest('button[data-n]'); if (!b) return;
     const { n, d } = b.dataset, cur = val(d, n), v = b.dataset.c ? { '': 'O', O: 'L', L: 'X', X: '', N: 'O' }[cur] : cur === b.dataset.v ? '' : b.dataset.v;
-    withName(() => { set([{ d, n, v }]); const q = document.querySelector(`button[data-n="${CSS.escape(n)}"][data-d="${d}"]${b.dataset.c ? '' : `[data-v="${b.dataset.v}"]`}`); if (q) q.focus({ preventScroll: true }); if (cur === 'N') toast(`${n}: 예정된 불참을 바꿨어요`, () => set([{ d, n, v: cur }])); });
+    set([{ d, n, v }]); const q = document.querySelector(`button[data-n="${CSS.escape(n)}"][data-d="${d}"]${b.dataset.c ? '' : `[data-v="${b.dataset.v}"]`}`); if (q) q.focus({ preventScroll: true }); if (cur === 'N') toast(`${n}: 예정된 불참을 바꿨어요`, () => set([{ d, n, v: cur }]));
   });
   $('#sg').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) { V.t = b.dataset.t; render(); } });
   $('#dn').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (b) { V.i = Math.max(0, Math.min(DAYS.length - 1, V.i + +b.dataset.s)); render(); } });
   $('#td').addEventListener('click', () => { V.i = near(); render(); });
-  $('#all').addEventListener('click', () => withName(() => { const d = DAYS[V.i].k, L = S.students.filter(s => !val(d, s.n)).map(s => s.n); set(L.map(n => ({ d, n, v: 'O' }))); toast(`${L.length}명을 출석으로 적었어요`, () => set(L.map(n => ({ d, n, v: '' })))); }));
+  $('#all').addEventListener('click', () => { const d = DAYS[V.i].k, L = S.students.filter(s => !val(d, s.n)).map(s => s.n); set(L.map(n => ({ d, n, v: 'O' }))); toast(`${L.length}명을 출석으로 적었어요`, () => set(L.map(n => ({ d, n, v: '' })))); });
   $('#to button').addEventListener('click', () => { if (undo) undo(); $('#to').hidden = true; });
-  $('#me').addEventListener('click', () => { $('#nn').value = ME; $('#nd').onclose = () => { const v = $('#nn').value.trim(); if (v) { ME = v; store.set('elmu-at-name', v); meTxt(); } }; $('#nd').showModal(); });
 
   // ---------- PDF 저장 (서버에 올리지 않고 이 기기에서 바로 만들어요) ----------
   const FF = '"Pretendard Variable",Pretendard,"Noto Sans KR","Noto Sans CJK KR",system-ui,sans-serif';
@@ -223,15 +221,15 @@
   });
 
   // ---------- 잠금 ----------
-  function showLock(msg) { if (APP && !msg && parent !== window) { parent.postMessage('elmu-at-lock', location.origin); return; } if (APP) $('#go').textContent = '다시 불러오기'; $('#app').hidden = true; $('#lock').hidden = false; $('#nm').value = ME; $('#er').textContent = msg || ''; $('#pw').value = ''; }
-  function open() { $('#lock').hidden = true; $('#app').hidden = false; $('#tt').href = ROLE === 'admin' ? 'board.html' : 'teacher.html'; meTxt(); state('', `자동 저장 · ${S.at} 불러옴`); render(); }
+  function showLock(msg) { if (APP && !msg && parent !== window) { parent.postMessage('elmu-at-lock', location.origin); return; } if (APP) $('#go').textContent = '다시 불러오기'; $('#app').hidden = true; $('#lock').hidden = false; $('#er').textContent = msg || ''; $('#pw').value = ''; }
+  function open() { $('#lock').hidden = true; $('#app').hidden = false; $('#tt').href = ROLE === 'admin' ? 'board.html' : 'teacher.html'; state('', `자동 저장 · ${S.at} 불러옴`); render(); }
   $('#lk').addEventListener('submit', async e => {
-    e.preventDefault(); if (APP) { location.reload(); return; } const pw = $('#pw').value, nm = $('#nm').value.trim(), er = $('#er'), go = $('#go');
-    if (pw.length < 4) { er.textContent = '비밀번호를 넣어 주세요.'; return; } if (!nm) { er.textContent = '이름을 적어 주세요.'; $('#nm').focus(); return; }
+    e.preventDefault(); if (APP) { location.reload(); return; } const pw = $('#pw').value, er = $('#er'), go = $('#go');
+    if (pw.length < 4) { er.textContent = '비밀번호를 넣어 주세요.'; return; }
     go.disabled = true; er.textContent = '';
     try {
       const r = await jp({ action: 'atRead', key: pw });
-      if (r.ok && r.students) { KEY = pw; ME = nm; store.set(r.role === 'admin' ? 'elmu-tb-key' : 'elmu-tb-tkey', pw, $('#kp').checked); store.set('elmu-at-name', nm); adopt(r); open(); }
+      if (r.ok && r.students) { KEY = pw; store.set(r.role === 'admin' ? 'elmu-tb-key' : 'elmu-tb-tkey', pw, $('#kp').checked); adopt(r); open(); }
       else er.textContent = r.need === 'key' ? '비밀번호가 맞지 않아요.' : '출석표를 준비하는 중이에요. 잠시 후 다시 해 주세요.';
     } catch (x) { er.textContent = '연결되지 않았어요. 잠시 후 다시 해 주세요.'; }
     go.disabled = false;
