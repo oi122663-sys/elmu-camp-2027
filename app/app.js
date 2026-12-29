@@ -3,7 +3,7 @@
 (() => {
   'use strict';
   const URL0 = 'https://script.google.com/macros/s/AKfycbwqj7bigiiDZiHZFPHU-y6auf8iA6__tobku2qa16cBLJ2dVegI1LcIrt9qLpU2WPIFTA/exec';
-  const BUILD = '20261229b'; // index.html 의 app.js?v= 와 version.json 도 같이 바꿔요
+  const BUILD = '20261229c'; // index.html 의 app.js?v= 와 version.json 도 같이 바꿔요
   const DEMO = new URLSearchParams(location.search).get('demo'); // 연습 화면: 가짜 이름, 저장 안 됨
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -78,6 +78,9 @@
   const floorOf = r => (S.cfg.floor || {})[r] || '';
   const roomL = r => !r ? '' : /^\d{3}/.test(r) || !floorOf(r) ? r : `${floorOf(r)} ${r}`;
   const roomSort = (a, b) => (floorOf(a) || '힣').localeCompare(floorOf(b) || '힣', 'ko', { numeric: true }) || a.localeCompare(b, 'ko', { numeric: true });
+  // 날짜별 피아노 선생님 (../sup.js): 선생님별 화면에서는 피아노 담당 날도 같이 보여요
+  const SUP = window.ElmuSup, VL = kind => kind === 'tc' && SUP ? S.lessons.concat(SUP.lessons(S.lessons, S.cfg)) : S.lessons;
+  const supOf = (c, w, d) => SUP && d < 5 ? SUP.on(S.cfg, +c, +w, +d) : '';
   function people(kind) {
     if (kind === 'st') {
       const known = (S.cfg.students || []).slice().sort((a, b) => tgIdx(a.t) - tgIdx(b.t) || lvIdx(a.lv) - lvIdx(b.lv) || a.n.localeCompare(b.n, 'ko')).map(x => x.n);
@@ -86,7 +89,7 @@
       return [...set];
     }
     const set = new Set();
-    S.lessons.forEach(l => { const v = kind === 'tc' ? l.tc : l.rm; if (v) set.add(v); });
+    VL(kind).forEach(l => { const v = kind === 'tc' ? l.tc : l.rm; if (v) set.add(v); });
     return kind === 'tc' ? [...set].sort((a, b) => a.localeCompare(b, 'ko')) : [...set].sort(roomSort);
   }
   const match = (l, kind, name) => kind === 'st' ? (l.st || []).includes(name) : kind === 'tc' ? l.tc === name : l.rm === name;
@@ -231,7 +234,7 @@
     if (['all', 'at', 'cal'].includes(V.tab)) return S.lessons.filter(inCamp);
     const list = people(V.tab);
     if (!list.includes(V.who[V.tab])) V.who[V.tab] = list[0] || '';
-    return S.lessons.filter(l => inCamp(l) && match(l, V.tab, V.who[V.tab]));
+    return VL(V.tab).filter(l => inCamp(l) && match(l, V.tab, V.who[V.tab]));
   }
   // 출석: 사이트의 출석표를 그대로 써요. 선생님용 비밀번호로도 체크할 수 있어요 (시간표는 관리자만 고쳐요)
   let AF = null, AK = '';
@@ -268,8 +271,9 @@
     for (let w = 0; w < 6; w++) { const ds = Array.from({ length: 7 }, (_, i) => new Date(a.getFullYear(), a.getMonth(), a.getDate() + w * 7 + i)).filter(x => sun || x.getDay()); if (ds.some(x => x.getMonth() === mon && CAL.some(e => e[0] === isoOf(x)))) rows.push(ds); }
     return rows;
   }
-  function calItem([, t, k]) {
-    if (k === '청음' || k === '피아노') return `<span>${esc(t)}</span>`;
+  const supIso = k => SUP ? SUP.map(S.cfg)[k] || '' : '';
+  function calItem([d, t, k]) {
+    if (k === '청음' || k === '피아노') return `<span>${esc(t)}</span>${k === '피아노' && supIso(d) ? `<span class="pt">${esc(supIso(d))}</span>` : ''}`;
     const m = calName(t), [, f, c] = calCol(m[1], k);
     const word = esc(m[1]).split(' ').map(w => w.length >= 6 && /^[가-힣]+$/.test(w) ? w.slice(0, Math.ceil(w.length / 2)) + '<wbr>' + w.slice(Math.ceil(w.length / 2)) : w).join(' ');
     return `<span class="sp" style="--f:${f};--t:${c}">${word}${m[2] ? `<small>${esc(m[2])}</small>` : ''}</span>`;
@@ -278,12 +282,12 @@
     const now = isoOf(new Date());
     if (!CAL) { $('#cal').innerHTML = `<p class="empty">${calErr ? '일정을 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.' : '일정을 불러오는 중이에요.'}</p>`; return; }
     const sun = CAL.some(x => dayNum(x[0]) === 0);
-    $('#cal').innerHTML = [1, 2].map(c => {
+    $('#cal').innerHTML = (RO ? '' : '<div class="cb"><button type="button" class="btn" id="b-day">일정 바꾸기</button></div>') + [1, 2].map(c => {
       const rows = calRows(c, sun).map(ds => ds.map(x => { const k = isoOf(x), E = calDay(k); if (x.getMonth() !== c - 1) return '<div class="cd no"></div>'; return `<div class="cd${k === now ? ' today' : ''}"><b${HOLI[k] || !x.getDay() ? ' class="h"' : ''}>${x.getDate()}</b>${E.map(calItem).join('')}</div>`; }).join(''));
       return `<section><div class="ch"><h2>${c}월 <small>${md(dateOf(c, 1, 0))} – ${md(dateOf(c, CAMPS[c].weeks, 4))} · ${CAMPS[c].weeks}주</small></h2>${c === 1 ? '<button type="button" class="btn" id="b-cal">이미지 저장</button>' : ''}</div><div class="cg${sun ? ' su' : ''}">${[...DAYS, ...(sun ? ['일'] : [])].map(d => `<div class="wd">${d}</div>`).join('')}${rows.join('')}</div></section>`;
     }).join('');
   }
-  $('#cal').addEventListener('click', e => { if (e.target.closest('#b-cal')) saveCal(); });
+  $('#cal').addEventListener('click', e => { if (e.target.closest('#b-cal')) saveCal(); else if (e.target.closest('#b-day')) openDay(); });
   const dayNum = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d).getDay(); };
   function render() {
     clampV(); computeClashes();
@@ -311,7 +315,7 @@
     const D = L.filter(l => +l.d === V.day).sort((a, b) => a.s - b.s || a.e - b.e);
     const clash = RO ? '' : CL.list.length ? `<button type="button" class="pill bad" id="b-clash">겹치는 곳 ${CL.list.length}</button>` : '<span class="pill ok" style="display:flex;align-items:center">겹치는 곳 없음</span>';
     if (V.tab === 'all') {
-      $('#sum').innerHTML = `${RO ? `<span class="txt">${dayTxt()} · 수업 ${D.length}개 · 학생 ${new Set(D.flatMap(l => l.st || [])).size}명</span>` : '<button type="button" class="btn grp" data-grp="all">반·피아노 바꾸기</button>'}${clash}<button type="button" class="btn" id="b-img"${D.length ? '' : ' disabled'}>이미지 저장</button>`;
+      $('#sum').innerHTML = `${supOf(V.camp, V.wk, V.day) ? `<span class="supl">피아노 선생님 <b>${esc(supOf(V.camp, V.wk, V.day))}</b></span>` : ''}${RO ? `<span class="txt">${dayTxt()} · 수업 ${D.length}개 · 학생 ${new Set(D.flatMap(l => l.st || [])).size}명</span>` : '<button type="button" class="btn grp" data-grp="all">반·피아노 바꾸기</button>'}${clash}<button type="button" class="btn" id="b-img"${D.length ? '' : ' disabled'}>이미지 저장</button>`;
       renderAll(D);
     } else {
       $('#sum').innerHTML = `<span class="txt">${dayTxt()} · 수업 ${D.length}개${D.length ? ' · ' + durTxt(D.reduce((a, l) => a + l.e - l.s, 0)) : ''}</span>${clash}`;
@@ -467,7 +471,7 @@ ${RO ? '' : `<button type="button" class="btn pri big" data-edit="${esc(l.id)}">
 <div class="menu">
 ${installEv ? '<button type="button" class="btn big" id="m-inst">홈 화면에 앱으로 넣기</button>' : ''}
 <ol class="steps"><li>아이폰: 사파리 아래의 공유 단추 → 홈 화면에 추가</li><li>안드로이드: 크롬 오른쪽 위 메뉴 → 홈 화면에 추가</li></ol>
-${ADMIN ? '<button type="button" class="btn pri big" id="m-grp">반·피아노 바꾸기</button><button type="button" class="btn big" id="m-copy">선생님용 주소 복사</button>' : ''}
+${ADMIN ? '<button type="button" class="btn pri big" id="m-grp">반·피아노 바꾸기</button><button type="button" class="btn pri big" id="m-day">일정 바꾸기</button><button type="button" class="btn big" id="m-copy">선생님용 주소 복사</button>' : ''}
 ${ADMIN && !DEMO ? '<a class="btn big" href="../board.html">관리자 사이트 열기</a>' : ''}
 ${DEMO ? '' : '<button type="button" class="btn big" id="m-out">나가기</button>'}
 </div>`);
@@ -479,7 +483,7 @@ ${DEMO ? '' : '<button type="button" class="btn big" id="m-out">나가기</butto
 
   // ---------- 문자와 이미지 ----------
   function personText(kind, name) {
-    const L = S.lessons.filter(l => inCamp(l) && match(l, kind, name)).sort((a, b) => a.d - b.d || a.s - b.s);
+    const L = VL(kind).filter(l => inCamp(l) && match(l, kind, name)).sort((a, b) => a.d - b.d || a.s - b.s);
     const lines = [`${kind === 'rm' ? roomL(name) : name}${kind === 'tc' ? ' 선생님' : ''} 시간표 · ${CAMPS[V.camp].name} ${V.wk}주 (${wkRange(V.camp, V.wk)})`];
     for (let d = 0; d < DAYS.length; d++) L.filter(l => +l.d === d).forEach((l, i) => {
       const who = kind === 'st' ? '' : (l.st || []).length === 1 ? l.st[0] + ' · ' : '';
@@ -540,9 +544,9 @@ ${DEMO ? '' : '<button type="button" class="btn big" id="m-out">나가기</butto
       const D = dayLessons(V.day), G = gridData(D);
       const blocks = [];
       G.rooms.forEach((x, c) => { const ln = lanes(x.L); x.L.forEach(l => { const one = (l.st || []).length <= 2; blocks.push({ c, ...ln.get(l.id), s: l.s, e: l.e, col: col(l.sub), bold: one ? ((l.st || []).join(', ') || titleS(l)) : `${titleS(l)} ${l.st.length}명`, text: one ? [short(l.sub), l.tc, `${fmt(l.s)}–${fmt(l.e)}`].filter(Boolean).join(' · ') : `${fmt(l.s)}–${fmt(l.e)}${l.tc ? ' · ' + l.tc + ' 선생님' : ''} ${l.st.join(' ')}` }); }); });
-      return { name: `전체 시간표 ${dayTxt()}`, title: `전체 시간표 · ${dateOf(V.camp, V.wk, V.day).getFullYear()}년 ${dayTxt()}`, cols: G.rooms.map(x => ({ label: x.r ? x.r.replace(/호$/, '') : '방 미정', w: { w: 250, m: 120, s: 92 }[x.k] })), t0: G.t0, t1: G.t1, marks: G.marks, blocks };
+      return { name: `전체 시간표 ${dayTxt()}`, title: `전체 시간표 · ${dateOf(V.camp, V.wk, V.day).getFullYear()}년 ${dayTxt()}${supOf(V.camp, V.wk, V.day) ? ' · 피아노 선생님 ' + supOf(V.camp, V.wk, V.day) : ''}`, cols: G.rooms.map(x => ({ label: x.r ? x.r.replace(/호$/, '') : '방 미정', w: { w: 250, m: 120, s: 92 }[x.k] })), t0: G.t0, t1: G.t1, marks: G.marks, blocks };
     }
-    const kind = V.tab, name = V.who[kind], L = S.lessons.filter(l => inCamp(l) && match(l, kind, name));
+    const kind = V.tab, name = V.who[kind], L = VL(kind).filter(l => inCamp(l) && match(l, kind, name));
     const nd = L.some(l => +l.d === 5) ? 6 : 5, blocks = [];
     for (let d = 0; d < nd; d++) { const D = L.filter(l => +l.d === d), ln = lanes(D); D.forEach(l => blocks.push({ c: d, ...ln.get(l.id), s: l.s, e: l.e, col: col(l.sub), bold: titleS(l), text: [kind !== 'rm' && roomL(l.rm), kind !== 'tc' && l.tc, kind !== 'st' && ((l.st || []).length > 2 ? l.st.length + '명' : (l.st || []).join(', ')), `${fmt(l.s)}–${fmt(l.e)}`].filter(Boolean).join(' · ') })); }
     const t0 = Math.min(570, Math.floor(Math.min(...L.map(l => l.s)) / 30) * 30), t1 = Math.max(960, Math.ceil(Math.max(...L.map(l => l.e)) / 60) * 60);
@@ -658,6 +662,7 @@ ${DEMO ? '' : '<button type="button" class="btn big" id="m-out">나가기</butto
     else if (b.id === 'm-inst' && installEv) { installEv.prompt(); installEv = null; dlg.close(); }
     else if (b.id === 'm-copy') { copyText(new URL('./', location.href).href).then(() => toast('선생님용 주소를 복사했어요')); dlg.close(); }
     else if (b.id === 'm-grp') { dlg.close(); openGrp(); }
+    else if (b.id === 'm-day') { dlg.close(); openDay(); }
     else if (b.id === 'm-out') { KEY = ''; store.del(KK); dlg.close(); showLock('key'); }
     else if (b.dataset.cl != null) { const x = CL.list[+b.dataset.cl]; if (x) { V.day = x.d; dlg.close(); render(); openVi(x.a); } }
   });
@@ -671,6 +676,15 @@ ${DEMO ? '' : '<button type="button" class="btn big" id="m-out">나가기</butto
       commit: (ch, cfg, msg) => { if (!RO) apply({ ...ch, cfg }, msg); },
       show: n => { V.tab = 'st'; V.who.st = n; render(); }
     }, name);
+  }
+
+  // 일정 바꾸기: 특강 날짜 · 피아노 선생님 (../grp.js)
+  function openDay() {
+    if (RO) return; if (!window.ElmuGrp || DEMO) return toast('인터넷에 연결한 뒤 다시 열어 주세요');
+    ElmuGrp.openDay({
+      lessons: () => S.lessons, cfg: () => S.cfg, me: () => ME || store.get('elmu-tb-name') || '관리자', toast, api: { jp, post, key: () => KEY },
+      commit: (ch, cfg, msg) => { if (!RO) apply({ ...ch, cfg }, msg); }, calDone: () => { calAt = 0; loadCal(); }
+    });
   }
 
   // ---------- 들어가기 ----------

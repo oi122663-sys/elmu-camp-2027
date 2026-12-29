@@ -27,6 +27,12 @@
   const title = r => r[3] ? `${r[1]} <small>(${esc(r[3])})</small>` : esc(r[1]);
 
   let R = [], live = false, saving = 0;
+  // 특강·행사 날짜는 달력에서 읽어요. 날짜를 바꾸면 여기도 같이 바뀌어요
+  const EVID = { sib1: 'e180', forma: 'e182', sabo1: 'e183', orch: 'e185', ai: 'e186', sing: 'e187', an2: 'e189', sib2: 'e181', sing2: 'e188', sabo2: 'e184', pmc: 'e190', info: 'e207', concert: 'e208' };
+  function dates(E) {
+    const at = {}; GROUPS.forEach(g => g[2].forEach(r => { const e = EVID[r[0]] && E.find(x => x.id === EVID[r[0]]); if (e && /^\d{4}-\d\d-\d\d$/.test(e.d)) { const [y, m, d] = e.d.split('-').map(Number); r[2] = `${m}/${d} (${'일월화수목금토'[new Date(y, m - 1, d).getDay()]})`; at[r[0]] = e.d; } }));
+    LECT.sort((a, b) => (at[a[0]] || '9').localeCompare(at[b[0]] || '9'));
+  }
   const rec = id => R.find(x => x.id === id);
 
   function jsonp(params) {
@@ -46,6 +52,7 @@
   async function load(quiet) {
     try {
       const r = await jsonp({ action: 'cal' });
+      dates(r.events || []);
       if (!saving) { R = (r.events || []).filter(e => /^x-/.test(e.id)); live = true; render(); }
       setState(`구글 시트 · ${r.at} 불러옴`);
     } catch (e) { if (!quiet) setState('불러오지 못했어요 · 잠시 뒤 새로고침해 주세요', 'err'); }
@@ -174,5 +181,6 @@
 
   $('#dk-rooms').innerHTML = [...ROOMS, '5층 연습실', '외부 공연장'].map(n => `<option value="${esc(n)}">`).join('');
   render(); load();
+  addEventListener('message', e => { if (e.origin === location.origin && e.data === 'elmu-cal') load(true); });
   setInterval(() => { const a = document.activeElement; if (!saving && !(a && a.closest && a.closest('#teachers, #rooms, #materials') && /INPUT|TEXTAREA/.test(a.tagName))) load(true); }, 120000);
 })();

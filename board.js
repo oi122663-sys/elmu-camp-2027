@@ -102,10 +102,13 @@
   const stuOf = n => S.cfg.students.find(x => x.n === n);
   const lvIdx = v => { const i = LV.indexOf(v); return i < 0 ? 9 : i; };
   const sortedStudents = () => S.cfg.students.slice().sort((a, b) => (TG.indexOf(a.t) < 0 ? 9 : TG.indexOf(a.t)) - (TG.indexOf(b.t) < 0 ? 9 : TG.indexOf(b.t)) || lvIdx(a.lv) - lvIdx(b.lv) || a.n.localeCompare(b.n, 'ko'));
+  // 날짜별 피아노 선생님 (sup.js): 선생님별 화면에서는 피아노 담당 날도 같이 보여요
+  const SUP = window.ElmuSup, VL = kind => kind === 'tc' && SUP ? S.lessons.concat(SUP.lessons(S.lessons, S.cfg)) : S.lessons;
+  const supOf = (c, w, d) => SUP && d < 5 ? SUP.on(S.cfg, +c, +w, +d) : '';
   const people = kind => {
     if (kind === 'st') return sortedStudents().map(x => x.n);
     const set = new Set(kind === 'tc' ? S.cfg.teachers : S.cfg.rooms);
-    S.lessons.forEach(l => { const v = kind === 'tc' ? l.tc : l.rm; if (v) set.add(v); });
+    VL(kind).forEach(l => { const v = kind === 'tc' ? l.tc : l.rm; if (v) set.add(v); });
     return [...set];
   };
   const match = (l, kind, name) => kind === 'st' ? (l.st || []).includes(name) : kind === 'tc' ? l.tc === name : l.rm === name;
@@ -235,7 +238,7 @@
     }
     if (!pendEmpty() && ok) { clearTimeout(flushT); flushT = setTimeout(flush, 300); }
   }
-  const BUILD = '20261228c';
+  const BUILD = '20261229c';
   let buildAt = 0;
   async function checkBuild() {
     if (Date.now() - buildAt < 60000) return;
@@ -315,7 +318,7 @@
     return n ? `<button type="button" class="clash" id="cl-btn">겹침 ${n}곳 · 눌러서 보기</button>` : `<span class="clash ok" style="display:inline-flex;align-items:center">겹치는 곳 없음</span>`;
   }
   function renderSum() {
-    const L = S.lessons.filter(inCamp);
+    const L = VL(V.view).filter(inCamp);
     let h = '';
     if (V.view === 'all') {
       const m = alData();
@@ -412,7 +415,7 @@
       }));
     });
     const subs = [...new Set(D.L.map(l => l.sub))];
-    $('#main').innerHTML = `<div class="al"><div class="al-top"><div class="al-lg">${subs.map(s => `<span><i style="border-color:${col(s)[0]}"></i>${esc(short(s))}</span>`).join('')}</div>
+    $('#main').innerHTML = `<div class="al"><div class="al-top"><div class="al-lg">${subs.map(s => `<span><i style="border-color:${col(s)[0]}"></i>${esc(short(s))}${s === '피아노 연습' && supOf(V.camp, V.wk, V.day) ? ` · <b>${esc(supOf(V.camp, V.wk, V.day))} 선생님</b>` : ''}</span>`).join('')}</div>
 <div class="al-day"><button type="button" class="arrow" data-ald="-1" aria-label="전날">‹</button><h2>${alDate()}</h2><button type="button" class="arrow" data-ald="1" aria-label="다음 날">›</button></div>
 <button type="button" class="al-fr" data-alfree="${hide ? 0 : 1}">${hide ? '빈 방도 보기' : '빈 방 숨기기'}</button></div>
 ${D.L.length ? `<div class="al-sc"><div class="al-g" style="grid-template-columns:${cols.join(' ')}">${top.join('')}${hd.join('')}${bd.join('')}</div></div><p class="mx-tip">${RO ? '수업을 누르면 시간과 학생을 크게 볼 수 있어요.' : '수업을 누르면 고칠 수 있고, 빈 칸을 누르면 그 방 그 시간에 수업을 넣어요.'}</p>` : '<p class="note" style="text-align:center;padding:40px 0">이날은 수업이 없어요.</p>'}</div>`;
@@ -437,7 +440,7 @@ ${D.L.length ? `<div class="al-sc"><div class="al-g" style="grid-template-column
     const cv = document.createElement('canvas'), g = cv.getContext('2d'); cv.width = wd + P * 2; cv.height = y0 + H + 70;
     const tx = (t, x, yy, f, c, al = 'left') => { g.font = f + ' ' + FONT; g.fillStyle = c; g.textAlign = al; g.fillText(t, x, yy); g.textAlign = 'left'; };
     g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
-    tx(alDate(), cv.width / 2, 78, '800 48px', '#16324A', 'center'); tx(`ELMU 작곡입시 · ${CAMPS[V.camp].name} ${V.wk}주 전체 시간표`, cv.width / 2, 118, '500 24px', '#5C7386', 'center');
+    tx(alDate(), cv.width / 2, 78, '800 48px', '#16324A', 'center'); tx(`ELMU 작곡입시 · ${CAMPS[V.camp].name} ${V.wk}주 전체 시간표${supOf(V.camp, V.wk, V.day) ? ' · 피아노 선생님 ' + supOf(V.camp, V.wk, V.day) : ''}`, cv.width / 2, 118, '500 24px', '#5C7386', 'center');
     let x = P;
     D.floors.forEach(([f, rs]) => {
       const w = TW + rs.reduce((b, r) => b + CW[r.k], 0);
@@ -475,7 +478,7 @@ ${D.L.length ? `<div class="al-sc"><div class="al-g" style="grid-template-column
   }
 
   function renderWeek(kind, name) {
-    const items = S.lessons.filter(l => inCamp(l) && name && match(l, kind, name));
+    const items = VL(kind).filter(l => inCamp(l) && name && match(l, kind, name));
     const hours = []; for (let h = 9; h <= 22; h++) hours.push(h);
     const H = (SPAN / 60) * HH;
     const N = dayN(items);
@@ -1193,6 +1196,16 @@ ${W.subjects.map((x, i) => `<div class="subj"><input data-si="${i}" data-f="n" v
     });
   });
 
+  // 일정 바꾸기: 특강 날짜 · 피아노 선생님
+  $('#b-day').addEventListener('click', () => {
+    if (RO || !window.ElmuGrp || !window.ElmuSup) return;
+    ElmuGrp.openDay({
+      lessons: () => S.lessons, cfg: () => S.cfg, me: () => ME, toast: t => toast(t), api: { jp, post, key: () => KEY },
+      commit: (ch, cfg, msg) => { if (RO) return; S.cfg = cfg; queue({ cfg: true }); UNDO.length = 0; apply(ch, msg, true); },
+      calDone: () => { if (parent !== window) parent.postMessage('elmu-cal', location.origin); }
+    });
+  });
+
   // ---------- 예시 ----------
   const EX = {
     teachers: ['김선생', '이선생', '박선생', '최선생'],
@@ -1231,7 +1244,7 @@ ${W.subjects.map((x, i) => `<div class="subj"><input data-si="${i}" data-f="n" v
     catch (e) { const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); }
   }
   function personText(kind, name) {
-    const L = S.lessons.filter(l => inCamp(l) && match(l, kind, name)).sort((a, b) => a.d - b.d || a.s - b.s);
+    const L = VL(kind).filter(l => inCamp(l) && match(l, kind, name)).sort((a, b) => a.d - b.d || a.s - b.s);
     const c = CAMPS[V.camp];
     const lines = [`${name}${kind === 'tc' ? ' 선생님' : ''} 시간표 · ${c.name} ${c.range}`];
     for (let d = 0; d < DAYS.length; d++) {
@@ -1280,7 +1293,7 @@ ${W.subjects.map((x, i) => `<div class="subj"><input data-si="${i}" data-f="n" v
     let ty = y; out.forEach(([t, f, c, z]) => { g.font = f; g.fillStyle = c; g.fillText(t, x, ty + z * 1.02); ty += z * 1.3; });
   }
   function drawWeek(kind, name) {
-    const c = CAMPS[V.camp], L = S.lessons.filter(l => inCamp(l) && match(l, kind, name)), N = dayN(L);
+    const c = CAMPS[V.camp], L = VL(kind).filter(l => inCamp(l) && match(l, kind, name)), N = dayN(L);
     const h0 = Math.min(9, ...L.map(l => Math.floor(l.s / 60))), h1 = Math.max(16, ...L.map(l => Math.ceil(l.e / 60))); // 수업이 없는 저녁은 빼요
     const PX = 60, AX = 110, cw = 274, Wd = PX * 2 + AX + cw * N, HHc = 132, top0 = 330, H = (h1 - h0) * HHc;
     const cv = document.createElement('canvas'); cv.width = Wd; cv.height = top0 + H + 120;

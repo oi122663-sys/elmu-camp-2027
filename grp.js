@@ -41,6 +41,27 @@ window.ElmuGrp = (() => {
     return `${dayTxt(L.map(l => +l.d))} ${fmt(s)}–${fmt(e)}`;
   }
 
+  // 주별로 푼 것을 다시 수업으로 묶기 (바뀐 것만). merge: 안 건드린 수업과 합쳐도 되는지
+  function regroup(occ, fresh, merge) {
+    const out = { up: [], del: [] }, sig = o => JSON.stringify([o.c, o.d, o.s, o.e, o.l.sub, o.l.lv || '', o.l.tc || '', o.rm, o.l.m || '', o.st.slice().sort()]);
+    const touched = new Set(occ.filter(o => o.ch).map(o => o.l)), sigs = new Set(occ.filter(o => touched.has(o.l) && !o.gone).map(sig));
+    occ.forEach(o => { if (!touched.has(o.l) && !o.gone && sigs.has(sig(o)) && merge(o)) touched.add(o.l); });
+    const G = new Map(); occ.filter(o => touched.has(o.l) && !o.gone).forEach(o => { const k = sig(o); if (!G.has(k)) G.set(k, []); G.get(k).push(o); });
+    const used = new Set();
+    const same = (o, l, ws) => !fresh.has(l) && +l.c === o.c && +l.d === o.d && wksOf(l).join() === ws.join() && +l.s === o.s && +l.e === o.e && (l.rm || '') === o.rm && JSON.stringify(l.st.slice().sort()) === JSON.stringify(o.st.slice().sort());
+    const list = [...G.values()].map(O => ({ O, ws: [...new Set(O.map(o => o.w))].sort() }));
+    list.forEach(x => { const k = x.O.find(o => same(o, o.l, x.ws) && !used.has(o.l.id)); if (k) { used.add(k.l.id); x.keep = true; } });
+    list.filter(x => !x.keep).forEach(x => {
+      const o = x.O[0], src = (x.O.find(y => !used.has(y.l.id)) || {}).l, r = { ...(src || o.l), id: src ? src.id : uid(), c: o.c, d: o.d, s: o.s, e: o.e, rm: o.rm, st: o.st.slice() };
+      used.add(r.id); delete r.by; delete r.at; delete r.w; delete r.x;
+      const miss = Array.from({ length: CAMPS[o.c].weeks }, (_, i) => i + 1).filter(k => !x.ws.includes(k)); if (miss.length) r.x = miss;
+      if (r.g) r.g = `${String(r.g).split('~')[0].slice(0, 28)}~${isPia(r) ? r.s + r.rm : r.st.length}${x.ws.join('')}`;
+      out.up.push(r);
+    });
+    touched.forEach(l => { if (!used.has(l.id) && !fresh.has(l)) out.del.push(l.id); });
+    return out;
+  }
+
   /* 바꾸기 계획. q = { name, weeks:[[c,w]…], ear: 반 이름 목록 | null(그대로), eve: { 과목: true|false }, pia: 하루 피아노 타임 수 | null, pt: 넣거나 뺄 시간(분) | null } */
   function plan(lessons, cfg, q, by) {
     const n = q.name, occ = [], out = { up: [], del: [], add: [], rem: [], moves: [], swaps: [], padd: [], pdel: [], short: [], slots: [], lost: [], warn: [], rest: [], none: [] };
@@ -131,23 +152,7 @@ window.ElmuGrp = (() => {
         need = next.filter(x => x.k > 0);
       }
     }
-    // 주별로 푼 것을 다시 수업으로 묶기
-    const sig = o => JSON.stringify([o.c, o.d, o.s, o.e, o.l.sub, o.l.lv || '', o.l.tc || '', o.rm, o.l.m || '', o.st.slice().sort()]);
-    const touched = new Set(occ.filter(o => o.ch).map(o => o.l)), sigs = new Set(occ.filter(o => touched.has(o.l) && !o.gone).map(sig));
-    occ.forEach(o => { if (!touched.has(o.l) && !o.gone && sigs.has(sig(o)) && (!isPia(o.l) || o.st.includes(n))) touched.add(o.l); });
-    const G = new Map(); occ.filter(o => touched.has(o.l) && !o.gone).forEach(o => { const k = sig(o); if (!G.has(k)) G.set(k, []); G.get(k).push(o); });
-    const used = new Set();
-    const same = (o, l, ws) => !fresh.has(l) && wksOf(l).join() === ws.join() && +l.s === o.s && +l.e === o.e && (l.rm || '') === o.rm && JSON.stringify(l.st.slice().sort()) === JSON.stringify(o.st.slice().sort());
-    const list = [...G.values()].map(O => ({ O, ws: [...new Set(O.map(o => o.w))].sort() }));
-    list.forEach(x => { const k = x.O.find(o => same(o, o.l, x.ws) && !used.has(o.l.id)); if (k) { used.add(k.l.id); x.keep = true; } });
-    list.filter(x => !x.keep).forEach(x => {
-      const o = x.O[0], src = (x.O.find(y => !used.has(y.l.id)) || {}).l, r = { ...(src || o.l), id: src ? src.id : uid(), s: o.s, e: o.e, rm: o.rm, st: o.st.slice() };
-      used.add(r.id); delete r.by; delete r.at; delete r.w; delete r.x;
-      const miss = Array.from({ length: CAMPS[o.c].weeks }, (_, i) => i + 1).filter(k => !x.ws.includes(k)); if (miss.length) r.x = miss;
-      if (r.g) r.g = `${String(r.g).split('~')[0].slice(0, 28)}~${isPia(r) ? r.s + r.rm : r.st.length}${x.ws.join('')}`;
-      out.up.push(r);
-    });
-    touched.forEach(l => { if (!used.has(l.id) && !fresh.has(l)) out.del.push(l.id); });
+    const R_ = regroup(occ, fresh, o => !isPia(o.l) || o.st.includes(n)); out.up.push(...R_.up); out.del.push(...R_.del);
     // 학생 정보: 이름 옆 반 이름과 바꾼 기록 (기록은 관리자에게만 보여요)
     const c2 = JSON.parse(JSON.stringify(cfg)); let s = (c2.students || []).find(x => x.n === n); if (!s) { s = { n, t: '', lv: '', m: '' }; (c2.students = c2.students || []).push(s); }
     if (q.ear) s.lv = MAIN.find(v => q.ear.includes(v)) || '';
@@ -158,6 +163,63 @@ window.ElmuGrp = (() => {
     const d = new Date(); out.text = `${parts.join(', ')} · ${wkTxt(q.weeks)}`;
     s.h = [...(s.h || []), { a: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`, b: by || '', t: out.text }].slice(-5);
     out.cfg = c2; out.any = !!(out.up.length || out.del.length);
+    return out;
+  }
+
+  // ---------- 특강 날짜 바꾸기: 달력 · 특강 수업 · 피아노 · 시작 반 청음을 같이 옮겨요 ----------
+  const isLec = l => l.sub === '특강';
+  const isoOf = x => `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}`, dayTx = k => `${md(dateOf(...k))}(${DN[k[2]]})`;
+  const DAYSET = WEEKS.flatMap(([c, w]) => [0, 1, 2, 3, 4].map(d => [c, w, d])), posOf = iso => DAYSET.find(k => isoOf(dateOf(...k)) === iso);
+  const lecEv = E => E.filter(e => !/^(x|seed)-/.test(String(e.id)) && (e.k === '특강' || e.k === '행사·시험') && !/화성$|대비반/.test(e.t) && posOf(e.d)).sort((a, b) => a.d.localeCompare(b.d));
+  const inClass = e => e.k === '특강' && !/마스터/.test(e.t); // 시간표에도 있는 특강
+  const evName = t => String(t).replace(/\s*\(.+\)$/, '');
+  function planLec(lessons, E, ev, to) { // to = [c, w, d]
+    const from = posOf(ev.d), out = { evs: [{ ...ev, d: isoOf(dateOf(...to)) }], old: [ev], up: [], del: [], notes: [], bad: [] }, dA = dayTx(from), dB = dayTx(to);
+    const there = lecEv(E).filter(e => e.d === isoOf(dateOf(...to))), other = inClass(ev) ? there.find(inClass) : null;
+    out.notes.push(`${evName(ev.t)} ${dA} → ${dB}`);
+    if (other) { out.evs.push({ ...other, d: ev.d }); out.old.push(other); out.notes.push(`${evName(other.t)} ${dB} → ${dA} (서로 바꿔요)`); }
+    there.filter(e => e !== other).forEach(e => out.notes.push(`${dB}에는 ${evName(e.t)}도 있어요`));
+    const occ = []; lessons.filter(l => +l.c === from[0] || +l.c === to[0]).forEach(l => wksOf(l).forEach(w => occ.push({ l, c: +l.c, w, d: +l.d, s: +l.s, e: +l.e, rm: l.rm || '', st: l.st || [], ch: false })));
+    const on = k => occ.filter(o => !o.gone && o.c === k[0] && o.w === k[1] && o.d === k[2]), A0 = on(from), B0 = on(to);
+    const gram = (a, b) => { let n = 0; for (let i = 0; i < a.length - 1; i++) if (b.includes(a.slice(i, i + 2))) n++; return n; };
+    const pick = (O, e) => O.filter(o => isLec(o.l)).sort((x, y) => gram(y.l.lv || '', e.t) - gram(x.l.lv || '', e.t))[0], lA = inClass(ev) ? pick(A0, ev) : null, lB = other ? pick(B0, other) : null;
+    if (!lA) { out.notes.push('시간표에는 없는 일정이라 달력만 바뀌어요'); return out; }
+    const here = O => new Set(O.filter(o => o.e <= DAYEND).flatMap(o => o.st)), pA = here(A0), pB = here(B0), all = (l, p) => l.st.length >= p.size * .8, tA = all(lA, pA), tB = lB && all(lB, pB);
+    const mv = (o, k) => { [o.c, o.w, o.d] = k; o.ch = true; }, was = (O, n) => O.filter(o => isPia(o.l) && o.st.includes(n)).length;
+    const cntA = new Map([...pA].map(n => [n, was(A0, n)])), cntB = new Map([...pB].map(n => [n, was(B0, n)])), slotB = new Map([...pB].map(n => [n, B0.filter(o => isPia(o.l) && o.st.includes(n)).map(o => o.s)])), slotA = new Map([...pA].map(n => [n, A0.filter(o => isPia(o.l) && o.st.includes(n)).map(o => o.s)]));
+    // 1. 특강
+    const miss = lA.st.filter(n => !pB.has(n)); mv(lA, to); lA.st = tA ? [...lA.st.filter(n => pB.has(n)), ...[...pB].filter(n => !lA.st.includes(n))] : lA.st.filter(n => pB.has(n));
+    if (lB) { mv(lB, from); lB.st = tB ? [...lB.st.filter(n => pA.has(n)), ...[...pA].filter(n => !lB.st.includes(n))] : lB.st.filter(n => pA.has(n)); }
+    if (miss.length) out.notes.push(`${dB}에 쉬는 학생은 이 특강을 못 들어요: ${miss.join(', ')}`);
+    // 2. 특강 날에만 시간이 다른 청음(시작 반)은 두 날의 시간을 서로 바꿔요
+    if (!lB) A0.filter(o => isEar(o.l)).forEach(a => { const b = B0.find(o => isEar(o.l) && o.l.lv === a.l.lv); if (!b || (a.s === b.s && a.rm === b.rm)) return; [a.s, b.s] = [b.s, a.s]; [a.e, b.e] = [b.e, a.e]; [a.rm, b.rm] = [b.rm, a.rm]; a.ch = b.ch = true; out.notes.push(`청음 ${a.l.lv} 반 시간: ${dB} ${fmt(b.s)}, ${dA} ${fmt(a.s)}`); });
+    // 3. 피아노: 두 날의 배치를 서로 바꿔요 (둘 다 모두 듣는 특강이면 그대로)
+    if (!(lB && tA === tB)) {
+      const PA = A0.filter(o => isPia(o.l)), PB = B0.filter(o => isPia(o.l)), keep = (o, p) => { o.st = o.st.filter(n => p.has(n)); if (!o.st.length) o.gone = true; };
+      PA.forEach(o => { mv(o, to); keep(o, pB); }); PB.forEach(o => { mv(o, from); keep(o, pA); });
+    }
+    const usual = {}, use = (n, c) => usual[n + c] ?? (usual[n + c] = piaNow(lessons, n, WEEKS.filter(x => x[0] === c)).k);
+    const fresh = new Set(), stamp = 'pl' + Date.now().toString(36);
+    const fix = (k, P, hint, before) => {
+      const O = on(k), c = k[0], camp = occ.filter(o => o.c === c && isPia(o.l)), slots = [...new Map(camp.map(o => [o.s, [o.s, o.e]])).values()].sort((a, b) => a[0] - b[0]), cnt = {}; camp.forEach(o => { if (o.rm) cnt[o.rm] = (cnt[o.rm] || 0) + 1; });
+      const today = new Set(O.filter(o => isPia(o.l)).map(o => o.rm)), live = () => O.filter(o => !o.gone);
+      // 그날 다른 수업과 겹치는 피아노는 빼고 다시 넣어요
+      O.filter(o => isPia(o.l)).forEach(p => { if (live().some(o => o !== p && over(o, p) && (o.st.some(n => p.st.includes(n)) || (o.rm && o.rm === p.rm)))) { p.gone = true; p.ch = true; } });
+      const have = n => live().filter(o => isPia(o.l) && o.st.includes(n)).length, lack = () => [...P].map(n => [n, use(n, c) - have(n)]).filter(x => x[1] > 0).sort((a, b) => (before.get(b[0]) - have(b[0])) - (before.get(a[0]) - have(a[0])) || b[1] - a[1]);
+      let go = true; while (go) { go = false; for (const [n] of lack()) {
+        const mine = live().filter(o => isPia(o.l) && o.st.includes(n)), h = hint.get(n) || [], rs = new Set(mine.map(o => o.rm)), T = slots.filter(([s, e]) => !live().some(o => o.st.includes(n) && o.s < e && s < o.e)).sort((a, b) => h.includes(b[0]) - h.includes(a[0]) || a[0] - b[0]); let t = null;
+        for (const [s, e] of T) { const r = Object.keys(cnt).filter(x => !live().some(o => o.rm === x && o.s < e && s < o.e)).sort((a, b) => rs.has(b) - rs.has(a) || today.has(b) - today.has(a) || cnt[b] - cnt[a])[0]; if (r) { t = [s, e, r]; break; } }
+        if (!t) continue; const base = camp.find(o => o.st.includes(n)) || camp[0], l = { ...base.l, id: uid(), m: '', st: [n], g: stamp }; fresh.add(l); const o = { l, c, w: k[1], d: k[2], s: t[0], e: t[1], rm: t[2], st: [n], ch: true }; occ.push(o); O.push(o); go = true;
+      } }
+      return [...P].filter(n => have(n) < (before.get(n) || 0));
+    };
+    const lessB = fix(to, pB, slotB, cntB), lessA = fix(from, pA, slotA, cntA);
+    if (!lB) out.notes.push(`피아노: ${dB}은 특강 날 시간표로, ${dA}은 평소 시간표로 바뀌어요`); else if (tA !== tB) out.notes.push('두 날의 피아노 시간표도 서로 바꿔요');
+    [[dB, lessB], [dA, lessA]].forEach(([d, L]) => { if (L.length) out.bad.push(`${d} 피아노가 한 타임 줄어드는 학생 ${L.length}명: ${L.join(', ')}`); });
+    // 특강 선생님이 그날 오시는지
+    [[lA, to, dB], [lB, from, dA]].forEach(([l, k, d]) => { const t = l && l.l.tc; if (t && !on(k).some(o => o !== l && o.l.tc === t) && occ.some(o => o.l.tc === t && !isLec(o.l))) out.bad.push(`${t} 선생님은 ${d}에 다른 수업이 없어요. 오실 수 있는지 확인해 주세요`); });
+    [from, to].forEach(k => { const O = on(k); O.forEach((a, i) => O.slice(i + 1).forEach(b => { if (over(a, b) && (a.st.some(n => b.st.includes(n)) || (a.rm && a.rm === b.rm) || (a.l.tc && a.l.tc === b.l.tc))) out.bad.push(`${dayTx(k)} ${fmt(Math.max(a.s, b.s))} ${a.l.sub}와 ${b.l.sub}의 시간이 겹쳐요`); })); }); out.bad = [...new Set(out.bad)];
+    const R = regroup(occ, fresh, () => true); out.up = R.up; out.del = R.del;
     return out;
   }
 
@@ -172,10 +234,13 @@ window.ElmuGrp = (() => {
 #gp p{margin:0;color:#5c7386}#gp h3{margin:18px 0 8px;font-size:15px;font-weight:800;color:#1e5b8c}#gp h3 small{font-weight:500;color:#5c7386;margin-left:6px;font-size:13px}
 #gp .cls{border:1px solid #d5e2ec;border-radius:14px;padding:10px 12px;margin-top:10px}#gp .cls>b{font-size:16px}#gp .cls>b small{font-weight:500;color:#5c7386;margin-left:6px;font-size:13px}
 #gp .ch{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}#gp .ch button{padding:0 12px;border-radius:10px}#gp .cls .ch button{background:#edf5fb;border-color:transparent}
-#gp .ch button[aria-pressed=true]{background:#1e5b8c;border-color:#1e5b8c;color:#fff}#gp .ch button small{display:block;font-weight:500;font-size:12px;opacity:.8;line-height:1.2}#gp .pn{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}#gp .pn button{padding:0 4px}#gp .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}#gp .two button{min-height:54px;padding:6px 12px;text-align:left}
+#gp .ch button[aria-pressed=true]{background:#1e5b8c;border-color:#1e5b8c;color:#fff}#gp .ch button small{display:block;font-weight:500;font-size:12px;opacity:.8;line-height:1.2}#gp .dg{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}#gp .dg i{font-style:normal;font-size:13px;font-weight:700;color:#5c7386;text-align:center}#gp .dg button{min-height:56px;padding:4px 2px;border-radius:10px;line-height:1.25}#gp .dg b{display:block;font-size:16px}#gp .dg small{display:block;font-size:11.5px;font-weight:500;color:#5c7386;min-height:14px;overflow-wrap:anywhere}#gp .dg button[aria-pressed=true]{background:#1e5b8c;border-color:#1e5b8c;color:#fff}#gp .dg button[aria-pressed=true] small{color:#fff}#gp .dg .me{border:2px solid #1e5b8c;opacity:1;background:#edf5fb}#gp .dg .me small{color:#1e5b8c;font-weight:700}#gp .dg .df{background:#fff6df;border-color:#e6c36a}
+#gp .ev{display:grid;gap:7px;margin-top:8px}#gp .ev button{display:flex;align-items:center;gap:12px;text-align:left;min-height:50px}#gp .ev i{font-style:normal;font-weight:600;color:#1e5b8c;flex:0 0 74px}#gp .nw{display:flex;gap:8px;margin-top:8px}#gp .nw input{flex:1;font:inherit;font-size:16px;border:1px solid #c9dae7;border-radius:12px;padding:0 12px;min-height:44px;color:inherit}#gp .gf .pv{max-height:34vh;overflow:auto}
+#gp .pn{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}#gp .pn button{padding:0 4px}#gp .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}#gp .two button{min-height:54px;padding:6px 12px;text-align:left}
 #gp .pv{background:#edf5fb;border-radius:14px;padding:12px 14px;margin-top:16px}#gp .pv b{display:block}#gp .pv ul{margin:4px 0 0;padding-left:18px}#gp .pv li{margin:2px 0}#gp .pv li.r{color:#c8102e;font-weight:600}
 #gp .un{display:flex;align-items:center;gap:10px;background:#e3f1fc;border-radius:12px;padding:8px 8px 8px 14px;margin:4px 0 0}#gp .un span{flex:1;font-weight:600}
 #gp .lg{margin:6px 0 0;padding:0;list-style:none;font-size:13.5px}#gp .lg li{padding:6px 0;border-top:1px solid #e3ecf3}#gp .lg small{color:#5c7386}
+#gp .two.tb button{text-align:center;min-height:46px}
 @media (max-width:560px){#gp{width:100%;max-width:none;margin:auto 0 0;border-radius:22px 22px 0 0;max-height:92dvh}}`;
   let D = null, X = null, Q = null, LAST = null;
   const names = l => new Set(l.flatMap(x => x.st || []));
@@ -263,6 +328,7 @@ ${X.show ? '<div class="ch" style="margin-top:16px"><button type="button" data-a
     D.querySelector('.gb').scrollTop = y;
   }
   function click(b) {
+    if (Z) { clickDay(b); return; }
     const a = b.dataset.a, L = X.lessons();
     if (a === 'x') D.close();
     else if (a === 'back') { Q = null; drawList(); }
@@ -284,7 +350,78 @@ ${X.show ? '<div class="ch" style="margin-top:16px"><button type="button" data-a
       X.commit({ up: P.up, del: P.del }, P.cfg, `${Q.name} 학생을 바꿨어요`); if (pv != null) LAST.p = sheetP(Q.name, pv); Q = null; drawList(); D.querySelector('.gb').scrollTop = 0;
     }
   }
+  // ---------- 일정 바꾸기 화면: 특강 날짜 · 피아노 선생님 ----------
+  let Z = null, LASTD = null; // Z = { tab, E(달력), ev, to, P, sel, sup, busy }
+  const SUP = () => window.ElmuSup;
+  const isPast = k => { const t = new Date(); t.setHours(0, 0, 0, 0); return dateOf(...k) < t; };
+  const grid = cell => [1, 2].map(c => `<h3>${c}월</h3><div class="dg">${DN.slice(0, 5).map(d => `<i>${d}</i>`).join('')}${DAYSET.filter(k => k[0] === c).map(cell).join('')}</div>`).join('');
+  async function calGet() { const r = await X.api.jp({ action: 'cal' }); if (!Array.isArray(r.events)) throw new Error('cal'); return r.events; }
+  async function calPut(evs) { // 달력 저장 → 다시 읽어서 확인
+    await X.api.post({ action: 'calSave', name: X.me() || '관리자', data: JSON.stringify(evs.map(({ id, d, s, e, t, k, m, g, w }) => ({ id, d, s, e, t, k, m, g, w }))) });
+    for (let i = 0; i < 5; i++) { await new Promise(r => setTimeout(r, 700 + i * 700)); try { const E = await calGet(); if (evs.every(v => E.some(x => x.id === v.id && x.d === v.d))) { if (X.calDone) X.calDone(); return E; } } catch (e) {} }
+    return null;
+  }
+  function openDay(ctx) {
+    if (!D) build(); X = ctx; Q = null; Z = { tab: 'lec', E: null, sel: new Set(), sup: null }; drawZ(); if (!D.open) D.showModal();
+    calGet().then(E => { if (Z) { Z.E = E; drawZ(); } }).catch(() => { if (Z) { Z.err = 1; drawZ(); } });
+  }
+  const supNow = () => Z.sup || SUP().map(X.cfg());
+  const supDiff = () => { const a = SUP().map(X.cfg()), b = supNow(); return DAYSET.map(k => isoOf(dateOf(...k))).filter(i => (a[i] || '') !== (b[i] || '')); };
+  function drawZ() {
+    const y = D.querySelector('.gb') ? D.querySelector('.gb').scrollTop : 0;
+    const top = back => `<div class="gh">${back ? '<button type="button" data-z="back">‹ 목록</button>' : ''}<h2>${back ? esc(evName(Z.ev.t)) : '일정 바꾸기'}</h2><button type="button" data-z="x">닫기</button></div>`;
+    const seg = `<div class="ch two tb"><button type="button" data-z="lec" aria-pressed="${Z.tab === 'lec'}">특강 날짜</button><button type="button" data-z="sup" aria-pressed="${Z.tab === 'sup'}">피아노 선생님</button></div>`;
+    const undo = LASTD ? `<div class="un"><span>${esc(LASTD.text)}</span><button type="button" data-z="undo"${Z.busy ? ' disabled' : ''}>되돌리기</button></div>` : '';
+    let b = '', f = '';
+    if (Z.ev) { // 특강 하나: 옮길 날 고르기
+      const from = posOf(Z.ev.d), others = lecEv(Z.E), P = Z.P;
+      b = `<p>지금 ${dayTx(from)}${P ? '' : '. 옮길 날을 눌러 주세요.'}</p>${grid(k => { const i = isoOf(dateOf(...k)), me = i === Z.ev.d, n = others.filter(e => e.d === i).map(e => evName(e.t).replace(/ 특강$/, '')); return `<button type="button" data-to="${k.join('-')}" class="${me ? 'me' : ''}" aria-pressed="${!!Z.to && Z.to.join() === k.join()}"${me || isPast(k) || Z.busy ? ' disabled' : ''}><b>${dateOf(...k).getDate()}</b><small>${me ? '지금' : esc(n.join(', '))}</small></button>`; })}`;
+      if (P) f = `<div class="pv" style="margin:0;flex:1 0 100%"><b>이렇게 바뀌어요</b><ul>${P.notes.map(t => `<li>${esc(t)}</li>`).join('')}${P.bad.map(t => `<li class="r">${esc(t)}</li>`).join('')}</ul></div>`;
+      f += `<button type="button" class="gp-p" data-z="go"${P && !Z.busy ? '' : ' disabled'}>${Z.busy ? '저장하는 중…' : P ? '이대로 바꾸기' : '옮길 날을 골라 주세요'}</button>`;
+    } else if (Z.tab === 'lec') {
+      b = `${undo}<p style="margin-top:12px">날짜를 바꿀 일정을 눌러 주세요.</p>` + (!Z.E ? `<p>${Z.err ? '일정을 불러오지 못했어요. 닫고 다시 열어 주세요.' : '일정을 불러오는 중이에요.'}</p>` : `<div class="ev">${lecEv(Z.E).map(e => `<button type="button" data-ev="${esc(e.id)}"${isPast(posOf(e.d)) || Z.busy ? ' disabled' : ''}><i>${dayTx(posOf(e.d))}</i><b>${esc(e.t)}</b></button>`).join('')}</div>`);
+    } else {
+      const m = supNow(), df = new Set(supDiff()), names = [...new Set([...Object.values(m), ...SUP().names(X.cfg())])].filter(Boolean).sort((a, c) => a.localeCompare(c, 'ko'));
+      b = `${undo}<p style="margin-top:12px">바꿀 날을 누르고 선생님을 골라 주세요. 여러 날을 같이 눌러도 돼요.</p>${grid(k => { const i = isoOf(dateOf(...k)); return `<button type="button" data-sd="${i}" class="${df.has(i) ? 'df' : ''}" aria-pressed="${Z.sel.has(i)}"${Z.busy ? ' disabled' : ''}><b>${dateOf(...k).getDate()}</b><small>${esc(m[i] || '비어 있음')}</small></button>`; })}`;
+      f = Z.sel.size ? `<div style="flex:1 0 100%"><p style="font-weight:600;color:#16324a">${Z.sel.size}일을 맡을 선생님</p><div class="ch">${names.map(n => `<button type="button" data-sn="${esc(n)}">${esc(n)}</button>`).join('')}<button type="button" data-sn="">비우기</button></div><div class="nw"><input id="gp-nm" type="text" maxlength="12" placeholder="다른 선생님 이름" aria-label="다른 선생님 이름"><button type="button" data-z="nm">넣기</button></div></div>` : `<button type="button" class="gp-p" data-z="sv"${df.size && !Z.busy ? '' : ' disabled'}>${df.size ? `${df.size}일 저장하기` : '바꿀 날을 눌러 주세요'}</button>`;
+    }
+    D.innerHTML = `${top(!!Z.ev)}<div class="gb">${Z.ev ? '' : seg}${b}</div>${f ? `<div class="gf">${f}</div>` : ''}`; D.querySelector('.gb').scrollTop = y;
+  }
+  const cpy = x => JSON.parse(JSON.stringify(x));
+  function supSet(n) { const m = { ...supNow() }; Z.sel.forEach(i => { if (n) m[i] = n; else m[i] = ''; }); Z.sup = m; Z.sel.clear(); drawZ(); }
+  async function clickDay(b) {
+    const a = b.dataset.z;
+    if (a === 'x') { D.close(); return; }
+    if (Z.busy) return;
+    if (a === 'back') { Z.ev = Z.to = Z.P = null; drawZ(); D.querySelector('.gb').scrollTop = 0; }
+    else if (a === 'lec' || a === 'sup') { Z.tab = a; Z.sel.clear(); drawZ(); D.querySelector('.gb').scrollTop = 0; }
+    else if (b.dataset.ev) { Z.ev = Z.E.find(e => e.id === b.dataset.ev); Z.to = Z.P = null; drawZ(); D.querySelector('.gb').scrollTop = 0; }
+    else if (b.dataset.to) { Z.to = b.dataset.to.split('-').map(Number); Z.P = planLec(X.lessons(), Z.E, Z.ev, Z.to); drawZ(); }
+    else if (b.dataset.sd) { const i = b.dataset.sd; if (!Z.sel.delete(i)) Z.sel.add(i); drawZ(); }
+    else if (b.dataset.sn != null) supSet(b.dataset.sn);
+    else if (a === 'nm') { const v = D.querySelector('#gp-nm').value.trim(); if (v) supSet(v); }
+    else if (a === 'sv') {
+      const old = X.cfg().sup ? cpy(X.cfg().sup) : null, n = supDiff().length, c = cpy(X.cfg()); c.sup = cpy(supNow()); c.teachers = [...new Set([...(c.teachers || []), ...Object.values(c.sup).filter(Boolean)])];
+      LASTD = { text: `피아노 선생님 ${n}일 바꿈`, sup: old, kind: 'sup' }; Z.sup = null; X.commit({ up: [], del: [] }, c, '피아노 선생님을 바꿨어요'); drawZ();
+    } else if (a === 'go' && Z.P) {
+      Z.busy = true; drawZ();
+      try { // 달력을 새로 읽고, 누르는 순간의 시간표로 다시 계산해요
+        const E = await calGet(), ev = E.find(e => e.id === Z.ev.id), P = ev && ev.d === Z.ev.d ? planLec(X.lessons(), E, ev, Z.to) : null;
+        if (!P || JSON.stringify([P.notes, P.bad]) !== JSON.stringify([Z.P.notes, Z.P.bad])) { Z.E = E; Z.busy = false; if (P) { Z.ev = ev; Z.P = P; } else Z.ev = Z.to = Z.P = null; drawZ(); X.toast('그 사이 일정이 바뀌어서 다시 계산했어요. 확인하고 눌러 주세요.'); return; }
+        const L = X.lessons(), find = id => L.find(l => l.id === id), inv = { up: [...P.up.map(l => find(l.id)), ...P.del.map(find)].filter(Boolean).map(cpy), del: P.up.filter(l => !find(l.id)).map(l => l.id) };
+        const E2 = await calPut(P.evs); if (!E2) throw 0;
+        if (P.up.length || P.del.length) X.commit({ up: P.up, del: P.del }, X.cfg(), `${evName(ev.t)} 날짜를 바꿨어요`); else X.toast(`${evName(ev.t)} 날짜를 바꿨어요`);
+        LASTD = { kind: 'lec', text: P.notes[0], inv, evs: P.old }; if (Z) Object.assign(Z, { E: E2, ev: null, to: null, P: null, busy: false }); drawZ(); D.querySelector('.gb').scrollTop = 0;
+      } catch (e) { if (Z) { Z.busy = false; drawZ(); } X.toast('저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.'); }
+    } else if (a === 'undo' && LASTD) {
+      const u = LASTD;
+      if (u.kind === 'sup') { const c = cpy(X.cfg()); if (u.sup) c.sup = u.sup; else delete c.sup; LASTD = null; Z.sup = null; X.commit({ up: [], del: [] }, c, '피아노 선생님을 원래대로 되돌렸어요'); drawZ(); return; }
+      Z.busy = true; drawZ(); const E2 = await calPut(u.evs).catch(() => null); if (!Z) return; Z.busy = false;
+      if (!E2) { drawZ(); X.toast('되돌리지 못했어요. 잠시 뒤 다시 눌러 주세요.'); return; }
+      LASTD = null; Z.E = E2; if (u.inv.up.length || u.inv.del.length) X.commit(u.inv, X.cfg(), '원래 날짜로 되돌렸어요'); else X.toast('원래 날짜로 되돌렸어요'); drawZ();
+    }
+  }
   /* ctx: lessons() cfg() me() commit(ch, cfg, msg) toast(t) show(name)? api{jp,post,key()}? */
-  function open(ctx, name) { if (!D) build(); X = ctx; Q = null; if (name) start(name); else drawList(); if (!D.open) D.showModal(); }
-  return { open, plan, lines, nowEar, isOpen: () => !!(D && D.open), close: () => { if (D && D.open) D.close(); LAST = null; } };
+  function open(ctx, name) { if (!D) build(); X = ctx; Q = null; Z = null; if (name) start(name); else drawList(); if (!D.open) D.showModal(); }
+  return { open, openDay, plan, planLec, lecEv, lines, nowEar, isOpen: () => !!(D && D.open), close: () => { if (D && D.open) D.close(); LAST = null; LASTD = null; Z = null; } };
 })();

@@ -293,6 +293,7 @@
 
   render();
   load();
+  addEventListener('message', e => { if (e.origin === location.origin && e.data === 'elmu-cal' && !busy && !$('#cal-dlg').open) load(true); });
   setInterval(() => { if (!busy && !$('#cal-dlg').open) load(true); }, 120000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !busy && !$('#cal-dlg').open) load(true); });
   window.addEventListener('focus', () => { if (!busy && !$('#cal-dlg').open) load(true); });
