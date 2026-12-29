@@ -271,12 +271,13 @@ window.ElmuGrp = (() => {
   }
 
   // ---------- 화면 ----------
+  // 사파리는 flex:1 칸을 0으로 접어요. 본문은 flex:1 1 auto, 휴대폰에서는 창 높이를 정해 둬요
   const CSS = `#gp{border:0;padding:0;border-radius:20px;width:min(94vw,560px);max-height:88vh;color:#16324a;background:#fff;box-shadow:0 20px 60px rgb(10 40 70/.35);font-size:15px;line-height:1.5;word-break:keep-all;overflow:hidden}
 #gp[open]{display:flex;flex-direction:column}#gp::backdrop{background:rgb(15 40 60/.45)}#gp *{box-sizing:border-box;min-width:0}
 #gp button{font:inherit;color:inherit;cursor:pointer;min-height:44px;border:1px solid #c9dae7;background:#fff;border-radius:12px;padding:0 14px;font-weight:700;touch-action:manipulation}
 #gp button:focus-visible{outline:2px solid #1e5b8c;outline-offset:2px}#gp button:disabled{opacity:.45;cursor:default}
 #gp .gh{display:flex;align-items:center;gap:8px;padding:16px 18px 10px}#gp .gh h2{margin:0;flex:1;font-size:21px;font-weight:800;letter-spacing:-.02em}#gp .gh button{border:0;padding:0 6px;color:#5c7386;font-size:14.5px}
-#gp .gb{overflow:auto;padding:0 18px 18px;flex:1;-webkit-overflow-scrolling:touch}#gp .gf{border-top:1px solid #d5e2ec;padding:12px 18px calc(12px + env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;gap:8px}#gp .gs{flex:1 0 100%;font-weight:600;color:#16324a}#gp .gs b{color:#c8102e}#gp .gs small{font-weight:500;color:#5c7386}
+#gp .gb{overflow:auto;padding:0 18px 18px;flex:1 1 auto;min-height:0;-webkit-overflow-scrolling:touch}#gp .gh,#gp .gf{flex:0 0 auto}#gp .gb:last-child{padding-bottom:calc(24px + env(safe-area-inset-bottom))}#gp .gf{border-top:1px solid #d5e2ec;padding:12px 18px calc(12px + env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;gap:8px}#gp .gs{flex:1 0 100%;font-weight:600;color:#16324a}#gp .gs b{color:#c8102e}#gp .gs small{font-weight:500;color:#5c7386}
 #gp .gp-p,#gp .gf .gp-p{background:#1e5b8c;border-color:#1e5b8c;color:#fff;flex:1;min-height:50px;font-size:16px}
 #gp p{margin:0;color:#5c7386}#gp h3{margin:18px 0 8px;font-size:15px;font-weight:800;color:#1e5b8c}#gp h3 small{font-weight:500;color:#5c7386;margin-left:6px;font-size:13px}
 #gp .cls{border:1px solid #d5e2ec;border-radius:14px;padding:10px 12px;margin-top:10px}#gp .cls>b{font-size:16px}#gp .cls>b small{font-weight:500;color:#5c7386;margin-left:6px;font-size:13px}
@@ -288,7 +289,7 @@ window.ElmuGrp = (() => {
 #gp .un{display:flex;align-items:center;gap:10px;background:#e3f1fc;border-radius:12px;padding:8px 8px 8px 14px;margin:4px 0 0}#gp .un span{flex:1;font-weight:600}
 #gp .lg{margin:6px 0 0;padding:0;list-style:none;font-size:13.5px}#gp .lg li{padding:6px 0;border-top:1px solid #e3ecf3}#gp .lg small{color:#5c7386}
 #gp .two.tb button{text-align:center;min-height:46px}
-@media (max-width:560px){#gp{width:100%;max-width:none;margin:auto 0 0;border-radius:22px 22px 0 0;max-height:92dvh}}`;
+@media (max-width:560px){#gp{width:100%;max-width:none;margin:auto 0 0;border-radius:22px 22px 0 0;height:92vh;height:92dvh;max-height:none}}`;
   let D = null, X = null, Q = null, LAST = null;
   const names = l => new Set(l.flatMap(x => x.st || []));
   function build() {
