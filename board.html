@@ -179,6 +179,7 @@ dialog::backdrop{background:rgb(17 17 17/.42)}
   .acts{width:100%}.acts button{flex:1;padding:0 8px}
   .bar{gap:8px}.seg{width:100%}.seg button{flex:1;padding:0 4px}
   .who{width:100%}.who select{flex:1;min-width:0}
+  .stt thead{display:none}.stt,.stt tbody{display:block}.stt tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) 62px;gap:6px;padding:9px 0;border-top:1px solid var(--line)}.stt td{border:0;padding:0}.stt td:nth-child(2){grid-column:2/4}.stt input,.stt select{min-height:42px;font-size:16px}.stt td:last-child button{min-height:42px;width:100%}
   .wk,.mx{padding-inline:8px}
   .wk-h,.wk-b{grid-template-columns:40px repeat(var(--n),minmax(0,1fr))}
   .wk-h div{padding:6px 4px;font-size:14px}
@@ -193,7 +194,7 @@ dialog::backdrop{background:rgb(17 17 17/.42)}
   .mx-in{min-width:880px}
   .row2{grid-template-columns:1fr}
 }
-.emb .top{border-top:0;padding-top:12px}.emb .brand,.emb .home{display:none}.emb .lock{border-top:0}
+.inapp .at-l,.inapp #lock-me{display:none}.emb .top{border-top:0;padding-top:12px}.emb .brand,.emb .home{display:none}.emb .lock{border-top:0}
 @media print{.top .acts,.bar,.state,.home,.toast{display:none!important}.blk{box-shadow:none}}
 .blk.ot,.bar1.ot{background:repeating-linear-gradient(135deg,#f1f2f4 0 6px,#e6e8ec 6px 12px);color:#3a414b;border-left-color:#8a929c}
 .im-drop{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;border:2px dashed var(--line);border-radius:14px;padding:20px 16px;cursor:pointer;text-align:center;background:#fafaf8}
@@ -317,6 +318,7 @@ dialog::backdrop{background:rgb(17 17 17/.42)}
       <button type="button" data-v="rt">방 시간표</button>
     </div>
     <div class="seg" id="d-seg" role="group" aria-label="요일"></div>
+    <div class="seg" id="f-seg" role="group" aria-label="기간" hidden><button type="button" data-f="0">한 주</button><button type="button" data-f="1">1월 전체</button><button type="button" data-f="2">2월 전체</button></div>
     <div class="who" id="who"><button type="button" class="arrow" id="w-prev" aria-label="앞 사람">‹</button><select id="w-sel" aria-label="누구"></select><button type="button" class="arrow" id="w-next" aria-label="다음 사람">›</button></div>
     <span class="sp"></span>
     <button type="button" id="b-text">문자로 복사</button>
@@ -420,8 +422,9 @@ dialog::backdrop{background:rgb(17 17 17/.42)}
 <script src="lib/jszip.min.js"></script>
 <script src="ttread.js?v=20261216a"></script>
 <script src="sup.js?v=20261229f"></script>
-<script src="grp.js?v=20261231c"></script>
-<script src="part.js?v=20261231c"></script>
-<script src="board.js?v=20261231c"></script>
+<script src="grp.js?v=20261231f"></script>
+<script src="part.js?v=20261231f"></script>
+<script src="whole.js?v=20261231f"></script>
+<script src="board.js?v=20261231f"></script>
 </body>
 </html>

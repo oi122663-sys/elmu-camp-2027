@@ -90,6 +90,7 @@ window.ElmuGrp = (() => {
     const dayKey = o => o.c + '-' + o.w + '-' + o.d, on = new Set(occ.filter(o => o.d < 5 && o.e <= DAYEND && o.st.includes(n)).map(dayKey)), act = new Set([...on].map(k => k.slice(0, 3)));
     const offs = offDays(cfg, n), ons = offDays(cfg, n, 'on'), dayOf = o => isoOf(dateOf(o.c, o.w, o.d));
     WEEKS.forEach(([c, w]) => { if ([0, 1, 2, 3, 4].some(d => offs.has(dayOf({ c, w, d })))) act.add(c + '-' + w); }); // 인원 관리에서 끈 주는 원래 쉬던 요일에도 넣지 않아요
+    // 요일을 직접 고르면(q.wd) 그대로 따르고, 인원 관리에서 끈 날에는 늘 넣지 않아요
     const isRest = o => offs.has(dayOf(o)) || (o.d < 5 && !on.has(dayKey(o)) && !ons.has(dayOf(o)) && (q.wd && o.d in q.wd ? !q.wd[o.d] : act.has(o.c + '-' + o.w)));
     const added = [], freed = [];
     occ.forEach(o => {
@@ -98,7 +99,7 @@ window.ElmuGrp = (() => {
       if (isEar(o.l) && q.ear && hasE(o.c, o.w)) want = q.ear.includes(o.l.lv); else if (isEve(o.l) && q.eve && o.l.sub in q.eve) want = q.eve[o.l.sub]; else if (q.lec && lecKey(o) in q.lec) want = q.lec[lecKey(o)];
       if (want === null) return;
       const h = o.st.includes(n);
-      if (want && !h) { if (isLec(o.l) ? offs.has(dayOf(o)) : isRest(o)) { out.rest.push(o); return; } o.st = [...o.st, n]; o.ch = true; added.push(o); out.add.push(o); }
+      if (want && !h) { if (offs.has(dayOf(o)) || (!isLec(o.l) && isRest(o))) { out.rest.push(o); return; } o.st = [...o.st, n]; o.ch = true; added.push(o); out.add.push(o); }
       else if (!want && h) { o.st = o.st.filter(x => x !== n); o.ch = true; freed.push(o); out.rem.push(o); }
     });
     // 반이 그 달에 아예 없으면 알려 줘요
