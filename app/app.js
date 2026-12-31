@@ -228,7 +228,7 @@
 
   // ---------- 화면 ----------
   let toastT = 0;
-  function toast(t) { const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, 2600); }
+  function toast(t, ms = 2600) { const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, ms); }
   const dayLessons = d => S.lessons.filter(l => inCamp(l) && +l.d === d);
   function cur() { // 지금 탭에서 보이는 수업 (그 주)
     if (['all', 'at', 'cal'].includes(V.tab)) return S.lessons.filter(inCamp);
@@ -283,7 +283,7 @@
     const now = isoOf(new Date());
     if (!CAL) { $('#cal').innerHTML = `<p class="empty">${calErr ? '일정을 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.' : '일정을 불러오는 중이에요.'}</p>`; return; }
     const sun = CAL.some(x => dayNum(x[0]) === 0);
-    $('#cal').innerHTML = (RO ? '' : '<div class="cb"><button type="button" class="btn" data-grp="all">반·피아노 바꾸기</button><button type="button" class="btn' + (MIS ? ' chk' : '') + '" id="b-day">일정 바꾸기' + (MIS ? ' · 확인 ' + MIS : '') + '</button><button type="button" class="btn" id="b-part">인원 관리</button></div>') + [1, 2].map(c => {
+    $('#cal').innerHTML = (RO ? '' : '<div class="cb"><button type="button" class="btn" data-grp="all">수업 넣기·바꾸기</button><button type="button" class="btn' + (MIS ? ' chk' : '') + '" id="b-day">일정 바꾸기' + (MIS ? ' · 확인 ' + MIS : '') + '</button><button type="button" class="btn" id="b-part">인원 관리</button></div>') + [1, 2].map(c => {
       const rows = calRows(c, sun).map(ds => ds.map(x => { const k = isoOf(x), E = calDay(k); if (x.getMonth() !== c - 1) return '<div class="cd no"></div>'; return `<div class="cd${k === now ? ' today' : ''}"><b${HOLI[k] || !x.getDay() ? ' class="h"' : ''}>${x.getDate()}</b>${E.map(calItem).join('')}</div>`; }).join(''));
       return `<section><div class="ch"><h2>${c}월 <small>${md(dateOf(c, 1, 0))} – ${md(dateOf(c, CAMPS[c].weeks, 4))} · ${CAMPS[c].weeks}주</small></h2>${c === 1 ? '<button type="button" class="btn" id="b-cal">이미지 저장</button>' : ''}</div><div class="cg${sun ? ' su' : ''}">${[...DAYS, ...(sun ? ['일'] : [])].map(d => `<div class="wd">${d}</div>`).join('')}${rows.join('')}</div></section>`;
     }).join('');
@@ -316,11 +316,11 @@
     const D = L.filter(l => +l.d === V.day).sort((a, b) => a.s - b.s || a.e - b.e);
     const clash = RO ? '' : CL.list.length ? `<button type="button" class="pill bad" id="b-clash">겹치는 곳 ${CL.list.length}</button>` : '<span class="pill ok" style="display:flex;align-items:center">겹치는 곳 없음</span>';
     if (V.tab === 'all') {
-      $('#sum').innerHTML = `${supOf(V.camp, V.wk, V.day) ? `<span class="supl">피아노 선생님 <b>${esc(supOf(V.camp, V.wk, V.day))}</b></span>` : ''}${RO ? `<span class="txt">${dayTxt()} · 수업 ${D.length}개 · 학생 ${new Set(D.flatMap(l => l.st || [])).size}명</span>` : '<button type="button" class="btn grp" data-grp="all">반·피아노 바꾸기</button>'}${clash}<button type="button" class="btn" id="b-img"${D.length ? '' : ' disabled'}>이미지 저장</button>`;
+      $('#sum').innerHTML = `${supOf(V.camp, V.wk, V.day) ? `<span class="supl">피아노 선생님 <b>${esc(supOf(V.camp, V.wk, V.day))}</b></span>` : ''}${RO ? `<span class="txt">${dayTxt()} · 수업 ${D.length}개 · 학생 ${new Set(D.flatMap(l => l.st || [])).size}명</span>` : '<button type="button" class="btn grp" data-grp="all">수업 넣기·바꾸기</button>'}${clash}<button type="button" class="btn" id="b-img"${D.length ? '' : ' disabled'}>이미지 저장</button>`;
       renderAll(D);
     } else {
       const grp = !RO && V.tab === 'st' && V.who.st; // 학생별: 이름 바로 아래에서 반을 바꿔요
-      $('#sum').innerHTML = `<span class="${grp ? 'supl' : 'txt'}">${dayTxt()} · 수업 ${D.length}개${D.length ? ' · ' + durTxt(D.reduce((a, l) => a + l.e - l.s, 0)) : ''}</span>${grp ? '<button type="button" class="btn grp" data-grp="1">반·피아노 바꾸기</button>' : ''}${clash}`;
+      $('#sum').innerHTML = `<span class="${grp ? 'supl' : 'txt'}">${dayTxt()} · 수업 ${D.length}개${D.length ? ' · ' + durTxt(D.reduce((a, l) => a + l.e - l.s, 0)) : ''}</span>${grp ? '<button type="button" class="btn grp" data-grp="1">수업 넣기·바꾸기</button>' : ''}${clash}`;
       renderList(D, L);
     }
     $('#fab').hidden = RO;
@@ -473,7 +473,7 @@ ${RO ? '' : `<button type="button" class="btn pri big" data-edit="${esc(l.id)}">
 <div class="menu">
 ${installEv ? '<button type="button" class="btn big" id="m-inst">홈 화면에 앱으로 넣기</button>' : ''}
 <ol class="steps"><li>아이폰: 사파리 아래의 공유 단추 → 홈 화면에 추가</li><li>안드로이드: 크롬 오른쪽 위 메뉴 → 홈 화면에 추가</li></ol>
-${ADMIN ? '<button type="button" class="btn pri big" id="m-grp">반·피아노 바꾸기</button><button type="button" class="btn pri big" id="m-day">일정 바꾸기</button><button type="button" class="btn pri big" id="m-part">인원 관리</button><button type="button" class="btn big" id="m-copy">선생님용 주소 복사</button>' : ''}
+${ADMIN ? '<button type="button" class="btn pri big" id="m-grp">수업 넣기·바꾸기</button><button type="button" class="btn pri big" id="m-day">일정 바꾸기</button><button type="button" class="btn pri big" id="m-part">인원 관리</button><button type="button" class="btn big" id="m-copy">선생님용 주소 복사</button>' : ''}
 ${ADMIN && !DEMO ? '<a class="btn big" href="../board.html">관리자 사이트 열기</a>' : ''}
 ${DEMO ? '' : '<button type="button" class="btn big" id="m-out">나가기</button>'}
 </div>`);
@@ -677,7 +677,7 @@ ${DEMO ? '' : '<button type="button" class="btn big" id="m-out">나가기</butto
     ElmuGrp.open({
       lessons: () => S.lessons, cfg: () => S.cfg, me: () => ME || store.get('elmu-at-name') || store.get('elmu-tb-name') || '앱', toast, api: DEMO ? null : { jp, post, key: () => KEY },
       commit: (ch, cfg, msg) => { if (!RO) apply({ ...ch, cfg }, msg); },
-      show: n => { V.tab = 'st'; V.who.st = n; render(); }
+      show: n => { V.tab = 'st'; V.who.st = n; render(); }, add: () => openPart('st')
     }, name);
   }
 
@@ -691,14 +691,20 @@ ${DEMO ? '' : '<button type="button" class="btn big" id="m-out">나가기</butto
   }
 
   // 인원 관리: 학생이 오는 주와 날 (../part.js)
-  function openPart() {
+  function openPart(as) {
     if (RO) return; if (!window.ElmuPart) return toast('인터넷에 연결한 뒤 다시 열어 주세요');
     ElmuPart.open({
       lessons: () => S.lessons, cfg: () => S.cfg, me: () => ME || store.get('elmu-at-name') || store.get('elmu-tb-name') || '앱', api: DEMO ? null : { jp, post, key: () => KEY },
       idle: () => !saving && pendEmpty(), hold: b => { saving = b; }, adopt: r => { adopt(r); setState('', okTxt()); render(); },
-      commit: (ch, cfg) => { if (!RO) apply({ ...ch, cfg }); }
-    });
+      commit: (ch, cfg) => { if (!RO) apply({ ...ch, cfg }); }, classes: n => openGrp(n)
+    }, as);
   }
+
+  // 출석표에서 ‘예정된 불참’이면 그날 청음·특강·피아노에서 저절로 빼요. 표시를 지우면 다시 넣어요 (../part.js)
+  if (ADMIN && !DEMO && window.ElmuPart) ElmuPart.watch({
+    ready: () => !!KEY && !RO && S.lessons.length > 0 && !saving && pendEmpty() && !document.hidden && !anyDlg() && $('#lock').hidden, jp, key: () => KEY, poll,
+    lessons: () => S.lessons, cfg: () => S.cfg, commit: (ch, cfg, msg) => { if (!RO) { apply({ ...ch, cfg }); toast(msg, 7000); } }
+  });
 
   // ---------- 들어가기 ----------
   function showLock(need) {

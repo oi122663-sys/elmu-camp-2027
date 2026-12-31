@@ -31,7 +31,7 @@
 ## 파일
 - `index.html` 전체 사이트 · `cal.js` 캘린더 · `desk.js` 선생님/강의실 배정, 특강 자료
 - `board.html` `board.js` 관리자용 시간표 · `teacher.html` 선생님용
-- `grp.js` 반·피아노 바꾸기, 일정 바꾸기 (사이트와 앱이 같이 써요) · `sup.js` 날짜별 피아노 선생님
+- `grp.js` 수업 넣기·바꾸기, 일정 바꾸기 (사이트와 앱이 같이 써요) · `sup.js` 날짜별 피아노 선생님
 - `attend.html` `attend.js` 출석표
 - `app/` 휴대폰 앱: `admin.html` 관리자용, `index.html` 선생님용, `app.js`, `sw.js`
 

@@ -64,10 +64,17 @@
       }
       if (!ok) throw new Error('retry');
       batch.forEach(([k, o]) => { if (pend.get(k) && pend.get(k).q === o.q) pend.delete(k); });
-      fails = 0; state('', `저장됨 · ${S.at}`); render();
+      fails = 0; state('', `저장됨 · ${S.at}`); render(); link();
     } catch (e) {
       fails++; state('err', fails < 4 ? '저장이 늦어요 · 다시 하는 중' : '저장되지 않았어요 · 인터넷을 확인해 주세요');
     } finally { saving = false; if (pend.size) timer = setTimeout(flush, fails ? Math.min(20000, 2500 * fails) : 300); }
+  }
+  // ‘예정된 불참’을 시간표에도 맞춰요 (part.js). 열려 있는 관리자 화면에 알리고, 출석표만 열어 둔 관리자는 여기서 바로 해요
+  let bc = null, lt = 0, lk = false; try { bc = new BroadcastChannel('elmu-at'); } catch (e) {}
+  function link() { if (bc) bc.postMessage(1); if (ROLE !== 'admin' || APP || parent !== window || !window.ElmuPart) return; clearTimeout(lt); lt = setTimeout(sync, 2500); }
+  async function sync() {
+    if (lk || saving || pend.size) { lt = setTimeout(sync, 2500); return; } lk = true;
+    try { const t = await ElmuPart.syncOnce({ jp, post, key: KEY }); if (t) toast(t); } catch (e) {} finally { lk = false; }
   }
   async function poll() {
     if (!KEY || $('#app').hidden || document.hidden || saving || pend.size) return;
@@ -222,7 +229,7 @@
 
   // ---------- 잠금 ----------
   function showLock(msg) { if (APP && !msg && parent !== window) { parent.postMessage('elmu-at-lock', location.origin); return; } if (APP) $('#go').textContent = '다시 불러오기'; $('#app').hidden = true; $('#lock').hidden = false; $('#er').textContent = msg || ''; $('#pw').value = ''; }
-  function open() { $('#lock').hidden = true; $('#app').hidden = false; $('#tt').href = ROLE === 'admin' ? 'board.html' : 'teacher.html'; state('', `자동 저장 · ${S.at} 불러옴`); render(); }
+  function open() { $('#lock').hidden = true; $('#app').hidden = false; $('#tt').href = ROLE === 'admin' ? 'board.html' : 'teacher.html'; state('', `자동 저장 · ${S.at} 불러옴`); render(); link(); }
   $('#lk').addEventListener('submit', async e => {
     e.preventDefault(); if (APP) { location.reload(); return; } const pw = $('#pw').value, er = $('#er'), go = $('#go');
     if (pw.length < 4) { er.textContent = '비밀번호를 넣어 주세요.'; return; }

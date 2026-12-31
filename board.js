@@ -1191,22 +1191,30 @@ ${W.subjects.map((x, i) => `<div class="subj"><input data-si="${i}" data-f="n" v
   });
   $('#b-set').addEventListener('click', openSet);
   // 반 바꾸기: 화면과 계산은 grp.js (앱과 같이 써요)
-  $('#b-grp').addEventListener('click', () => {
+  const openGrp = n => {
     if (RO || !window.ElmuGrp) return;
     ElmuGrp.open({
       lessons: () => S.lessons, cfg: () => S.cfg, me: () => ME, toast: t => toast(t), api: { jp, post, key: () => KEY },
       commit: (ch, cfg, msg) => { if (RO) return; S.cfg = cfg; queue({ cfg: true }); UNDO.length = 0; apply(ch, msg, true); },
-      show: n => { V.view = 'st'; V.who.st = n; render(); }
-    });
-  });
+      show: n => { V.view = 'st'; V.who.st = n; render(); }, add: () => openPart('st')
+    }, n);
+  };
+  $('#b-grp').addEventListener('click', () => openGrp());
 
   // 인원 관리: 학생이 오는 주와 날 (part.js, 앱과 같이 써요)
-  $('#b-part').addEventListener('click', () => {
+  const openPart = as => {
     if (RO || !window.ElmuPart) return;
     ElmuPart.open({
       lessons: () => S.lessons, cfg: () => S.cfg, me: () => ME, api: { jp, post, key: () => KEY },
-      idle: () => !saving && pendEmpty(), hold: b => { saving = b; }, adopt: r => { UNDO.length = 0; adopt(r); render(); setState('', okTxt(S.at || '방금')); }
-    });
+      idle: () => !saving && pendEmpty(), hold: b => { saving = b; }, adopt: r => { UNDO.length = 0; adopt(r); render(); setState('', okTxt(S.at || '방금')); }, classes: n => openGrp(n)
+    }, as);
+  };
+  $('#b-part').addEventListener('click', () => openPart());
+
+  // 출석표에서 ‘예정된 불참’이면 그날 청음·특강·피아노에서 저절로 빼요. 표시를 지우면 다시 넣어요 (part.js)
+  if (!TEACHER && window.ElmuPart) ElmuPart.watch({
+    ready: () => !!KEY && !RO && S.lessons.length > 0 && !saving && pendEmpty() && !document.hidden && !$$('dialog').some(d => d.open) && $('#lock').hidden, jp, key: () => KEY, poll: () => poll(),
+    lessons: () => S.lessons, cfg: () => S.cfg, commit: (ch, cfg, msg) => { if (RO) return; S.cfg = cfg; queue({ cfg: true }); UNDO.length = 0; apply(ch, msg, true); }
   });
 
   // 일정 바꾸기: 특강 날짜 · 피아노 선생님
