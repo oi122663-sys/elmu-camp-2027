@@ -3,7 +3,7 @@
 (() => {
   'use strict';
   const URL0 = 'https://script.google.com/macros/s/AKfycbwqj7bigiiDZiHZFPHU-y6auf8iA6__tobku2qa16cBLJ2dVegI1LcIrt9qLpU2WPIFTA/exec';
-  const BUILD = '20261231a'; // index.html 의 app.js?v= 와 version.json 도 같이 바꿔요
+  const BUILD = '20261231b'; // index.html 의 app.js?v= 와 version.json 도 같이 바꿔요
   const DEMO = new URLSearchParams(location.search).get('demo'); // 연습 화면: 가짜 이름, 저장 안 됨
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -283,12 +283,12 @@
     const now = isoOf(new Date());
     if (!CAL) { $('#cal').innerHTML = `<p class="empty">${calErr ? '일정을 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.' : '일정을 불러오는 중이에요.'}</p>`; return; }
     const sun = CAL.some(x => dayNum(x[0]) === 0);
-    $('#cal').innerHTML = (RO ? '' : '<div class="cb"><button type="button" class="btn" data-grp="all">반·피아노 바꾸기</button><button type="button" class="btn' + (MIS ? ' chk' : '') + '" id="b-day">일정 바꾸기' + (MIS ? ' · 확인 ' + MIS : '') + '</button></div>') + [1, 2].map(c => {
+    $('#cal').innerHTML = (RO ? '' : '<div class="cb"><button type="button" class="btn" data-grp="all">반·피아노 바꾸기</button><button type="button" class="btn' + (MIS ? ' chk' : '') + '" id="b-day">일정 바꾸기' + (MIS ? ' · 확인 ' + MIS : '') + '</button><button type="button" class="btn" id="b-part">인원 관리</button></div>') + [1, 2].map(c => {
       const rows = calRows(c, sun).map(ds => ds.map(x => { const k = isoOf(x), E = calDay(k); if (x.getMonth() !== c - 1) return '<div class="cd no"></div>'; return `<div class="cd${k === now ? ' today' : ''}"><b${HOLI[k] || !x.getDay() ? ' class="h"' : ''}>${x.getDate()}</b>${E.map(calItem).join('')}</div>`; }).join(''));
       return `<section><div class="ch"><h2>${c}월 <small>${md(dateOf(c, 1, 0))} – ${md(dateOf(c, CAMPS[c].weeks, 4))} · ${CAMPS[c].weeks}주</small></h2>${c === 1 ? '<button type="button" class="btn" id="b-cal">이미지 저장</button>' : ''}</div><div class="cg${sun ? ' su' : ''}">${[...DAYS, ...(sun ? ['일'] : [])].map(d => `<div class="wd">${d}</div>`).join('')}${rows.join('')}</div></section>`;
     }).join('');
   }
-  $('#cal').addEventListener('click', e => { if (e.target.closest('#b-cal')) saveCal(); else if (e.target.closest('#b-day')) openDay(); });
+  $('#cal').addEventListener('click', e => { if (e.target.closest('#b-cal')) saveCal(); else if (e.target.closest('#b-day')) openDay(); else if (e.target.closest('#b-part')) openPart(); });
   const dayNum = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d).getDay(); };
   function render() {
     clampV(); computeClashes();
@@ -473,7 +473,7 @@ ${RO ? '' : `<button type="button" class="btn pri big" data-edit="${esc(l.id)}">
 <div class="menu">
 ${installEv ? '<button type="button" class="btn big" id="m-inst">홈 화면에 앱으로 넣기</button>' : ''}
 <ol class="steps"><li>아이폰: 사파리 아래의 공유 단추 → 홈 화면에 추가</li><li>안드로이드: 크롬 오른쪽 위 메뉴 → 홈 화면에 추가</li></ol>
-${ADMIN ? '<button type="button" class="btn pri big" id="m-grp">반·피아노 바꾸기</button><button type="button" class="btn pri big" id="m-day">일정 바꾸기</button><button type="button" class="btn big" id="m-copy">선생님용 주소 복사</button>' : ''}
+${ADMIN ? '<button type="button" class="btn pri big" id="m-grp">반·피아노 바꾸기</button><button type="button" class="btn pri big" id="m-day">일정 바꾸기</button><button type="button" class="btn pri big" id="m-part">인원 관리</button><button type="button" class="btn big" id="m-copy">선생님용 주소 복사</button>' : ''}
 ${ADMIN && !DEMO ? '<a class="btn big" href="../board.html">관리자 사이트 열기</a>' : ''}
 ${DEMO ? '' : '<button type="button" class="btn big" id="m-out">나가기</button>'}
 </div>`);
@@ -665,6 +665,7 @@ ${DEMO ? '' : '<button type="button" class="btn big" id="m-out">나가기</butto
     else if (b.id === 'm-copy') { copyText(new URL('./', location.href).href).then(() => toast('선생님용 주소를 복사했어요')); dlg.close(); }
     else if (b.id === 'm-grp') { dlg.close(); openGrp(); }
     else if (b.id === 'm-day') { dlg.close(); openDay(); }
+    else if (b.id === 'm-part') { dlg.close(); openPart(); }
     else if (b.id === 'm-out') { KEY = ''; store.del(KK); dlg.close(); showLock('key'); }
     else if (b.dataset.cl != null) { const x = CL.list[+b.dataset.cl]; if (x) { V.day = x.d; dlg.close(); render(); openVi(x.a); } }
   });
@@ -689,9 +690,19 @@ ${DEMO ? '' : '<button type="button" class="btn big" id="m-out">나가기</butto
     });
   }
 
+  // 인원 관리: 학생이 오는 주와 날 (../part.js)
+  function openPart() {
+    if (RO) return; if (!window.ElmuPart) return toast('인터넷에 연결한 뒤 다시 열어 주세요');
+    ElmuPart.open({
+      lessons: () => S.lessons, cfg: () => S.cfg, me: () => ME || store.get('elmu-at-name') || store.get('elmu-tb-name') || '앱', api: DEMO ? null : { jp, post, key: () => KEY },
+      idle: () => !saving && pendEmpty(), hold: b => { saving = b; }, adopt: r => { adopt(r); setState('', okTxt()); render(); },
+      commit: (ch, cfg) => { if (!RO) apply({ ...ch, cfg }); }
+    });
+  }
+
   // ---------- 들어가기 ----------
   function showLock(need) {
-    dropAt(); if (window.ElmuGrp) ElmuGrp.close();
+    dropAt(); if (window.ElmuGrp) ElmuGrp.close(); if (window.ElmuPart) ElmuPart.close();
     $('#app').hidden = true; $('#lock').hidden = false;
     if (dlg.open) dlg.close();
     $('#lk-err').textContent = need === 'set' ? '관리자 비밀번호가 아직 없어요. 관리자 사이트에서 먼저 정해 주세요.' : '';

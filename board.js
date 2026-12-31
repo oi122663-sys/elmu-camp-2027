@@ -238,7 +238,7 @@
     }
     if (!pendEmpty() && ok) { clearTimeout(flushT); flushT = setTimeout(flush, 300); }
   }
-  const BUILD = '20261229f';
+  const BUILD = '20261231b';
   let buildAt = 0;
   async function checkBuild() {
     if (Date.now() - buildAt < 60000) return;
@@ -837,6 +837,9 @@ ${!name ? `<div class="empty-wk">${kind === 'st' ? '[학생·설정]에서 학�
       const busyMin = n => day.filter(l => (l.st || []).includes(n)).reduce((a, l) => a + l.e - l.s, 0);
       const order = studs.slice().sort((a, b) => busyMin(b.n) - busyMin(a.n) || ((a.n.charCodeAt(0) * 7 + d * 13) % 11) - ((b.n.charCodeAt(0) * 7 + d * 13) % 11));
       for (const st of order) {
+        // 인원 관리에서 쉬는 날로 정한 주에는 넣지 않아요
+        const off = window.ElmuGrp ? ElmuGrp.offDays(S.cfg, st.n) : new Set(), x = campDates(o.c, d).map((t, i) => off.has(ElmuGrp.isoOf(t)) ? i + 1 : 0).filter(Boolean);
+        if (x.length === CAMPS[o.c].weeks) continue;
         const have = day.filter(l => (l.st || []).includes(st.n) && isP(l)).length;
         for (let k = have; k < o.n; k++) {
           let best = null;
@@ -855,7 +858,7 @@ ${!name ? `<div class="empty-wk">${kind === 'st' ? '[학생·설정]에서 학�
           }
           if (!best) { miss.push(`${DAYS[d]} ${st.n}`); break; }
           roomUse[best.room] = (roomUse[best.room] || 0) + 1;
-          const l = { id: uid() + 'p' + d, c: +o.c, d, s: best.t, e: best.e, sub: pianoSub, lv: '', tc: '', rm: best.room, st: [st.n], m: '', g: '', ...(o.ex ? { ex: 1 } : {}) };
+          const l = { id: uid() + 'p' + d, c: +o.c, d, s: best.t, e: best.e, sub: pianoSub, lv: '', tc: '', rm: best.room, st: [st.n], m: '', g: '', ...(x.length ? { x } : {}), ...(o.ex ? { ex: 1 } : {}) };
           day.push(l); add.push(l);
         }
       }
@@ -961,6 +964,7 @@ ${!name ? `<div class="empty-wk">${kind === 'st' ? '[학생·설정]에서 학�
           wk.forEach((x, i) => up.push({ id: uid() + 'o' + c + i, c, d: x.d, s: x.s, e: x.e, sub: '다른 수업', lv: x.subject || '', tc, rm: x.room || '', st: x.name ? [x.name] : [], m: x.name ? '' : String(x.text || '').slice(0, 80), g: g0, ot: 1, src: stamp, ...(K ? { w: K } : own.length ? { x: own.sort() } : {}) }));
         });
         const camp = cs.map(c => CAMPS[c].name).join('·') + (K ? ` ${K}주` : ' 매주');
+        if (window.ElmuPart) up.splice(0, up.length, ...ElmuPart.strip(up, S.cfg));
         apply({ up, del }, `${tc} 선생님 다른 수업 ${wk.length}개를 ${camp}에 넣었어요`);
         const mine = up.filter(l => l.c === cs[0] && l.g && /^ot/.test(l.g) && l.src === stamp && !del.includes(l.id) && (K ? +l.w === K : !l.w)), hit = mine.filter(l => CL.bad.has(l.id)).length;
         job.className = 'im-job ok';
@@ -1019,7 +1023,7 @@ ${!name ? `<div class="empty-wk">${kind === 'st' ? '[학생·설정]에서 학�
     if (F && F.plan) { F = { ...F, up: growPlan(F.plan) }; if (F.sum && hash(F.up.map(lkey).sort().join('\n') + JSON.stringify([F.students, F.teachers, F.patch, F.drop])) !== F.sum) throw new Error('sum'); }
     if (!F || (F.kind !== 'elmu-tb-full' && F.kind !== 'elmu-tb-part')) throw new Error('kind');
     const full = F.kind === 'elmu-tb-full', cur = S.lessons, good = l => l && l.id && (+l.c === 1 || +l.c === 2) && +l.d >= 0 && +l.d < 6 && +l.s < +l.e && Array.isArray(l.st);
-    const src = full ? F.lessons : F.up; if (!Array.isArray(src) || !src.length || !src.every(good)) throw new Error('lessons');
+    const src = full ? F.lessons : window.ElmuPart && Array.isArray(F.up) && F.up.every(good) ? ElmuPart.strip(F.up, S.cfg) : F.up; if (!Array.isArray(src) || !src.length || !src.every(good)) throw new Error('lessons');
     const re = full ? /./ : new RegExp(F.drop.id), out = cur.filter(l => full || (re.test(l.id) && +l.e <= F.drop.e)), stay = cur.filter(l => !out.includes(l)), pool = new Map(), up = [], next = [];
     out.forEach(l => { const k = lkey(l); if (!pool.has(k)) pool.set(k, []); pool.get(k).push(l); });
     let same = 0; const used = new Set();
@@ -1167,7 +1171,7 @@ ${W.subjects.map((x, i) => `<div class="subj"><input data-si="${i}" data-f="n" v
     const gone = S.cfg.students.map(x => x.n).filter(n => !keep.has(n) && !ren[n]);
     const subRen = {};
     W.subjects.forEach(x => { if (x.o && x.n.trim() && x.o !== x.n.trim()) subRen[x.o] = x.n.trim(); });
-    S.cfg.students = W.students.filter(x => x.n.trim()).map(x => { const o = { n: x.n.trim(), t: x.t || '', lv: x.lv || '', m: (x.m || '').trim() }; if (x.ex) o.ex = 1; if (x.h) o.h = x.h; return o; });
+    S.cfg.students = W.students.filter(x => x.n.trim()).map(x => { const o = { n: x.n.trim(), t: x.t || '', lv: x.lv || '', m: (x.m || '').trim() }; if (x.ex) o.ex = 1; if (x.h) o.h = x.h; if (x.off) o.off = x.off; return o; });
     const lines = s => [...new Set(s.split(/\r?\n|,/).map(x => x.trim()).filter(Boolean))];
     S.cfg.teachers = lines(W.teachers);
     { let f = ''; const rs = [], fl = {}, gr = []; W.rooms.split(/\r?\n/).map(x => x.trim()).filter(Boolean).forEach(x => { const m = /^\[?\s*((?:지하\s*)?\d+\s*층|B\d+)\s*\]?$/.exec(x); if (m) { f = m[1].replace(/\s+/g, ''); return; } const g = /\(?\s*그랜드\s*\)?\s*$/.test(x); const n = x.replace(/\(?\s*그랜드\s*\)?\s*$/, '').trim(); if (!n || rs.includes(n)) return; rs.push(n); if (f) fl[n] = f; if (g) gr.push(n); }); S.cfg.rooms = rs; S.cfg.floor = fl; S.cfg.grand = gr; S.cfg.roomsV = ROOMS_V; }
@@ -1193,6 +1197,15 @@ ${W.subjects.map((x, i) => `<div class="subj"><input data-si="${i}" data-f="n" v
       lessons: () => S.lessons, cfg: () => S.cfg, me: () => ME, toast: t => toast(t), api: { jp, post, key: () => KEY },
       commit: (ch, cfg, msg) => { if (RO) return; S.cfg = cfg; queue({ cfg: true }); UNDO.length = 0; apply(ch, msg, true); },
       show: n => { V.view = 'st'; V.who.st = n; render(); }
+    });
+  });
+
+  // 인원 관리: 학생이 오는 주와 날 (part.js, 앱과 같이 써요)
+  $('#b-part').addEventListener('click', () => {
+    if (RO || !window.ElmuPart) return;
+    ElmuPart.open({
+      lessons: () => S.lessons, cfg: () => S.cfg, me: () => ME, api: { jp, post, key: () => KEY },
+      idle: () => !saving && pendEmpty(), hold: b => { saving = b; }, adopt: r => { UNDO.length = 0; adopt(r); render(); setState('', okTxt(S.at || '방금')); }
     });
   });
 
@@ -1407,6 +1420,7 @@ ${W.subjects.map((x, i) => `<div class="subj"><input data-si="${i}" data-f="n" v
   let lockMode = 'key';
   const ADMIN_PW = '관리자 비밀번호예요. 선생님용은 관리자 화면의 [선생님 공유]에서 따로 정해 주세요.';
   function showLock(need) {
+    if (window.ElmuPart) ElmuPart.close();
     lockMode = need === 'set' && !TEACHER ? 'set' : 'key';
     $('#lk-name-w').hidden = TEACHER; $('#lk-home').hidden = TEACHER; $('#lk-t').textContent = TEACHER ? '캠프 시간표 · 선생님용' : '캠프 시간표';
     $('#app').hidden = true; $('#lock').hidden = false;

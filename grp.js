@@ -25,6 +25,8 @@ window.ElmuGrp = (() => {
   }
   const dayTxt = ds => { const k = [...new Set(ds)].sort(); return k.length === 5 && k[4] === 4 ? '월~금' : k.map(d => DN[d]).join('·'); };
 
+  // 인원 관리(part.js)에서 쉬는 날로 정한 날짜. 이 날에는 그 학생을 넣지 않아요
+  const offDays = (cfg, n) => new Set((((cfg && cfg.students || []).find(s => s.n === n) || {}).off || {}).d || []);
   const inC = (lessons, c) => lessons.filter(l => +l.c === c);
   // 그 학생이 그 주에 듣는 청음 반
   const earOf = (lessons, n, c, w) => LV.filter(v => lessons.some(l => +l.c === c && isEar(l) && l.lv === v && l.st.includes(n) && wksOf(l).includes(w)));
@@ -71,7 +73,7 @@ window.ElmuGrp = (() => {
     const at = (c, w, d) => idx.get(c + '-' + w + '-' + d) || []; // 그날 수업만
     // 쉬는 날: 낮 수업이 하나도 없는 날 (그 달에 낮 수업이 있는 학생만)
     const dayKey = o => o.c + '-' + o.w + '-' + o.d, on = new Set(occ.filter(o => o.e <= DAYEND && o.st.includes(n)).map(dayKey)), act = new Set([...on].map(k => +k[0])), active = c => act.has(c);
-    const isRest = o => o.d < 5 && active(o.c) && !on.has(dayKey(o));
+    const offs = offDays(cfg, n), isRest = o => offs.has(isoOf(dateOf(o.c, o.w, o.d))) || (o.d < 5 && active(o.c) && !on.has(dayKey(o)));
     const added = [], freed = [];
     occ.forEach(o => {
       if (!has(o.c, o.w)) return;
@@ -233,7 +235,7 @@ window.ElmuGrp = (() => {
     wkEv(E).concat(lecEv(E)).filter(e => e.d === isoOf(dateOf(...to))).forEach(e => { if (!isWk(e)) out.notes.push(`${dB}에는 ${evName(e.t)}도 있어요`); });
     if (!o) { out.notes.push('시간표에는 없는 수업이라 달력만 바뀌어요'); return out; }
     const x = B.find(y => isEve(y.l) && over(y, o) && y.l.sub !== o.l.sub), xe = x && wkEv(E).find(e => e.d === isoOf(dateOf(...to)) && evName(e.t) === x.l.sub);
-    const go = (z, k) => { const day = on(k), act = new Set(occ.filter(y => y.c === k[0] && y.e <= DAYEND).flatMap(y => y.st)), here = new Set(day.filter(y => y.e <= DAYEND).flatMap(y => y.st)), no = k[2] === 5 ? [] : z.st.filter(n => act.has(n) && !here.has(n)); [z.c, z.w, z.d] = k; z.ch = true; if (no.length) { z.st = z.st.filter(n => !no.includes(n)); out.notes.push(`${dayTx(k)}에 쉬는 학생은 빠져요: ${no.join(', ')}`); } };
+    const go = (z, k) => { const day = on(k), act = new Set(occ.filter(y => y.c === k[0] && y.e <= DAYEND).flatMap(y => y.st)), here = new Set(day.filter(y => y.e <= DAYEND).flatMap(y => y.st)), no = z.st.filter(n => (k[2] !== 5 && act.has(n) && !here.has(n)) || (X && offDays(X.cfg(), n).has(isoOf(dateOf(...k))))); [z.c, z.w, z.d] = k; z.ch = true; if (no.length) { z.st = z.st.filter(n => !no.includes(n)); out.notes.push(`${dayTx(k)}에 쉬는 학생은 빠져요: ${no.join(', ')}`); } };
     if (xe) { out.evs.push({ ...xe, d: ev.d }); out.old.push(xe); out.notes.push(`${x.l.sub} ${dB} → ${dA} (서로 바꿔요)`); go(x, from); }
     go(o, to); out.notes.push(`시간은 ${fmt(o.s)}–${fmt(o.e)} 그대로예요${o.rm ? ' · ' + o.rm : ''}`);
     [from, to].forEach(k => { const O = on(k); O.forEach((a, i) => O.slice(i + 1).forEach(b => { if (over(a, b) && (a.st.some(n => b.st.includes(n)) || (a.rm && a.rm === b.rm) || (a.l.tc && a.l.tc === b.l.tc))) out.bad.push(`${dayTx(k)} ${fmt(Math.max(a.s, b.s))} ${wa(a.l.sub)} ${b.l.sub} 시간이 겹쳐요`); })); }); out.bad = [...new Set(out.bad)].map(t => { const m = /^(\S+) \S+ (.+)[와과] \2 시간이/.exec(t); return m ? `${m[1]}에는 ${m[2]} 수업이 이미 있어요` : t; }); out.stop = !!out.bad.length;
@@ -337,7 +339,7 @@ ${log.length ? `<h3>최근에 바꾼 내용</h3><ul class="lg">${log.map(h => `<
     if (P.short.length) out.push([`빈 방이 없어서 피아노를 못 넣는 날: ${days(P.short)}`, '', 1]);
     grp(P.lost, o => o.s0).forEach(O => out.push([`피아노 ${fmt(O[0].s0)} 한 타임이 빠져요. 그날은 빈 방이 없어요: ${days(O)}`, '', 1]));
     grp(P.warn, x => [x[0].l.sub, x[0].l.lv, x[1].l.lv].join('|')).forEach(O => out.push([`${[O[0][0].l.sub, O[0][0].l.lv].filter(Boolean).join(' ')}와 시간이 겹쳐요: ${[...new Set(O.map(([p]) => md(dateOf(p.c, p.w, p.d)) + '(' + DN[p.d] + ')'))].join(', ')}`, '', 1]));
-    const rest = [...new Set(P.rest.filter(o => o.d < 5).map(o => o.c * 100 + o.w * 10 + o.d))].sort().map(k => dateOf(Math.floor(k / 100), Math.floor(k / 10) % 10, k % 10));
+    const rest = [...new Set(P.rest.map(o => o.c * 100 + o.w * 10 + o.d))].sort().map(k => dateOf(Math.floor(k / 100), Math.floor(k / 10) % 10, k % 10));
     if (rest.length) out.push([`쉬는 날에는 넣지 않아요: ${rest.length > 8 ? rest.length + '일' : rest.map(md).join(', ')}`, '']);
     P.none.forEach(t => out.push([t, '', 1]));
     return out;
@@ -489,5 +491,5 @@ ${X.show ? '<div class="ch" style="margin-top:16px"><button type="button" data-a
   }
   /* ctx: lessons() cfg() me() commit(ch, cfg, msg) toast(t) show(name)? api{jp,post,key()}? */
   function open(ctx, name) { if (!D) build(); X = ctx; Q = null; Z = null; if (name) start(name); else drawList(); if (!D.open) D.showModal(); }
-  return { open, openDay, mismatch, fixAll, planMove, wkEv, plan, planLec, lecEv, lines, nowEar, isOpen: () => !!(D && D.open), close: () => { if (D && D.open) D.close(); LAST = null; LASTD = null; Z = null; } };
+  return { CAMPS, regroup, wksOf, dateOf, isoOf, offDays, open, openDay, mismatch, fixAll, planMove, wkEv, plan, planLec, lecEv, lines, nowEar, isOpen: () => !!(D && D.open), close: () => { if (D && D.open) D.close(); LAST = null; LASTD = null; Z = null; } };
 })();
