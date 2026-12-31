@@ -3,7 +3,7 @@
 (() => {
   'use strict';
   const URL0 = 'https://script.google.com/macros/s/AKfycbwqj7bigiiDZiHZFPHU-y6auf8iA6__tobku2qa16cBLJ2dVegI1LcIrt9qLpU2WPIFTA/exec';
-  const BUILD = '20261231c'; // index.html 의 app.js?v= 와 version.json 도 같이 바꿔요
+  const BUILD = '20261231e'; // index.html 의 app.js?v= 와 version.json 도 같이 바꿔요
   const DEMO = new URLSearchParams(location.search).get('demo'); // 연습 화면: 가짜 이름, 저장 안 됨
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -283,7 +283,7 @@
     const now = isoOf(new Date());
     if (!CAL) { $('#cal').innerHTML = `<p class="empty">${calErr ? '일정을 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.' : '일정을 불러오는 중이에요.'}</p>`; return; }
     const sun = CAL.some(x => dayNum(x[0]) === 0);
-    $('#cal').innerHTML = (RO ? '' : '<div class="cb"><button type="button" class="btn" data-grp="all">반·피아노 바꾸기</button><button type="button" class="btn' + (MIS ? ' chk' : '') + '" id="b-day">일정 바꾸기' + (MIS ? ' · 확인 ' + MIS : '') + '</button><button type="button" class="btn" id="b-part">인원 관리</button></div>') + [1, 2].map(c => {
+    $('#cal').innerHTML = (RO ? '' : '<div class="cb"><button type="button" class="btn" data-grp="all">수업 넣기·바꾸기</button><button type="button" class="btn' + (MIS ? ' chk' : '') + '" id="b-day">일정 바꾸기' + (MIS ? ' · 확인 ' + MIS : '') + '</button><button type="button" class="btn" id="b-part">인원 관리</button></div>') + [1, 2].map(c => {
       const rows = calRows(c, sun).map(ds => ds.map(x => { const k = isoOf(x), E = calDay(k); if (x.getMonth() !== c - 1) return '<div class="cd no"></div>'; return `<div class="cd${k === now ? ' today' : ''}"><b${HOLI[k] || !x.getDay() ? ' class="h"' : ''}>${x.getDate()}</b>${E.map(calItem).join('')}</div>`; }).join(''));
       return `<section><div class="ch"><h2>${c}월 <small>${md(dateOf(c, 1, 0))} – ${md(dateOf(c, CAMPS[c].weeks, 4))} · ${CAMPS[c].weeks}주</small></h2>${c === 1 ? '<button type="button" class="btn" id="b-cal">이미지 저장</button>' : ''}</div><div class="cg${sun ? ' su' : ''}">${[...DAYS, ...(sun ? ['일'] : [])].map(d => `<div class="wd">${d}</div>`).join('')}${rows.join('')}</div></section>`;
     }).join('');
@@ -293,14 +293,15 @@
   function render() {
     clampV(); computeClashes();
     const isAt = V.tab === 'at', isCal = V.tab === 'cal';
-    [$('.wkbar'), $('#days'), $('#sum'), $('#main')].forEach(el => { el.hidden = isAt || isCal; }); $('#at').hidden = !isAt; $('#cal').hidden = !isCal;
+    [$('.wkbar'), $('#days'), $('#sum'), $('#main'), $('#full')].forEach(el => { el.hidden = isAt || isCal; }); $('#at').hidden = !isAt; $('#cal').hidden = !isCal;
     if (isAt || isCal) {
       $('#role').textContent = ADMIN ? '관리자용' : '선생님용'; $('#role').className = ADMIN ? '' : 'ro';
       $('#who').hidden = true; $('#fab').hidden = true; $$('#tabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.tab === V.tab));
       if (isAt) showAt(); else { drawCal(); loadCal(); }
       saveV(); return;
     }
-    const L = cur(), tp = todayPos();
+    const L = cur(), tp = todayPos(), full = V.tab === 'st' && window.ElmuWhole && CAMPS[V.full] ? +V.full : 0; // 학생별: 하루 · 1월 전체 · 2월 전체
+    $('#full').hidden = V.tab !== 'st' || !window.ElmuWhole; $$('#full button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.full === full)); $('.wkbar').hidden = $('#days').hidden = !!full;
     $('#role').textContent = ADMIN ? '관리자용' : '선생님용'; $('#role').className = ADMIN ? '' : 'ro';
     $('#wk-t').innerHTML = `${CAMPS[V.camp].name} · ${V.wk}주<small>${wkRange(V.camp, V.wk)}</small>`;
     const wi = WEEKS.findIndex(([c, k]) => c === +V.camp && k === +V.wk);
@@ -316,15 +317,20 @@
     const D = L.filter(l => +l.d === V.day).sort((a, b) => a.s - b.s || a.e - b.e);
     const clash = RO ? '' : CL.list.length ? `<button type="button" class="pill bad" id="b-clash">겹치는 곳 ${CL.list.length}</button>` : '<span class="pill ok" style="display:flex;align-items:center">겹치는 곳 없음</span>';
     if (V.tab === 'all') {
-      $('#sum').innerHTML = `${supOf(V.camp, V.wk, V.day) ? `<span class="supl">피아노 선생님 <b>${esc(supOf(V.camp, V.wk, V.day))}</b></span>` : ''}${RO ? `<span class="txt">${dayTxt()} · 수업 ${D.length}개 · 학생 ${new Set(D.flatMap(l => l.st || [])).size}명</span>` : '<button type="button" class="btn grp" data-grp="all">반·피아노 바꾸기</button>'}${clash}<button type="button" class="btn" id="b-img"${D.length ? '' : ' disabled'}>이미지 저장</button>`;
+      $('#sum').innerHTML = `${supOf(V.camp, V.wk, V.day) ? `<span class="supl">피아노 선생님 <b>${esc(supOf(V.camp, V.wk, V.day))}</b></span>` : ''}${RO ? `<span class="txt">${dayTxt()} · 수업 ${D.length}개 · 학생 ${new Set(D.flatMap(l => l.st || [])).size}명</span>` : '<button type="button" class="btn grp" data-grp="all">수업 넣기·바꾸기</button>'}${clash}<button type="button" class="btn" id="b-img"${D.length ? '' : ' disabled'}>이미지 저장</button>`;
       renderAll(D);
     } else {
       const grp = !RO && V.tab === 'st' && V.who.st; // 학생별: 이름 바로 아래에서 반을 바꿔요
-      $('#sum').innerHTML = `<span class="${grp ? 'supl' : 'txt'}">${dayTxt()} · 수업 ${D.length}개${D.length ? ' · ' + durTxt(D.reduce((a, l) => a + l.e - l.s, 0)) : ''}</span>${grp ? '<button type="button" class="btn grp" data-grp="1">반·피아노 바꾸기</button>' : ''}${clash}`;
-      renderList(D, L);
+      $('#sum').innerHTML = `${full ? '' : `<span class="${grp ? 'supl' : 'txt'}">${dayTxt()} · 수업 ${D.length}개${D.length ? ' · ' + durTxt(D.reduce((a, l) => a + l.e - l.s, 0)) : ''}</span>`}${grp ? '<button type="button" class="btn grp" data-grp="1">수업 넣기·바꾸기</button>' : ''}${full ? '' : clash}`; $('#sum').hidden = !!full && !grp;
+      if (full) renderWhole(full); else renderList(D, L);
     }
-    $('#fab').hidden = RO;
+    $('#fab').hidden = RO || !!full;
     saveV();
+  }
+  const wholeOf = c => ({ lessons: S.lessons, name: V.who.st, camp: c, col, roomL });
+  function renderWhole(c) {
+    const main = $('#main'); if (!V.who.st) { main.innerHTML = '<p class="empty">아직 학생이 없어요.</p>'; return; }
+    const y = main.querySelector('.wh') ? main.scrollTop : 0; main.innerHTML = ElmuWhole.html({ ...wholeOf(c), acts: '<div class="wa"><button type="button" class="btn" data-whole="img">이미지 저장</button><button type="button" class="btn" data-whole="txt">문자로 복사</button></div>' }); main.scrollTop = y;
   }
   const blkStyle = l => { const [a, f, t] = col(l.sub); return `--a:${a};--f:${f};--t:${t}`; };
   const roomKind = L => { const n = Math.max(0, ...L.map(l => (l.st || []).length)); return n > 2 ? 'w' : n === 2 ? 'm' : 's'; };
@@ -473,8 +479,8 @@ ${RO ? '' : `<button type="button" class="btn pri big" data-edit="${esc(l.id)}">
 <div class="menu">
 ${installEv ? '<button type="button" class="btn big" id="m-inst">홈 화면에 앱으로 넣기</button>' : ''}
 <ol class="steps"><li>아이폰: 사파리 아래의 공유 단추 → 홈 화면에 추가</li><li>안드로이드: 크롬 오른쪽 위 메뉴 → 홈 화면에 추가</li></ol>
-${ADMIN ? '<button type="button" class="btn pri big" id="m-grp">반·피아노 바꾸기</button><button type="button" class="btn pri big" id="m-day">일정 바꾸기</button><button type="button" class="btn pri big" id="m-part">인원 관리</button><button type="button" class="btn big" id="m-copy">선생님용 주소 복사</button>' : ''}
-${ADMIN && !DEMO ? '<a class="btn big" href="../board.html">관리자 사이트 열기</a>' : ''}
+${ADMIN ? '<button type="button" class="btn pri big" id="m-grp">수업 넣기·바꾸기</button><button type="button" class="btn pri big" id="m-day">일정 바꾸기</button><button type="button" class="btn pri big" id="m-part">인원 관리</button><button type="button" class="btn pri big" data-site="set">학생·선생님 명단</button><button type="button" class="btn big" id="m-copy">선생님용 주소 복사</button>' : ''}
+${ADMIN && !DEMO ? '<button type="button" class="btn big" data-site="">관리자 사이트 열기</button>' : ''}
 ${DEMO ? '' : '<button type="button" class="btn big" id="m-out">나가기</button>'}
 </div>`);
   }
@@ -643,6 +649,10 @@ ${DEMO ? '' : '<button type="button" class="btn big" id="m-out">나가기</butto
   $('#app').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.id && b.closest('#main')) { const l = byId(b.dataset.id); if (l) openVi(l); }
+    else if (b.dataset.full) { V.full = +b.dataset.full; if (V.full && +V.camp !== V.full) { V.camp = V.full; V.wk = 1; } $('#main').innerHTML = ''; render(); }
+    else if (b.dataset.wk && b.closest('.wh')) { Object.assign(V, { camp: +V.full, wk: +b.dataset.wk, day: +b.dataset.wd, full: 0 }); render(); }
+    else if (b.dataset.whole === 'img') { const o = wholeOf(+V.full); toast('이미지를 만들고 있어요'); ElmuWhole.image(o).then(x => showImage(x, `${o.name} ${o.camp}월 전체 일정`)); }
+    else if (b.dataset.whole) copyText(ElmuWhole.text(wholeOf(+V.full))).then(() => toast('복사했어요. 카톡에 붙여 넣으면 돼요'));
     else if (b.id === 'b-img') saveImage();
     else if (b.id === 'b-text') copyText(personText(V.tab, V.who[V.tab])).then(() => toast('복사했어요. 카톡에 붙여 넣으면 돼요'));
     else if (b.id === 'b-clash') openClashes();
@@ -663,6 +673,7 @@ ${DEMO ? '' : '<button type="button" class="btn big" id="m-out">나가기</butto
     else if (b.id === 'i-share' && IMG) navigator.share({ files: [IMG.file] }).catch(() => {});
     else if (b.id === 'm-inst' && installEv) { installEv.prompt(); installEv = null; dlg.close(); }
     else if (b.id === 'm-copy') { copyText(new URL('./', location.href).href).then(() => toast('선생님용 주소를 복사했어요')); dlg.close(); }
+    else if (b.dataset.site != null) { dlg.close(); openSite(b.dataset.site); }
     else if (b.id === 'm-grp') { dlg.close(); openGrp(); }
     else if (b.id === 'm-day') { dlg.close(); openDay(); }
     else if (b.id === 'm-part') { dlg.close(); openPart(); }
@@ -700,9 +711,18 @@ ${DEMO ? '' : '<button type="button" class="btn big" id="m-out">나가기</butto
     });
   }
 
+  // 관리자 사이트를 앱 안에서 열어요. 앱에 넣은 비밀번호를 그대로 써서 다시 묻지 않아요 (../board.html?app=admin)
+  let SF = null;
+  function openSite(what) {
+    if (!ADMIN) return; if (DEMO) return toast('연습 화면에서는 열 수 없어요');
+    dropSite(); SF = document.createElement('iframe'); SF.title = '관리자 사이트'; SF.src = `../board.html?app=admin${what ? '&open=' + what : ''}&v=${BUILD}`; $('#site').appendChild(SF); $('#site').hidden = false;
+  }
+  function dropSite() { if (SF) SF.remove(); SF = null; if ($('#site')) $('#site').hidden = true; }
+  if (ADMIN && $('#site-x')) $('#site-x').addEventListener('click', () => { dropSite(); const k = store.get(KK); if (!k) { KEY = ''; showLock('key'); return; } if (k !== KEY) { KEY = k; if (V.tab === 'at') showAt(); } poll(); });
+
   // ---------- 들어가기 ----------
   function showLock(need) {
-    dropAt(); if (window.ElmuGrp) ElmuGrp.close(); if (window.ElmuPart) ElmuPart.close();
+    dropAt(); dropSite(); if (window.ElmuGrp) ElmuGrp.close(); if (window.ElmuPart) ElmuPart.close();
     $('#app').hidden = true; $('#lock').hidden = false;
     if (dlg.open) dlg.close();
     $('#lk-err').textContent = need === 'set' ? '관리자 비밀번호가 아직 없어요. 관리자 사이트에서 먼저 정해 주세요.' : '';

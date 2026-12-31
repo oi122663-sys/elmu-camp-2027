@@ -38,7 +38,9 @@
   const EMB = new URLSearchParams(location.search).has('embed') || window.self !== window.top;
   if (EMB) document.documentElement.classList.add('emb');
   // 선생님용(보기 전용): teacher.html 주소이거나, 선생님용 비밀번호로 들어왔을 때. 저장은 서버에서도 막아요.
-  const TEACHER = /teacher\.html$/.test(location.pathname), KK = TEACHER ? 'elmu-tb-tkey' : 'elmu-tb-key', VK = TEACHER ? 'elmu-tb-tv' : 'elmu-tb-v';
+  // 관리자용 앱 안에서 열리면(?app=admin) 앱에 넣은 비밀번호를 그대로 써요
+  const TEACHER = /teacher\.html$/.test(location.pathname), INAPP = !TEACHER && EMB && /[?&]app=admin\b/.test(location.search), KK = TEACHER ? 'elmu-tb-tkey' : INAPP ? 'elmu-app-akey' : 'elmu-tb-key', VK = TEACHER ? 'elmu-tb-tv' : 'elmu-tb-v';
+  document.documentElement.classList.toggle('inapp', INAPP);
   let RO = TEACHER, HASVIEW = null;
   const setRole = r => { RO = TEACHER || r.role === 'view'; if ('view' in r) HASVIEW = r.view; document.documentElement.classList.toggle('ro', RO); };
   document.documentElement.classList.toggle('ro', RO);
@@ -238,7 +240,7 @@
     }
     if (!pendEmpty() && ok) { clearTimeout(flushT); flushT = setTimeout(flush, 300); }
   }
-  const BUILD = '20261231c';
+  const BUILD = '20261231e';
   let buildAt = 0;
   async function checkBuild() {
     if (Date.now() - buildAt < 60000) return;
@@ -300,6 +302,7 @@
     $('#wk-seg').innerHTML = Array.from({ length: c.weeks }, (_, i) => { const k = i + 1; return `<button type="button" data-w="${k}" aria-pressed="${k === +V.wk}"><b>${k}주</b><small>${wkRange(V.camp, k)}</small>${now && now[0] === +V.camp && now[1] === k ? '<i>이번 주</i>' : ''}</button>`; }).join('');
     $$('#v-seg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === V.view));
     if (RO && ['mx', 'rt'].includes(V.view)) V.view = 'all';
+    const full = fullOf(); if (full) V.camp = full; $('#f-seg').hidden = V.view !== 'st' || !window.ElmuWhole; $$('#f-seg button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.f === full)); $('#wk-seg').parentNode.hidden = !!full;
     const al = V.view === 'all', rt = V.view === 'rt', mx = V.view === 'mx' || rt || al;
     $('#d-seg').hidden = !mx; $('#who').hidden = mx; $('#b-jpg').hidden = mx && !rt && !al; $('#b-text').hidden = rt || al;
     $('#d-seg').innerHTML = DAYS.map((d, i) => `<button type="button" data-d="${i}" aria-pressed="${i === V.day}">${d}</button>`).join('');
@@ -309,9 +312,11 @@
       $('#w-sel').innerHTML = list.length ? list.map(n => { const s = V.view === 'st' && stuOf(n); return `<option value="${esc(n)}"${n === V.who[V.view] ? ' selected' : ''}>${esc(n)}${s && s.lv ? ' · ' + esc(s.lv) : ''}</option>`; }).join('') : `<option value="">${V.view === 'st' ? '학생을 먼저 넣어 주세요' : V.view === 'tc' ? '선생님이 아직 없어요' : '강의실이 아직 없어요'}</option>`;
     }
     renderSum();
-    if (al) renderAll(); else if (rt) renderRt(); else if (mx) renderMx(); else renderWeek(V.view, V.who[V.view]);
+    if (al) renderAll(); else if (rt) renderRt(); else if (mx) renderMx(); else if (full && V.who.st) $('#main').innerHTML = ElmuWhole.html(wholeOf(full)); else renderWeek(V.view, V.who[V.view]);
     saveV();
   }
+  // 학생별: 한 주 · 1월 전체 · 2월 전체 (whole.js, 앱과 같이 써요)
+  const fullOf = () => V.view === 'st' && window.ElmuWhole && CAMPS[V.full] ? +V.full : 0, wholeOf = c => ({ lessons: S.lessons, name: V.who.st, camp: c, col, roomL });
   function clashBtn() {
     if (RO) return '';
     const n = CL.list.length;
@@ -335,7 +340,7 @@
       const cnt = {}; mine.forEach(l => { cnt[l.sub] = (cnt[l.sub] || 0) + 1; });
       const min = mine.reduce((a, l) => a + (l.e - l.s), 0);
       const s = V.view === 'st' && stuOf(name);
-      h = name ? `<span><b>${esc(name)}</b>${V.view === 'tc' ? ' 선생님' : ''}${s ? ` · ${esc(s.t || '구분 없음')}${s.lv ? ' · 청음 ' + esc(s.lv) : ''}` : ''}</span>${Object.entries(cnt).map(([k, n]) => `<span><i class="dot" style="background:${col(k)[0]}"></i>${esc(short(k))} <b>${n}</b></span>`).join('')}<span>한 주 <b>${mine.length}</b>건 · <b>${durTxt(min)}</b></span>` : '';
+      h = name ? `<span><b>${esc(name)}</b>${V.view === 'tc' ? ' 선생님' : ''}${s ? ` · ${esc(s.t || '구분 없음')}${s.lv ? ' · 청음 ' + esc(s.lv) : ''}` : ''}</span>${fullOf() ? '' : `${Object.entries(cnt).map(([k, n]) => `<span><i class="dot" style="background:${col(k)[0]}"></i>${esc(short(k))} <b>${n}</b></span>`).join('')}<span>한 주 <b>${mine.length}</b>건 · <b>${durTxt(min)}</b></span>`}` : '';
     }
     $('#sum').innerHTML = h + clashBtn();
   }
@@ -541,7 +546,9 @@ ${!name ? `<div class="empty-wk">${kind === 'st' ? '[학생·설정]에서 학�
   $('#w-sel').addEventListener('change', e => { V.who[V.view] = e.target.value; render(); });
   const step = k => { const l = people(V.view); if (!l.length) return; const i = l.indexOf(V.who[V.view]); V.who[V.view] = l[(i + k + l.length) % l.length]; render(); };
   $('#w-prev').addEventListener('click', () => step(-1)); $('#w-next').addEventListener('click', () => step(1));
-  $('#c-prev').addEventListener('click', () => { V.camp = 1; clampWk(); render(); }); $('#c-next').addEventListener('click', () => { V.camp = 2; clampWk(); render(); });
+  $('#c-prev').addEventListener('click', () => { V.camp = 1; if (V.full) V.full = 1; clampWk(); render(); }); $('#c-next').addEventListener('click', () => { V.camp = 2; if (V.full) V.full = 2; clampWk(); render(); });
+  $('#f-seg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; V.full = +b.dataset.f; if (V.full) V.camp = V.full; clampWk(); render(); });
+  $('#main').addEventListener('click', e => { const b = e.target.closest('.wh .wc'); if (!b) return; e.stopImmediatePropagation(); Object.assign(V, { camp: fullOf(), wk: +b.dataset.wk, day: +b.dataset.wd, full: 0 }); render(); });
   $('#wk-seg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; V.wk = +b.dataset.w; render(); });
   $('#state').addEventListener('click', () => { if ($('#state').classList.contains('err')) { clearTimeout(flushT); flush(); } });
   $('#b-add').addEventListener('click', () => openEd(null, { d: ['mx', 'rt', 'all'].includes(V.view) ? [V.day] : [] , ...(V.view !== 'mx' && V.who[V.view] ? { [V.view]: V.who[V.view] } : {}) }));
@@ -1081,7 +1088,7 @@ ${PL.late.length ? `<div class="fl"><b>그 사이에 고친 수업 ${PL.late.len
       h = `<p class="note" style="margin-top:0">구분과 청음 반을 정해 두면 수업에 학생을 넣을 때 ‘초급 반 학생 모두’처럼 한 번에 넣을 수 있어요. 이름을 고치면 시간표에도 같이 바뀌어요.</p>
 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"><button type="button" id="se-add">+ 학생 한 명</button><button type="button" id="se-paste-t">${W.paste ? '붙여넣기 닫기' : '여러 명 붙여넣기'}</button><span class="note" style="margin:0;align-self:center">${W.students.length}명</span></div>
 ${W.paste ? `<div class="fl"><textarea id="se-paste" placeholder="한 줄에 한 명 · 엑셀에서 복사해도 돼요&#10;김하늘	초등~고2	초급&#10;이도윤, 예비고3, 입시"></textarea><div class="note">순서: 이름, 구분, 청음 반. 구분은 ‘고3·N수·재수’가 들어가면 예비고3·N수생, 아니면 초등~고2로 넣어요.</div><button type="button" id="se-paste-go">명단에 넣기</button></div>` : ''}
-<table class="stt"><thead><tr><th>이름</th><th>구분</th><th>청음 반</th><th>메모</th><th></th></tr></thead><tbody>${W.students.map((x, i) => `<tr><td><input data-i="${i}" data-f="n" value="${esc(x.n)}" maxlength="20" aria-label="이름"></td><td><select data-i="${i}" data-f="t" aria-label="구분">${opt(TG, x.t, '정하지 않음')}</select></td><td><select data-i="${i}" data-f="lv" aria-label="청음 반">${opt(LV, x.lv, '없음')}</select></td><td><input data-i="${i}" data-f="m" value="${esc(x.m || '')}" maxlength="100" aria-label="메모"></td><td><button type="button" data-rmst="${i}">빼기</button></td></tr>`).join('')}</tbody></table>`;
+<table class="stt"><thead><tr><th>이름</th><th>구분</th><th>청음 반</th><th>메모</th><th></th></tr></thead><tbody>${W.students.map((x, i) => `<tr><td><input data-i="${i}" data-f="n" value="${esc(x.n)}" maxlength="20" aria-label="이름"></td><td><select data-i="${i}" data-f="t" aria-label="구분">${opt(TG, x.t, '정하지 않음')}</select></td><td><select data-i="${i}" data-f="lv" aria-label="청음 반">${opt(LV, x.lv, '없음')}</select></td><td><input data-i="${i}" data-f="m" value="${esc(x.m || '')}" maxlength="100" placeholder="메모" aria-label="메모"></td><td><button type="button" data-rmst="${i}">빼기</button></td></tr>`).join('')}</tbody></table>`;
     } else if (seTab === 'tr') {
       h = `<div class="row2"><div class="fl"><label for="se-tc">선생님 <span class="mute" style="font-weight:500">· 한 줄에 한 명</span></label><textarea id="se-tc" style="min-height:220px">${esc(W.teachers)}</textarea></div>
 <div class="fl"><label for="se-rm">강의실 <span class="mute" style="font-weight:500">· 한 줄에 하나. [3층]처럼 적으면 그 아래 방이 그 층, 뒤에 (그랜드)를 붙이면 그랜드방</span></label><textarea id="se-rm" style="min-height:320px" placeholder="[3층]&#10;A방&#10;[5층]&#10;501호 (그랜드)&#10;502호">${esc(W.rooms)}</textarea></div></div>
@@ -1292,7 +1299,7 @@ ${W.subjects.map((x, i) => `<div class="subj"><input data-si="${i}" data-f="n" v
   }
   $('#b-text').addEventListener('click', async () => {
     if (V.view === 'mx') await copyText(dayText(V.day));
-    else { if (!V.who[V.view]) return; await copyText(personText(V.view, V.who[V.view])); }
+    else { if (!V.who[V.view]) return; const f = fullOf(); await copyText(f ? ElmuWhole.text(wholeOf(f)) : personText(V.view, V.who[V.view])); }
     toast('문자로 복사했어요. 카톡에 붙여 넣으면 돼요');
   });
 
@@ -1365,6 +1372,7 @@ ${W.subjects.map((x, i) => `<div class="subj"><input data-si="${i}" data-f="n" v
     if (V.view === 'all') { await fontsReady(); computeClashes(); download(await toBlob(drawAll()), `전체 시간표 ${datesTxt(V.camp, V.day).replace('/', '월 ')}일.jpg`); return; }
     if (V.view === 'rt') { await fontsReady(); download(await toBlob(drawRooms()), `방 시간표 ${datesTxt(V.camp, V.day).replace('/', '월 ')}일.jpg`); return; }
     const name = V.who[V.view]; if (!name) return;
+    { const f = fullOf(); if (f) { download(await ElmuWhole.image(wholeOf(f)), `${name} ${f}월 전체 일정.jpg`); return; } }
     await fontsReady(); computeClashes();
     download(await toBlob(drawWeek(V.view, name)), `${name}${V.view === 'tc' ? ' 선생님' : ''} 시간표 ${CAMPS[V.camp].name} ${V.wk}주.jpg`);
   });
@@ -1448,7 +1456,8 @@ ${W.subjects.map((x, i) => `<div class="subj"><input data-si="${i}" data-f="n" v
     } catch (x) { err.textContent = '구글 시트에 연결하지 못했어요. 잠시 후 다시 해 주세요.'; }
     $('#lk-go').disabled = false;
   });
-  function openApp() { $('#lock').hidden = true; $('#app').hidden = false; setState('', okTxt((S.at || '') + ' 불러옴')); render(); }
+  let openQ = (/[?&]open=(set)\b/.exec(location.search) || [])[1];
+  function openApp() { $('#lock').hidden = true; $('#app').hidden = false; setState('', okTxt((S.at || '') + ' 불러옴')); render(); if (openQ && !RO) { openQ = ''; openSet(); } }
 
   async function boot() {
     try {

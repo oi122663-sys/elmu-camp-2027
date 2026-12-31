@@ -173,7 +173,7 @@ ${Q.W.some(w => w.days.some(x => x.left && !lock(x))) ? '<div class="two" style=
 ${P.fail.length ? `<h3 class="r">되살릴 수 없는 수업</h3>${ul(P.fail)}<p>저장하면 이 수업만 빼고 들어가요. 다른 학생 시간표는 바꾸지 않아요.</p>` : ''}
 ${P.offs.length ? `<h3>쉬는 날로 바뀌어요 (${P.offs.length}일)</h3>${days(P.offs)}` : ''}${P.ons.length ? `<h3>오는 날로 바뀌어요 (${P.ons.length}일)</h3>${days(P.ons)}` : ''}
 ${P.rem.length ? `<h3>빠지는 수업</h3>${ul(P.rem)}` : ''}${P.add.length ? `<h3>다시 들어가는 수업</h3>${ul(P.add)}` : ''}${P.notes.length ? `<h3>확인해 주세요</h3><ul>${P.notes.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
-${P.none.length ? `<h3>되살릴 배정이 없는 날</h3>${days(P.none)}<p>수업은 ‘반·피아노 바꾸기’에서 넣어 주세요.</p>` : ''}${P.ok ? '' : '<h3 class="r">안전하게 바꿀 수 없어서 저장을 막았어요</h3>'}</div>
+${P.none.length ? `<h3>되살릴 배정이 없는 날</h3>${days(P.none)}<p>수업은 ‘수업 넣기·바꾸기’에서 넣어 주세요.</p>` : ''}${P.ok ? '' : '<h3 class="r">안전하게 바꿀 수 없어서 저장을 막았어요</h3>'}</div>
 <div class="pf"><button type="button" data-a="back"${busy ? ' disabled' : ''}>취소</button><button type="button" class="go" data-a="save"${busy || !P.ok ? ' disabled' : ''}>${busy ? '저장하는 중…' : '저장'}</button></div>`;
   }
   const txt = P => [P.offs.length ? `${P.offs.length}일 쉼` : '', P.ons.length ? `${P.ons.length}일 다시 참여` : ''].filter(Boolean).join(', ') || '못 되살린 수업 다시 넣기';
