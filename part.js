@@ -2,6 +2,7 @@
    사이트(board.html)와 앱(app/admin.html)이 같이 써요. 학생이 캠프에 오는 주와 날을 체크로 정해요.
    체크를 끄면 그날 수업에서 그 학생만 빠지고, 빠진 배정은 학생 정보(off)에 적어 뒀다가 다시 켜면 되살려요.
    off = { d: 쉬는 날짜, on: 수업은 없지만 오는 날짜, k: 빠진 배정(날짜는 k[].d), a: d 가운데 출석표의 ‘예정된 불참’ 때문에 저절로 쉬게 된 날 }. 선생님용에는 서버가 이 정보를 보내지 않아요.
+   캠프에서 빼기(planOut): 모든 수업과 학생 명단에서 그 학생을 빼요. 출석표 명단은 학생 명단을 따라가서 같이 없어져요. 적어 둔 출석 기록은 지우지 않아요.
    출석표와 잇기(fromMarks, watch): ‘예정된 불참’이면 그날 낮 수업(청음·특강·피아노)에서 빼고, 표시가 없어지면 되살려요. 저녁·토요일 수업은 그대로 둬요. */
 window.ElmuPart = (() => {
   'use strict';
@@ -77,6 +78,11 @@ window.ElmuPart = (() => {
     const next = L.filter(l => !out.del.includes(l.id)).map(l => out.up.find(u => u.id === l.id) || l).concat(out.up.filter(u => !L.some(l => l.id === u.id)));
     out.next = next; out.ok = check(L, next, n, new Set(D)); out.any = D.length > 0;
     return out;
+  }
+  // 캠프에서 빼기: 모든 수업에서 그 학생만 빼요. 혼자 쓰던 피아노 자리는 비워요
+  function planOut(L, cfg, n) {
+    const M = L.filter(l => (l.st || []).includes(n)), one = l => isPia(l) && l.st.every(x => x === n), i = (cfg.students || []).findIndex(s => s.n === n);
+    return { up: M.filter(l => !one(l)).map(l => ({ ...l, st: l.st.filter(x => x !== n) })), del: M.filter(one).map(l => l.id), rem: spread(M).map(o => ({ ...o.l, s: o.s, e: o.e, rm: o.rm, i: o.i })), rec: i < 0 ? null : cpy(cfg.students[i]), at: i };
   }
   // 저장 전에 한 번 더: 다른 학생과 고르지 않은 날은 하나도 달라지면 안 돼요
   function check(A, B, n, D) {
@@ -155,10 +161,16 @@ window.ElmuPart = (() => {
   const offJ = (cfg, n) => JSON.stringify(((cfg && cfg.students || []).find(s => s.n === n) || {}).off || null);
   const read = async () => { const r = await X.api.jp({ action: 'tbRead', key: X.api.key() }); if (!r.ok || r.role !== 'admin' || !r.cfg) throw new Error('role'); return r; };
   const send = (ops) => X.api.post({ action: 'tbSave', key: X.api.key(), name: X.me() || '관리자', ops: JSON.stringify(ops) });
-  async function commit(r0, n, up, del, off) { // → { r } 저장됨 | { why } 저장 안 됨
-    const cfg = withOff(r0.cfg, n, off), was = new Map(r0.lessons.map(l => [l.id, l])), ops = { up, del, cfg };
+  // T = 학생 정보에서 바꾸는 것: set 바꾸기, back 원래대로, ok 바뀌었는지, old 원래 그대로인지
+  const offT = (r0, n, off) => { const o0 = ((r0.cfg.students || []).find(s => s.n === n) || {}).off || null; return { set: c => withOff(c, n, off), back: c => withOff(c, n, o0), ok: c => offJ(c, n) === JSON.stringify(off || null), old: c => offJ(c, n) === JSON.stringify(o0) }; };
+  const inList = (c, n) => (c.students || []).some(s => s.n === n), listT = (n, rec, at, out) => { // 학생 명단에서 빼기(out) · 다시 넣기
+    const no = c => ({ ...cpy(c), students: cpy(c.students || []).filter(s => s.n !== n) }), yes = c => { const d = no(c); if (rec) d.students.splice(at, 0, cpy(rec)); return d; }, gone = c => !inList(c, n), here = c => !rec || inList(c, n);
+    return out ? { set: no, back: yes, ok: gone, old: here } : { set: yes, back: no, ok: here, old: gone };
+  };
+  async function commit(r0, up, del, T) { // → { r } 저장됨 | { why } 저장 안 됨
+    const cfg = T.set(r0.cfg), was = new Map(r0.lessons.map(l => [l.id, l])), ops = { up, del, cfg };
     if (JSON.stringify(cfg).length > 390000) return { why: '저장할 내용이 너무 많아요. 바뀐 것은 없어요.' }; if (up.length > 800) return { why: '한 번에 바꾸는 수업이 너무 많아요. 몇 주씩 나눠서 저장해 주세요.' };
-    const look = r => { const m = new Map(r.lessons.map(l => [l.id, l])), a = up.map(l => m.has(l.id) && key(m.get(l.id)) === key(l)), b = del.map(id => !m.has(id)), c = offJ(r.cfg, n) === JSON.stringify(off || null); return { m, all: a.every(Boolean) && b.every(Boolean) && c, clean: up.every(l => was.has(l.id) ? m.has(l.id) && key(m.get(l.id)) === key(was.get(l.id)) : !m.has(l.id)) && del.every(id => m.has(id)) && offJ(r.cfg, n) === offJ(r0.cfg, n), a, b, c }; };
+    const look = r => { const m = new Map(r.lessons.map(l => [l.id, l])), a = up.map(l => m.has(l.id) && key(m.get(l.id)) === key(l)), b = del.map(id => !m.has(id)), c = T.ok(r.cfg); return { m, all: a.every(Boolean) && b.every(Boolean) && c, clean: up.every(l => was.has(l.id) ? m.has(l.id) && key(m.get(l.id)) === key(was.get(l.id)) : !m.has(l.id)) && del.every(id => m.has(id)) && T.old(r.cfg), a, b, c }; };
     let last = null;
     for (let go = 0; go < 2; go++) {
       try { await send(ops); } catch (e) {}
@@ -166,7 +178,7 @@ window.ElmuPart = (() => {
     }
     if (last && look(last).clean) return { r: last, why: '저장되지 않았어요. 바뀐 것은 없어요. 잠시 뒤 다시 눌러 주세요.' };
     if (last) { // 일부만 바뀌었어요: 우리가 바꾼 것만 원래대로
-      const z = look(last), back = { up: [...up.filter((l, i) => z.a[i] && was.has(l.id)).map(l => was.get(l.id)), ...del.filter((id, i) => z.b[i]).map(id => was.get(id))].filter(Boolean), del: up.filter((l, i) => z.a[i] && !was.has(l.id)).map(l => l.id), cfg: withOff(last.cfg, n, ((r0.cfg.students || []).find(s => s.n === n) || {}).off || null) };
+      const z = look(last), back = { up: [...up.filter((l, i) => z.a[i] && was.has(l.id)).map(l => was.get(l.id)), ...del.filter((id, i) => z.b[i]).map(id => was.get(id))].filter(Boolean), del: up.filter((l, i) => z.a[i] && !was.has(l.id)).map(l => l.id), cfg: T.back(last.cfg) };
       for (let go = 0; go < 2; go++) { try { await send(back); } catch (e) {} for (let t = 0; t < 4; t++) { await sleep((t ? 1500 : 800) * WAIT); try { last = await read(); } catch (e) { continue; } if (look(last).clean) return { r: last, why: '저장하다가 문제가 생겨서 모두 원래대로 돌려놨어요. 잠시 뒤 다시 해 주세요.' }; } }
     }
     return { why: '연결이 끊겨서 저장됐는지 확인하지 못했어요. 화면을 새로 열어 시간표를 확인해 주세요.' };
@@ -180,7 +192,7 @@ window.ElmuPart = (() => {
 #pm button:focus-visible,#pm input:focus-visible{outline:2px solid #1e5b8c;outline-offset:2px}
 #pm .ph{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:16px 18px 10px}#pm h2{margin:0;flex:1;font-size:21px;font-weight:800;letter-spacing:-.02em}#pm .ph button{border:0;padding:0 6px;color:#5c7386;font-size:14.5px}
 #pm .pb{flex:1 1 auto;min-height:0;overflow:auto;padding:0 18px 18px;-webkit-overflow-scrolling:touch}#pm .pf{flex:0 0 auto;display:flex;gap:8px;border-top:1px solid #d5e2ec;padding:12px 18px calc(12px + env(safe-area-inset-bottom))}
-#pm .pf button{min-height:50px;font-size:16px}#pm .go{flex:1;background:#1e5b8c;border-color:#1e5b8c;color:#fff}#pm p{margin:0;color:#5c7386}#pm h3{margin:16px 0 4px;font-size:15px;font-weight:800;color:#1e5b8c}#pm h3.r{color:#c8102e}
+#pm .pf button{min-height:50px;font-size:16px}#pm .go{flex:1;background:#1e5b8c;border-color:#1e5b8c;color:#fff}#pm p{margin:0;color:#5c7386}#pm h3{margin:16px 0 4px;font-size:15px;font-weight:800;color:#1e5b8c}#pm h3.r{color:#c8102e}#pm .rd{color:#c8102e}#pm .go.rd{background:#c8102e;border-color:#c8102e;color:#fff}
 #pm .q{width:100%;font:inherit;font-size:16px;border:1px solid #c9dae7;border-radius:12px;padding:0 14px;min-height:46px;color:inherit;background:#fff}#pm .ns{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}#pm .ns button{background:#edf5fb;border-color:transparent;padding:0 12px;border-radius:10px}#pm .ns small{font-weight:500;color:#5c7386;margin-left:5px;font-size:12.5px}
 #pm .two{display:flex;gap:8px;margin:0 0 10px}#pm .two button{flex:1}#pm .two button[aria-pressed=true]{background:#1e5b8c;border-color:#1e5b8c;color:#fff}#pm .nl{display:block;min-height:0;padding:0;margin:14px 0 6px;font-weight:800;color:#1e5b8c}#pm .pw{border:1px solid #d5e2ec;border-radius:14px;margin-top:8px;overflow:hidden}#pm .wr{display:flex;align-items:center}#pm label{display:flex;align-items:center;gap:12px;flex:1;min-height:50px;padding:0 14px;cursor:pointer}#pm label b{font-weight:700}#pm label small{color:#5c7386;font-size:13px;margin-left:auto;text-align:right}
 #pm input[type=checkbox]{width:22px;height:22px;flex:0 0 22px;margin:0;accent-color:#1e5b8c}#pm .wr button{border:0;min-height:50px;width:52px;padding:0;color:#1e5b8c;background:none}#pm .ds{background:#f5f9fc;border-top:1px solid #e3ecf3}#pm .ds label{padding-left:30px;min-height:46px}#pm .ch{background:#fff6df}#pm .lk{opacity:.5}
@@ -240,7 +252,7 @@ ${st ? `<p class="nl">구분</p><div class="two">${TG.map(t => `<button type="bu
     const U = ADD, z = await hold(() => cfgSave((c, L) => { if (L.some(l => U.k === 'st' ? (l.st || []).includes(U.n) : l.tc === U.n)) return `${U.n} ${U.k === 'st' ? '학생은' : '선생님은'} 이미 수업에 들어 있어요. 수업에서 먼저 빼 주세요.`; if (U.k === 'st') c.students = c.students.filter(s => s.n !== U.n); else c.teachers = c.teachers.filter(x => x !== U.n); }));
     if (z.r) X.adopt(z.r); if (z.done) ADD = null; draw(); say(z.done ? '원래대로 되돌렸어요' : z.why);
   }
-  function start(n) { Q = { n, want: new Map(), open: new Set(), W: weeks(X.lessons(), X.cfg(), n), retry: false, P: null }; }
+  function start(n) { Q = { n, want: new Map(), open: new Set(), W: weeks(X.lessons(), X.cfg(), n), retry: false, P: null, O: null }; }
   function draw() {
     const old = D.querySelector('.pb'), y = old ? old.scrollTop : 0;
     if (N) { drawNew(); return; }
@@ -248,11 +260,12 @@ ${st ? `<p class="nl">구분</p><div class="two">${TG.map(t => `<button type="bu
       D.innerHTML = `<div class="ph"><h2>인원 관리</h2><button type="button" data-a="x"${busy ? ' disabled' : ''}>닫기</button></div><div class="pb">${undoBar()}<div class="two"><button type="button" data-a="addst">+ 새 학생</button><button type="button" data-a="addtc">+ 새 선생님</button></div><input class="q" type="search" placeholder="학생 이름 찾기" aria-label="학생 이름 찾기" value="${esc(find)}"><div class="ns"></div></div>`;
       drawNames(); return;
     }
-    if (Q.P) { drawPlan(); return; }
+    if (Q.P) { drawPlan(); return; } if (Q.O) { drawOut(); return; }
     const ch = Q.want.size;
     D.innerHTML = `<div class="ph"><button type="button" data-a="list">‹ 목록</button><h2>${esc(Q.n)}</h2><button type="button" data-a="x">닫기</button></div><div class="pb"><div class="two"><button type="button" data-a="all">전체 선택</button><button type="button" data-a="no">전체 해제</button></div>
 ${Q.W.map((w, k) => { const o = Q.open.has(k), a = w.days[0], z = w.days[w.days.length - 1], s = w.days.filter(eff).length; return `<div class="pw"><div class="wr${w.days.some(x => Q.want.has(x.i)) ? ' ch' : ''}"><label class="${w.days.every(lock) ? 'lk' : ''}"><input type="checkbox" data-w="${k}"${wkSt(w) === 2 ? ' checked' : ''}${w.days.every(lock) ? ' disabled' : ''}><b>${w.no}주차 (${md(a.i)}~${md(z.i)})</b><small>${s ? s + '일' : ''}</small></label><button type="button" data-o="${k}" aria-expanded="${o}" aria-label="${w.no}주차 날짜 ${o ? '접기' : '펼치기'}">${o ? '▼' : '▶'}</button></div>${o ? `<div class="ds">${w.days.map(x => `<label class="${lock(x) ? 'lk' : ''}${Q.want.has(x.i) ? ' ch' : ''}"><input type="checkbox" data-d="${x.i}"${eff(x) ? ' checked' : ''}${lock(x) ? ' disabled' : ''}><b>${md(x.i)} ${DN[(dt(x.i).getDay() + 6) % 7]}요일</b><small>${lock(x) ? '지난 날' : x.left ? `못 되살린 수업 ${x.left}개` : x.has ? `수업 ${x.has}개` : x.auto ? '예정된 불참' : x.off ? '쉬는 날' : '수업 없음'}</small></label>`).join('')}</div>` : ''}</div>`; }).join('')}
-${Q.W.some(w => w.days.some(x => x.left && !lock(x))) ? '<div class="two" style="margin-top:12px"><button type="button" data-a="retry">못 되살린 수업 다시 넣어 보기</button></div>' : ''}</div>
+${Q.W.some(w => w.days.some(x => x.left && !lock(x))) ? '<div class="two" style="margin-top:12px"><button type="button" data-a="retry">못 되살린 수업 다시 넣어 보기</button></div>' : ''}
+<div class="two" style="margin-top:20px"><button type="button" class="rd" data-a="out">캠프에서 빼기</button></div></div>
 <div class="pf"><button type="button" data-a="cancel"${ch ? '' : ' disabled'}>취소</button><button type="button" class="go" data-a="see"${ch ? '' : ' disabled'}>${ch ? '변경 내용 확인' : '바꿀 날을 골라 주세요'}</button></div>`;
     Q.W.forEach((w, k) => { D.querySelector(`[data-w="${k}"]`).indeterminate = wkSt(w) === 1; }); D.querySelector('.pb').scrollTop = y;
   }
@@ -267,6 +280,32 @@ ${P.rem.length ? `<h3>빠지는 수업</h3>${ul(P.rem)}` : ''}${P.add.length ? `
 ${P.none.length ? `<h3>되살릴 배정이 없는 날</h3>${days(P.none)}<p>수업은 ‘수업 넣기·바꾸기’에서 넣어 주세요.</p>` : ''}${P.ok ? '' : '<h3 class="r">안전하게 바꿀 수 없어서 저장을 막았어요</h3>'}</div>
 <div class="pf"><button type="button" data-a="back"${busy ? ' disabled' : ''}>취소</button><button type="button" class="go" data-a="save"${busy || !P.ok ? ' disabled' : ''}>${busy ? '저장하는 중…' : '저장'}</button></div>`;
   }
+  // ---------- 캠프에서 빼기 ----------
+  function drawOut() {
+    const P = Q.O, old = new Set(P.rem.filter(lock).map(x => x.i)).size;
+    D.innerHTML = `<div class="ph"><h2>${esc(Q.n)} · 캠프에서 빼기</h2></div><div class="pb">
+${old ? `<h3 class="r">이미 지난 수업이 있어요 (${old}일)</h3><p>지난 수업에서도 빠지고 출석부에서도 안 보여요. 남은 날만 쉬게 하려면 취소하고 주 체크를 꺼 주세요.</p>` : ''}
+<h3>이렇게 바뀌어요</h3><ul><li>학생 명단과 출석부에서 이름이 없어져요</li>${P.rem.length ? '' : '<li>들어 있는 수업은 없어요</li>'}</ul>
+${P.rem.length ? `<h3>빠지는 수업</h3><ul>${lines(P.rem).map(x => `<li>${esc(x.t)} <small>${x.d.map(mdw).join(', ')}</small></li>`).join('')}</ul>` : ''}</div>
+<div class="pf"><button type="button" data-a="back"${busy ? ' disabled' : ''}>취소</button><button type="button" class="go rd" data-a="outgo"${busy ? ' disabled' : ''}>${busy ? '저장하는 중…' : '캠프에서 빼기'}</button></div>`;
+  }
+  const faceO = P => JSON.stringify([lines(P.rem), !!P.rec]);
+  async function saveOut() {
+    if (!X.idle()) { say('다른 내용을 저장하고 있어요. 잠시 뒤 다시 눌러 주세요.'); return; }
+    const n = Q.n, seen = faceO(Q.O); let r0, P;
+    const z = await hold(async () => {
+      r0 = X.api ? await read() : { lessons: X.lessons(), cfg: X.cfg() }; P = planOut(r0.lessons, r0.cfg, n); // 누르는 순간의 시간표로 다시 계산
+      if (faceO(P) !== seen) return { r: X.api ? r0 : null, again: 1 };
+      const T = listT(n, P.rec, P.at, true); if (!X.api) { X.commit({ up: P.up, del: P.del }, T.set(r0.cfg)); return { done: 1 }; }
+      const c = await commit(r0, P.up, P.del, T); return { ...c, done: !c.why };
+    });
+    if (z.r) X.adopt(z.r);
+    if (z.again) { if (!P.rec && !P.rem.length) { Q = null; draw(); say(`${n} 학생은 이미 빠져 있어요`); return; } Q.O = P; draw(); say('그 사이 시간표가 바뀌어서 다시 계산했어요. 확인하고 눌러 주세요.'); return; }
+    if (!z.done) { draw(); say(z.why); return; }
+    const ids = new Set([...P.up.map(l => l.id), ...P.del]);
+    ADD = null; LAST = { n, out: 1, rec: P.rec, at: P.at, text: `${n} · 캠프에서 뺌`, up: r0.lessons.filter(l => ids.has(l.id)).map(cpy), del: [], now: cpy(P.up), gone: P.del };
+    Q = null; draw(); D.querySelector('.pb').scrollTop = 0; say(`${n} 학생을 캠프에서 뺐어요`);
+  }
   const txt = P => [P.offs.length ? `${P.offs.length}일 쉼` : '', P.ons.length ? `${P.ons.length}일 다시 참여` : ''].filter(Boolean).join(', ') || '못 되살린 수업 다시 넣기';
   async function hold(f) { busy = true; X.hold(true); draw(); try { return await f(); } catch (e) { return { why: e.message === 'role' ? '관리자 비밀번호로 다시 들어와 주세요.' : '연결하지 못했어요. 바뀐 것은 없어요. 잠시 뒤 다시 눌러 주세요.' }; } finally { busy = false; X.hold(false); } }
   async function save() {
@@ -276,7 +315,7 @@ ${P.none.length ? `<h3>되살릴 배정이 없는 날</h3>${days(P.none)}<p>수�
       r0 = X.api ? await read() : { lessons: X.lessons(), cfg: X.cfg() }; P = plan(r0.lessons, r0.cfg, n, want); // 누르는 순간의 시간표로 다시 계산
       if (face(P) !== seen || !P.ok) return { r: X.api ? r0 : null, again: 1 };
       if (!X.api) { X.commit({ up: P.up, del: P.del }, withOff(r0.cfg, n, P.off)); return { r: null, done: 1 }; }
-      const c = await commit(r0, n, P.up, P.del, P.off); let clr = []; if (!c.why) try { clr = await setMarks(n, P.ons, ''); } catch (e) {} return { ...c, clr, done: !c.why };
+      const c = await commit(r0, P.up, P.del, offT(r0, n, P.off)); let clr = []; if (!c.why) try { clr = await setMarks(n, P.ons, ''); } catch (e) {} return { ...c, clr, done: !c.why };
     });
     if (z.r) X.adopt(z.r);
     if (z.again) { // 이미 그렇게 된 날은 빼고 다시 보여 줘요
@@ -292,12 +331,13 @@ ${P.none.length ? `<h3>되살릴 배정이 없는 날</h3>${days(P.none)}<p>수�
     if (!X.idle()) { say('다른 내용을 저장하고 있어요. 잠시 뒤 다시 눌러 주세요.'); return; }
     const U = LAST, z = await hold(async () => {
       const r0 = X.api ? await read() : { lessons: X.lessons(), cfg: X.cfg() }, m = new Map(r0.lessons.map(l => [l.id, l]));
-      if (!U.now.every(l => m.has(l.id) && key(m.get(l.id)) === key(l)) || U.gone.some(id => m.has(id)) || offJ(r0.cfg, U.n) !== U.off1) return { r: X.api ? r0 : null, stale: 1 };
-      if (!X.api) { X.commit({ up: U.up, del: U.del }, withOff(r0.cfg, U.n, U.off0)); return { done: 1 }; }
-      const c = await commit(r0, U.n, U.up, U.del, U.off0); if (!c.why) try { await setMarks(U.n, U.clr, 'N'); } catch (e) {} return { ...c, done: !c.why };
+      if (!U.now.every(l => m.has(l.id) && key(m.get(l.id)) === key(l)) || U.gone.some(id => m.has(id)) || (U.out ? inList(r0.cfg, U.n) : offJ(r0.cfg, U.n) !== U.off1)) return { r: X.api ? r0 : null, stale: 1 };
+      const T = U.out ? listT(U.n, U.rec, U.at, false) : offT(r0, U.n, U.off0);
+      if (!X.api) { X.commit({ up: U.up, del: U.del }, T.set(r0.cfg)); return { done: 1 }; }
+      const c = await commit(r0, U.up, U.del, T); if (!c.why && !U.out) try { await setMarks(U.n, U.clr, 'N'); } catch (e) {} return { ...c, done: !c.why };
     });
     if (z.r) X.adopt(z.r);
-    if (z.stale || z.done) LAST = null; draw(); say(z.done ? '원래대로 되돌렸어요' : z.stale ? '그 사이 시간표가 바뀌어서 한 번에 되돌릴 수 없어요. 학생을 눌러 체크로 바꿔 주세요.' : z.why);
+    if (z.stale || z.done) LAST = null; draw(); say(z.done ? '원래대로 되돌렸어요' : z.stale ? `그 사이 시간표가 바뀌어서 한 번에 되돌릴 수 없어요. ${U.out ? '‘+ 새 학생’으로 다시 넣어 주세요.' : '학생을 눌러 체크로 바꿔 주세요.'}` : z.why);
   }
   function click(b) {
     if (busy) return; const a = b.dataset.a;
@@ -313,11 +353,13 @@ ${P.none.length ? `<h3>되살릴 배정이 없는 날</h3>${days(P.none)}<p>수�
     else if (a === 'retry') { Q.retry = true; Q.W.forEach(w => w.days.forEach(x => { if (x.left && eff(x)) set(x, true); })); Q.retry = false; Q.P = plan(X.lessons(), X.cfg(), Q.n, Q.want); draw(); }
     else if (a === 'cancel') { Q.want.clear(); draw(); }
     else if (a === 'see') { Q.P = plan(X.lessons(), X.cfg(), Q.n, Q.want); draw(); D.querySelector('.pb').scrollTop = 0; }
-    else if (a === 'back') { Q.P = null; draw(); }
+    else if (a === 'back') { Q.P = Q.O = null; draw(); }
+    else if (a === 'out') { Q.O = planOut(X.lessons(), X.cfg(), Q.n); draw(); D.querySelector('.pb').scrollTop = 0; }
+    else if (a === 'outgo') saveOut();
     else if (a === 'save') save();
     else if (a === 'undo') undo();
   }
   /* ctx: lessons() cfg() me() api{jp,post,key()}|null idle() hold(b) adopt(r) commit(ch, cfg) classes(이름)? 새 학생을 넣은 뒤 수업 넣기로. as = 'st': 새 학생 화면부터 */
   function open(ctx, as) { if (!D) build(); X = ctx; Q = null; N = as ? { k: as, n: '', t: '' } : null; find = ''; draw(); if (!D.open) D.showModal(); if (N) D.querySelector('#pm-n').focus(); }
-  return { open, plan, fromMarks, watch, syncOnce, weeks, strip, withOff, recOf, check, isOpen: () => !!(D && D.open), close: () => { if (D && D.open) D.close(); Q = N = null; LAST = ADD = null; }, _fast: () => { WAIT = .01; } };
+  return { open, plan, planOut, fromMarks, watch, syncOnce, weeks, strip, withOff, recOf, check, isOpen: () => !!(D && D.open), close: () => { if (D && D.open) D.close(); Q = N = null; LAST = ADD = null; }, _fast: () => { WAIT = .01; } };
 })();
