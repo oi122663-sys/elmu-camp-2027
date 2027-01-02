@@ -109,13 +109,14 @@
   }
   function drawMonth(m) {
     const old = document.querySelector('.tw'), sx = old ? old.scrollLeft : 0, sy = old ? old.scrollTop : 0, D = DAYS.filter(d => d.m === m); let no = 0;
-    $('#mn').innerHTML = `<div class="lg">${['O', 'L', 'X', 'N'].map(k => `<span><b class="${k}">${SIGN[k]}</b>${NAME[k]}</span>`).join('')}<span>칸을 누를 때마다 출석 → 지각 → 결석 → 예정된 불참 → 빈칸으로 바뀌어요.</span></div><div class="tw"><table><thead><tr><th class="c0">no.</th><th class="c1">학생</th><th class="c2">참고사항</th><th class="c3">피아노</th>${D.map((d, i) => `<th class="${d.mon && i ? 'ws' : ''}"><button type="button" data-day="${d.k}" title="이날만 크게 보기">${d.t}<br>${d.w}</button></th>`).join('')}</tr></thead><tbody>${groups().map(([g, L]) => `<tr><td class="gx" colspan="${4 + D.length}"><span>${esc(g)} · ${L.length}명</span></td></tr>` + L.map(s => `<tr><td class="c0">${++no}</td><td class="c1">${esc(s.n)}</td><td class="c2">${esc(s.r)}</td><td class="c3">${esc(s.p)}</td>${D.map((d, i) => { const v = val(d.k, s.n), w = who(d.k, s.n); return `<td class="m${d.mon && i ? ' ws' : ''}"><button type="button" class="${v}" data-c="1" data-n="${esc(s.n)}" data-d="${d.k}" aria-label="${esc(s.n)} ${d.t} ${NAME[v] || '빈칸'}"${w ? ` title="${esc(w)}"` : ''}>${SIGN[v] || ''}</button></td>`; }).join('')}</tr>`).join('')).join('')}</tbody><tfoot><tr><td class="c0"></td><td class="c1">온 학생</td><td></td><td></td>${D.map((d, i) => { const c = count(d.k); return `<td class="${d.mon && i ? 'ws' : ''}">${c.O + c.L || ''}</td>`; }).join('')}</tr></tfoot></table></div>`;
+    $('#mn').innerHTML = `<div class="lg">${['O', 'L', 'X', 'N'].map(k => `<span><b class="${k}">${SIGN[k]}</b>${NAME[k]}</span>`).join('')}<span>칸을 누를 때마다 출석 → 지각 → 결석 → 예정된 불참 → 빈칸으로 바뀌어요.${ROLE === 'admin' ? ' 참고사항은 칸을 눌러 적어요.' : ''}</span></div><div class="tw"><table><thead><tr><th class="c0">no.</th><th class="c1">학생</th><th class="c2">참고사항</th><th class="c3">피아노</th>${D.map((d, i) => `<th class="${d.mon && i ? 'ws' : ''}"><button type="button" data-day="${d.k}" title="이날만 크게 보기">${d.t}<br>${d.w}</button></th>`).join('')}</tr></thead><tbody>${groups().map(([g, L]) => `<tr><td class="gx" colspan="${4 + D.length}"><span>${esc(g)} · ${L.length}명</span></td></tr>` + L.map(s => `<tr><td class="c0">${++no}</td><td class="c1">${esc(s.n)}</td>${ROLE === 'admin' ? `<td class="c2 m"><button type="button" data-r="${esc(s.n)}" aria-label="${esc(s.n)} 참고사항 ${esc(s.r || '빈칸')}">${esc(s.r)}</button></td>` : `<td class="c2">${esc(s.r)}</td>`}<td class="c3">${esc(s.p)}</td>${D.map((d, i) => { const v = val(d.k, s.n), w = who(d.k, s.n); return `<td class="m${d.mon && i ? ' ws' : ''}"><button type="button" class="${v}" data-c="1" data-n="${esc(s.n)}" data-d="${d.k}" aria-label="${esc(s.n)} ${d.t} ${NAME[v] || '빈칸'}"${w ? ` title="${esc(w)}"` : ''}>${SIGN[v] || ''}</button></td>`; }).join('')}</tr>`).join('')).join('')}</tbody><tfoot><tr><td class="c0"></td><td class="c1">온 학생</td><td></td><td></td>${D.map((d, i) => { const c = count(d.k); return `<td class="${d.mon && i ? 'ws' : ''}">${c.O + c.L || ''}</td>`; }).join('')}</tr></tfoot></table></div>`;
     const t = document.querySelector('.tw'); t.scrollLeft = sx; t.scrollTop = sy;
   }
 
   // ---------- 누르기 ----------
   $('#mn').addEventListener('click', e => {
     const h = e.target.closest('[data-day]'); if (h) { V.i = DAYS.findIndex(d => d.k === h.dataset.day); V.t = 'day'; render(); scrollTo(0, 0); return; }
+    const r = e.target.closest('[data-r]'); if (r) { openNote(r.dataset.r); return; }
     const b = e.target.closest('button[data-n]'); if (!b) return;
     const { n, d } = b.dataset, cur = val(d, n), kept = cur === 'N' && !pend.has(id(d, n)), v = b.dataset.c ? { '': 'O', O: 'L', L: 'X', X: 'N', N: '' }[cur] : cur === b.dataset.v ? '' : b.dataset.v;
     set([{ d, n, v }]); const q = document.querySelector(`button[data-n="${CSS.escape(n)}"][data-d="${d}"]${b.dataset.c ? '' : `[data-v="${b.dataset.v}"]`}`); if (q) q.focus({ preventScroll: true }); if (kept) toast(`${n}: 예정된 불참을 ${v ? '바꿨어요' : '지웠어요'}`, () => set([{ d, n, v: cur }]));
@@ -125,6 +126,28 @@
   $('#td').addEventListener('click', () => { V.i = near(); render(); });
   $('#all').addEventListener('click', () => { const d = DAYS[V.i].k, L = S.students.filter(s => !val(d, s.n)).map(s => s.n); set(L.map(n => ({ d, n, v: 'O' }))); toast(`${L.length}명을 출석으로 적었어요`, () => set(L.map(n => ({ d, n, v: '' })))); });
   $('#to button').addEventListener('click', () => { if (undo) undo(); $('#to').hidden = true; });
+
+  // ---------- 참고사항 적기 (관리자만) ----------
+  let NT = null; // { n 이름, r 창을 열 때 적혀 있던 말, busy }
+  const noteOf = n => (S.students.find(s => s.n === n) || {}).r || '', bare = t => String(t || '').replace(/^'/, '').trim();
+  function openNote(n) { NT = { n, r: noteOf(n), busy: false }; $('#rt').textContent = `${n} · 참고사항`; $('#ri').value = NT.r; $('#rm').textContent = ''; $('#rg').disabled = $('#rc').disabled = false; $('#rd').showModal(); $('#ri').focus(); }
+  async function putNote(n, was, v) { // 학년과 피아노 시간은 서버에 있는 그대로 두고 참고사항만 바꿔요. 못 바꾸면 이유를 돌려줘요
+    try {
+      const a = await jp({ action: 'atRead', key: KEY }), s = a.ok && a.students.find(x => x.n === n); if (!a.ok) throw 0; adopt(a); render();
+      if (!s) return '학생 명단에 없는 이름이에요.'; if (bare(s.r) === bare(v)) return ''; if (bare(s.r) !== bare(was)) return `그 사이 ‘${s.r || '빈칸'}’으로 바뀌었어요. 그래도 바꾸려면 한 번 더 눌러 주세요.`;
+      await post({ action: 'atInfo', key: KEY, data: JSON.stringify([{ n, g: s.g, r: v, p: s.p }]) });
+      for (let i = 0; i < 5; i++) { const r = await jp({ action: 'atRead', key: KEY }); if (r.ok) { adopt(r); render(); if (bare(noteOf(n)) === bare(v)) return ''; } await sleep(700 + i * 600); }
+    } catch (e) {}
+    return '저장됐는지 확인하지 못했어요. 잠시 뒤 다시 눌러 주세요.';
+  }
+  $('#rc').addEventListener('click', () => $('#rd').close());
+  $('#rd').addEventListener('cancel', e => { if (NT && NT.busy) e.preventDefault(); });
+  $('#rf').addEventListener('submit', async e => {
+    e.preventDefault(); if (!NT || NT.busy) return; const { n, r } = NT, v = $('#ri').value.trim(); if (v === r) { $('#rd').close(); return; }
+    NT.busy = $('#rg').disabled = $('#rc').disabled = true; $('#rm').textContent = '저장하는 중…'; const why = await putNote(n, r, v);
+    NT.busy = $('#rg').disabled = $('#rc').disabled = false; if (why) { NT.r = noteOf(n); $('#rm').textContent = why; return; }
+    $('#rd').close(); toast(`${n}: 참고사항을 ${v ? '저장했어요' : '지웠어요'}`, async () => { toast(await putNote(n, v, r) || `${n}: 참고사항을 되돌렸어요`); });
+  });
 
   // ---------- PDF 저장 (서버에 올리지 않고 이 기기에서 바로 만들어요) ----------
   const FF = '"Pretendard Variable",Pretendard,"Noto Sans KR","Noto Sans CJK KR",system-ui,sans-serif';
